@@ -305,9 +305,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _navigateToHome() {
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) => const InterviewScreen(),
-        transitionsBuilder: (_, anim, __, child) =>
-            FadeTransition(opacity: anim, child: child),
+        pageBuilder: (context, animation, secondaryAnimation) => const InterviewScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 600),
       ),
     );
@@ -344,20 +344,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: data.accentColor,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.work_outline,
-                          color: Colors.black,
-                          size: 18,
-                        ),
+                      Image.asset(
+                        'assets/images/logomini.png',
+                        width: 24,
+                        height: 24,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 4),
                       const Text(
                         'NidusJob',
                         style: TextStyle(
@@ -377,7 +369,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       child: Text(
                         'Skip',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha:0.6),
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.5,
@@ -417,7 +409,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     data.subtitle,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha:0.8),
                       fontSize: 16,
                       fontWeight: FontWeight.w400,
                       height: 1.5,
@@ -448,7 +440,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         decoration: BoxDecoration(
                           color: isActive
                               ? data.accentColor
-                              : Colors.white.withOpacity(0.2),
+                              : Colors.white.withValues(alpha:0.2),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       );
@@ -474,7 +466,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 borderRadius: BorderRadius.circular(50),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: data.accentColor.withOpacity(0.3),
+                                    color: data.accentColor.withValues(alpha:0.3),
                                     blurRadius: 15,
                                     offset: const Offset(0, 6),
                                   ),
@@ -506,7 +498,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 Text(
                                   'Swipe',
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(0.5),
+                                    color: Colors.white.withValues(alpha:0.5),
                                     fontSize: 16,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -514,7 +506,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 const SizedBox(width: 6),
                                 Icon(
                                   Icons.arrow_forward_rounded,
-                                  color: Colors.white.withOpacity(0.5),
+                                  color: Colors.white.withValues(alpha:0.5),
                                   size: 20,
                                 ),
                               ],
@@ -567,7 +559,7 @@ class _SplashIconState extends State<_SplashIcon>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (_, __) => SizedBox(
+      builder: (context, child) => SizedBox(
         width: 200,
         height: 200,
         child: CustomPaint(
@@ -581,7 +573,7 @@ class _SplashIconState extends State<_SplashIcon>
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: widget.accentColor.withOpacity(0.5),
+                    color: widget.accentColor.withValues(alpha:0.5),
                     blurRadius: 30,
                     spreadRadius: 5,
                   ),
@@ -610,7 +602,7 @@ class _RingPainter extends CustomPainter {
         center,
         50.0 + t * 50,
         Paint()
-          ..color = color.withOpacity((1.0 - t) * 0.4)
+          ..color = color.withValues(alpha:(1.0 - t) * 0.4)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
@@ -666,7 +658,7 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
         borderRadius: BorderRadius.circular(40),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha:0.08),
             blurRadius: 20,
             spreadRadius: 2,
             offset: const Offset(0, 8),
@@ -878,7 +870,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
                                     Text(
                                       "Find your dream job",
                                       style: TextStyle(
-                                        color: Colors.white.withOpacity(0.92),
+                                        color: Colors.white.withValues(alpha:0.92),
                                         fontSize: 13,
                                       ),
                                     ),
@@ -939,12 +931,12 @@ class _InterviewScreenState extends State<InterviewScreen> {
                           const QuickActionsSection(),
                           const SizedBox(height: 32),
 
-                          const AIResumeBanner(),
-                          const SizedBox(height: 32),
-
                           _buildSectionHeader(context, 'Recommended Jobs'),
                           const SizedBox(height: 16),
                           _buildHorizontalList(),
+                          const SizedBox(height: 32),
+
+                          const AIResumeBanner(),
                           const SizedBox(height: 32),
 
                           const VerifiedCompaniesSection(),
@@ -1074,9 +1066,9 @@ class _LoginScreenState extends State<LoginScreen> {
     // Navigate to your existing Splash Screen after login
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) => const OnboardingScreen(),
-        transitionsBuilder: (_, anim, __, child) =>
-            FadeTransition(opacity: anim, child: child),
+        pageBuilder: (context, animation, secondaryAnimation) => const OnboardingScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 600),
       ),
     );
@@ -1247,7 +1239,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(30),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primaryDark.withOpacity(0.2),
+                        color: AppColors.primaryDark.withValues(alpha:0.2),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
@@ -1351,7 +1343,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                  border: Border.all(color: AppColors.primary.withValues(alpha:0.3)),
                 ),
                 child: Column(
                   children: [
@@ -1720,7 +1712,7 @@ class _AISearchSheetState extends State<AISearchSheet> {
                       color: Colors.grey.shade50,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: AppColors.primary.withOpacity(0.4),
+                        color: AppColors.primary.withValues(alpha:0.4),
                         width: 1.5,
                       ),
                     ),
@@ -1890,7 +1882,7 @@ class _AISearchSheetState extends State<AISearchSheet> {
                   color: Colors.white,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha:0.05),
                       blurRadius: 10,
                       offset: const Offset(0, -5),
                     ),
@@ -2003,7 +1995,7 @@ class _ProfileRingMenuState extends State<ProfileRingMenu>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([_fillAnim, _expandAnim]),
-      builder: (_, __) {
+      builder: (context, child) {
         final t = _expandAnim.value;
         final percent = (widget.progress * 100).round();
         final accent = _isComplete ? AppColors.accent : const Color(0xFFFFB84D);
@@ -2012,16 +2004,16 @@ class _ProfileRingMenuState extends State<ProfileRingMenu>
           height: 52,
           padding: EdgeInsets.only(right: 4 + t * 12),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15 + t * 0.85),
+            color: Colors.white.withValues(alpha:0.15 + t * 0.85),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(
-              color: Colors.white.withOpacity(0.0 + t * 0.0),
+              color: Colors.white.withValues(alpha:0.0 + t * 0.0),
               width: 0,
             ),
             boxShadow: t > 0.1
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.12 * t),
+                      color: Colors.black.withValues(alpha:0.12 * t),
                       blurRadius: 16 * t,
                       offset: Offset(0, 4 * t),
                     ),
@@ -2443,7 +2435,7 @@ class StepCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withValues(alpha:0.06),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -2492,7 +2484,7 @@ class StepCircle extends StatelessWidget {
         color: isActive ? AppColors.primaryDark : Colors.white,
         shape: BoxShape.circle,
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8),
+          BoxShadow(color: Colors.black.withValues(alpha:0.1), blurRadius: 8),
         ],
       ),
       alignment: Alignment.center,
@@ -2541,7 +2533,7 @@ class _RingProgressPainter extends CustomPainter {
       center,
       radius,
       Paint()
-        ..color = Colors.white.withOpacity(0.25)
+        ..color = Colors.white.withValues(alpha:0.25)
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeW,
     );
@@ -2603,7 +2595,6 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
   double _dragStartX = 0;
   double _dragStartY = 0; // Added Y tracking
   bool _isDragging = false;
-  double _lastDragVelocity = 0;
   
   late AnimationController _flingCtrl;
   double _flingFrom = 0;
@@ -2721,7 +2712,6 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
     _dragStartAngle = _angle; // Keep the angle lock
     _dragStartX = d.localPosition.dx;
     _dragStartY = d.localPosition.dy; // Track Y start
-    _lastDragVelocity = 0;
     _lastUserInteraction = DateTime.now();
   }
 
@@ -2742,7 +2732,6 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
       setState(() => _selectedIndex = idx);
     }
 
-    _lastDragVelocity = dx + dy;
     _lastUserInteraction = DateTime.now();
   }
 
@@ -2778,8 +2767,12 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
     double targetAngle = _selectedSlotAngle - (index / n) * 2 * math.pi;
     
     // Normalize to minimize travel (takes the shortest path)
-    while (targetAngle - _angle > math.pi) targetAngle -= 2 * math.pi;
-    while (_angle - targetAngle > math.pi) targetAngle += 2 * math.pi;
+    while (targetAngle - _angle > math.pi) {
+      targetAngle -= 2 * math.pi;
+    }
+    while (_angle - targetAngle > math.pi) {
+      targetAngle += 2 * math.pi;
+    }
 
     // Smoother, slightly longer animation for the tap
     _snapCtrl.duration = const Duration(milliseconds: 600);
@@ -2802,8 +2795,12 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
     final idx = _slotIndex();
     double targetAngle = _selectedSlotAngle - (idx / n) * 2 * math.pi;
     
-    while (targetAngle - _angle > math.pi) targetAngle -= 2 * math.pi;
-    while (_angle - targetAngle > math.pi) targetAngle += 2 * math.pi;
+    while (targetAngle - _angle > math.pi) {
+      targetAngle -= 2 * math.pi;
+    }
+    while (_angle - targetAngle > math.pi) {
+      targetAngle += 2 * math.pi;
+    }
 
     _snapCtrl.duration = _snapBackDuration;
     _snapFrom = _angle;
@@ -2853,7 +2850,7 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
               height: widget.size,
               child: AnimatedBuilder(
                 animation: Listenable.merge([_snapCtrl, _flingCtrl]),
-                builder: (_, __) => Transform.rotate(
+                builder: (context, child) => Transform.rotate(
                   angle: _angle * 0.4,
                   child: CustomPaint(
                     painter: _AiNodePainter((_angle / (2 * math.pi)) % 1.0),
@@ -2864,7 +2861,7 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
             // Chips
             AnimatedBuilder(
               animation: Listenable.merge([_snapCtrl, _flingCtrl]),
-              builder: (_, __) {
+              builder: (context, child) {
                 final visible = _visibleIndices();
                 final activeIdx = _slotIndex();
                 return SizedBox(
@@ -2929,17 +2926,17 @@ class _CategoryChip extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: isSelected ? AppColors.primary : Colors.white.withOpacity(0.18),
+        color: isSelected ? AppColors.primary : Colors.white.withValues(alpha:0.18),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isSelected ? AppColors.primary : Colors.white.withOpacity(0.5),
+          color: isSelected ? AppColors.primary : Colors.white.withValues(alpha:0.5),
           width: isSelected ? 2.0 : 1.2,
         ),
         boxShadow: [
           BoxShadow(
             color: isSelected
-                ? AppColors.primary.withOpacity(0.35)
-                : Colors.black.withOpacity(0.08),
+                ? AppColors.primary.withValues(alpha:0.35)
+                : Colors.black.withValues(alpha:0.08),
             blurRadius: isSelected ? 12 : 6,
             offset: const Offset(0, 2),
           ),
@@ -3067,12 +3064,12 @@ class _ProfileCompletionSheetState extends State<ProfileCompletionSheet>
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.accentLight.withOpacity(0.5),
+                            color: AppColors.accentLight.withValues(alpha:0.5),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: AnimatedBuilder(
                             animation: _fillAnim,
-                            builder: (_, __) => Text(
+                            builder: (context, child) => Text(
                               '${(_fillAnim.value * _profileProgress * 100).round()}%',
                               style: const TextStyle(
                                 color: AppColors.primary,
@@ -3148,7 +3145,7 @@ class _LiquidFillCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: Listenable.merge([fillAnim, liquidCtrl]),
-      builder: (_, __) => Container(
+      builder: (context, child) => Container(
         height: 160,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
@@ -3259,7 +3256,7 @@ class _LiquidPainter extends CustomPainter {
     foamPath.lineTo(size.width, size.height);
     foamPath.close();
 
-    canvas.drawPath(foamPath, Paint()..color = Colors.white.withOpacity(0.12));
+    canvas.drawPath(foamPath, Paint()..color = Colors.white.withValues(alpha:0.12));
   }
 
   @override
@@ -3299,12 +3296,12 @@ class _TaskTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: task.done
-              ? AppColors.accentLight.withOpacity(0.2)
+              ? AppColors.accentLight.withValues(alpha:0.2)
               : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: task.done
-                ? AppColors.accent.withOpacity(0.4)
+                ? AppColors.accent.withValues(alpha:0.4)
                 : Colors.grey.shade200,
             width: 1.5,
           ),
@@ -3316,7 +3313,7 @@ class _TaskTile extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: task.done
-                    ? AppColors.accentLight.withOpacity(0.4)
+                    ? AppColors.accentLight.withValues(alpha:0.4)
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -3541,12 +3538,12 @@ class _AiNodePainter extends CustomPainter {
       center,
       maxRadius * 0.4 + pulseValue * maxRadius * 0.15,
       Paint()
-        ..color = Colors.white.withOpacity(0.15)
+        ..color = Colors.white.withValues(alpha:0.15)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20),
     );
 
     final ringPaint = Paint()
-      ..color = Colors.white.withOpacity(0.2)
+      ..color = Colors.white.withValues(alpha:0.2)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0;
     const dashCount = 40;
@@ -3568,7 +3565,7 @@ class _AiNodePainter extends CustomPainter {
     canvas.restore();
 
     final innerPaint = Paint()
-      ..color = brandAccent.withOpacity(0.8)
+      ..color = brandAccent.withValues(alpha:0.8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4.0
       ..strokeCap = StrokeCap.round;
@@ -3586,7 +3583,7 @@ class _AiNodePainter extends CustomPainter {
     }
     canvas.restore();
 
-    final dotPaint = Paint()..color = Colors.white.withOpacity(0.9);
+    final dotPaint = Paint()..color = Colors.white.withValues(alpha:0.9);
     for (int i = 0; i < 4; i++) {
       double angle = (i * math.pi / 2) + (progress * 2 * math.pi);
       double r = maxRadius * 0.8 + math.sin(progress * math.pi * 6 + i) * 8;
@@ -3636,7 +3633,7 @@ class JobDetailScreen extends StatelessWidget {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha:0.05),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
@@ -4167,7 +4164,7 @@ class VerticalJobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isHot = badgeText?.toLowerCase() == 'hot';
     final badgeBgColor =
-        isHot ? Colors.red.shade50 : AppColors.accentLight.withOpacity(0.5);
+        isHot ? Colors.red.shade50 : AppColors.accentLight.withValues(alpha:0.5);
     final badgeTextColor = isHot ? Colors.red.shade700 : AppColors.primaryDark;
 
     return Container(
@@ -4198,7 +4195,7 @@ class VerticalJobCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha:0.05),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),
@@ -4279,7 +4276,7 @@ class VerticalJobCard extends StatelessWidget {
               Icon(
                 Icons.payments_rounded,
                 size: 16,
-                color: AppColors.primary.withOpacity(0.8),
+                color: AppColors.primary.withValues(alpha:0.8),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -4547,7 +4544,7 @@ class HowItWorksSection extends StatelessWidget {
                   border: Border.all(color: Colors.grey.shade200, width: 2),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primary.withOpacity(0.15),
+                      color: AppColors.primary.withValues(alpha:0.15),
                       blurRadius: 10,
                       spreadRadius: 2,
                     ),
@@ -4732,7 +4729,7 @@ class ProfileScreen extends StatelessWidget {
             margin: const EdgeInsets.only(right: 16, top: 10, bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: AppColors.primary.withValues(alpha:0.1),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -4767,14 +4764,14 @@ class ProfileScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppColors.primary.withOpacity(0.15),
-                    AppColors.primary.withOpacity(0.05),
+                    AppColors.primary.withValues(alpha:0.15),
+                    AppColors.primary.withValues(alpha:0.05),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                border: Border.all(color: AppColors.primary.withValues(alpha:0.2)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -4822,7 +4819,7 @@ class ProfileScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.03),
+                    color: Colors.black.withValues(alpha:0.03),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -4951,7 +4948,7 @@ class ProfileScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha:0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -5002,7 +4999,7 @@ class AIResumeBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.3),
+            color: AppColors.primary.withValues(alpha:0.3),
             blurRadius: 12,
             offset: const Offset(0, 6),
           ),
@@ -5024,7 +5021,7 @@ class AIResumeBanner extends StatelessWidget {
           Text(
             'Let our AI analyze and rewrite your resume in seconds to match top employer criteria.',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
+              color: Colors.white.withValues(alpha:0.85),
               fontSize: 14,
               height: 1.5,
             ),
@@ -5105,7 +5102,7 @@ class VerifiedCompaniesSection extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.3), width: 1.5),
+                      border: Border.all(color: AppColors.primary.withValues(alpha:0.3), width: 1.5),
                     ),
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -5838,7 +5835,7 @@ class ProfileProgressBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha:0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -5893,7 +5890,7 @@ class ProfileProgressBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.4),
+                        color: AppColors.primary.withValues(alpha:0.4),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
@@ -5933,10 +5930,10 @@ class AnimatedFractionallySizedBox extends ImplicitlyAnimatedWidget {
 
   @override
   AnimatedWidgetBaseState<AnimatedFractionallySizedBox> createState() =>
-      _AnimatedFractionallySizedBoxState();
+      AnimatedFractionallySizedBoxState();
 }
 
-class _AnimatedFractionallySizedBoxState
+class AnimatedFractionallySizedBoxState
     extends AnimatedWidgetBaseState<AnimatedFractionallySizedBox> {
   Tween<double>? _widthFactorTween;
 
@@ -5965,7 +5962,7 @@ class _AnimatedFractionallySizedBoxState
 enum Side { left, top, right, bottom }
 
 class GooeyEdge extends ChangeNotifier {
-  List<_GooeyPoint> points = [];
+  List<GooeyPoint> points = [];
   Side side;
   double edgeTension = 0.01;
   double farEdgeTension = 0.0;
@@ -5979,7 +5976,7 @@ class GooeyEdge extends ChangeNotifier {
 
   GooeyEdge({int count = 10, this.side = Side.left}) {
     for (int i = 0; i < count; i++) {
-      points.add(_GooeyPoint(0.0, i / (count - 1)));
+      points.add(GooeyPoint(0.0, i / (count - 1)));
     }
   }
 
@@ -6013,10 +6010,10 @@ class GooeyEdge extends ChangeNotifier {
     Path path = Path();
     int l = points.length;
     
-    Offset pt = _GooeyPoint(-margin, 1.0).toOffset(mtx), pt1;
+    Offset pt = GooeyPoint(-margin, 1.0).toOffset(mtx), pt1;
     path.moveTo(pt.dx, pt.dy); 
 
-    pt = _GooeyPoint(-margin, 0.0).toOffset(mtx);
+    pt = GooeyPoint(-margin, 0.0).toOffset(mtx);
     path.lineTo(pt.dx, pt.dy); 
 
     pt = points[0].toOffset(mtx);
@@ -6047,7 +6044,7 @@ class GooeyEdge extends ChangeNotifier {
     double dampingT = math.pow(damping, t) as double;
 
     for (int i = 0; i < l; i++) {
-      _GooeyPoint pt = points[i];
+      GooeyPoint pt = points[i];
       pt.velX -= pt.x * edgeTension * t;
       pt.velX += (1.0 - pt.x) * farEdgeTension * t;
       if (touchOffset != null) {
@@ -6060,7 +6057,7 @@ class GooeyEdge extends ChangeNotifier {
     }
 
     for (int i = 0; i < l; i++) {
-      _GooeyPoint pt = points[i];
+      GooeyPoint pt = points[i];
       pt.x += pt.velX * t;
     }
     notifyListeners();
@@ -6084,18 +6081,18 @@ class GooeyEdge extends ChangeNotifier {
     return mtx;
   }
 
-  void _addPointTension(_GooeyPoint pt0, double x, double t) {
+  void _addPointTension(GooeyPoint pt0, double x, double t) {
     pt0.velX += (x - pt0.x) * pointTension * t;
   }
 }
 
-class _GooeyPoint {
+class GooeyPoint {
   double x;
   double y;
   double velX = 0.0;
   double velY = 0.0;
 
-  _GooeyPoint([this.x = 0.0, this.y = 0.0]);
+  GooeyPoint([this.x = 0.0, this.y = 0.0]);
 
   Offset toOffset([Matrix4? transform]) {
     Offset o = Offset(x, y);
@@ -6229,7 +6226,7 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.12),
+                            color: Colors.white.withValues(alpha:0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -6244,10 +6241,10 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.25),
+                          color: AppColors.primary.withValues(alpha:0.25),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                              color: AppColors.primary.withOpacity(0.4)),
+                              color: AppColors.primary.withValues(alpha:0.4)),
                         ),
                         child: Text(
                           '${_allCompanies.length} Companies',
@@ -6276,15 +6273,15 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha:0.1),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                          color: Colors.white.withOpacity(0.15), width: 1),
+                          color: Colors.white.withValues(alpha:0.15), width: 1),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.search,
-                            color: Colors.white.withOpacity(0.6), size: 22),
+                            color: Colors.white.withValues(alpha:0.6), size: 22),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
@@ -6294,7 +6291,7 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
                             decoration: InputDecoration(
                               hintText: 'Search companies...',
                               hintStyle: TextStyle(
-                                  color: Colors.white.withOpacity(0.4),
+                                  color: Colors.white.withValues(alpha:0.4),
                                   fontSize: 15),
                               border: InputBorder.none,
                               contentPadding:
@@ -6371,7 +6368,7 @@ class _CompanyListTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha:0.04),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -6445,7 +6442,7 @@ class _CompanyListTile extends StatelessWidget {
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: hasJobs
-                    ? AppColors.primary.withOpacity(0.12)
+                    ? AppColors.primary.withValues(alpha:0.12)
                     : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -6502,7 +6499,7 @@ class CompanyDetailScreen extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
+                  color: Colors.white.withValues(alpha:0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.arrow_back,
@@ -6513,7 +6510,7 @@ class CompanyDetailScreen extends StatelessWidget {
               Container(
                 margin: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
+                  color: Colors.white.withValues(alpha:0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: IconButton(
@@ -6551,7 +6548,7 @@ class CompanyDetailScreen extends StatelessWidget {
                       height: 200,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.primary.withOpacity(0.12),
+                        color: AppColors.primary.withValues(alpha:0.12),
                       ),
                     ),
                   ),
@@ -6574,7 +6571,7 @@ class CompanyDetailScreen extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(18),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.2),
+                                      color: Colors.black.withValues(alpha:0.2),
                                       blurRadius: 16,
                                       offset: const Offset(0, 6),
                                     ),
@@ -6616,7 +6613,7 @@ class CompanyDetailScreen extends StatelessWidget {
                                               horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
                                             color: AppColors.primary
-                                                .withOpacity(0.25),
+                                                .withValues(alpha:0.25),
                                             borderRadius:
                                                 BorderRadius.circular(6),
                                           ),
@@ -6634,7 +6631,7 @@ class CompanyDetailScreen extends StatelessWidget {
                                           'IT Software',
                                           style: TextStyle(
                                             color: Colors.white
-                                                .withOpacity(0.7),
+                                                .withValues(alpha:0.7),
                                             fontSize: 13,
                                           ),
                                         ),
@@ -7025,7 +7022,7 @@ class _ContentBlock extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade100),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha:0.03),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -7100,7 +7097,7 @@ class _AchievementRow extends StatelessWidget {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.12),
+              color: AppColors.primary.withValues(alpha:0.12),
               borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(Icons.check, size: 13, color: AppColors.primary),

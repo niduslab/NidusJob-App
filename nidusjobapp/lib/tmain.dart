@@ -1,0 +1,41 @@
+import 'package:cookie_jar/cookie_jar.dart';
+import 'package:dio/dio.dart';
+import 'package:dio_cookie_manager/dio_cookie_manager.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/app.dart';
+import 'package:nidusjob_mobile/src/const/endpoints.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:path_provider/path_provider.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final appDocDir = await getApplicationDocumentsDirectory();
+  final cookieJar = PersistCookieJar(
+    storage: FileStorage('${appDocDir.path}/.cookies/'),
+  );
+
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: Endpoints.baseUrl,
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+    ),
+  );
+  dio.interceptors.add(CookieManager(cookieJar));
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        dioProvider.overrideWithValue(dio),
+        cookieJarProvider.overrideWithValue(cookieJar),
+      ],
+      child: const Applications(),
+    ),
+  );
+}
