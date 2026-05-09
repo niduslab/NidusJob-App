@@ -1523,437 +1523,218 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   }
 
-
-
   Widget _buildPageContent(OnboardingData data, int index) {
-
     return Container(
-
-      color: data.bgColor,
-
+      color: data.bgColor, // <-- RESTORED: This makes the swipe animation work
       width: double.infinity,
-
       height: double.infinity,
-
       child: SafeArea(
-
         child: Column(
-
           children: [
-
             // TOP BAR
-
             Padding(
-
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-
               child: Row(
-
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                 children: [
-
                   Row(
-
                     children: [
-
-                      Container(
-
+                      // YOUR FIX: Logo with no background separation
+                      Image.asset(
+                        'assets/images/logomini.png',
                         width: 32,
-
                         height: 32,
-
-                        decoration: BoxDecoration(
-
-                          color: data.accentColor,
-
-                          borderRadius: BorderRadius.circular(8),
-
-                        ),
-
-                        child: Image.asset(
-
-                          'assets/images/logomini.png',
-
-                          width: 18,
-
-                          height: 18,
-
-                        ),
-
                       ),
-
                       const SizedBox(width: 10),
-
                       const Text(
-
                         'NidusJob',
-
                         style: TextStyle(
-
                             color: Colors.white,
-
                             fontSize: 18,
-
                             fontWeight: FontWeight.bold),
-
                       ),
-
                     ],
-
                   ),
-
                   GestureDetector(
-
                     onTap: _navigateToHome,
-
                     child: Padding(
-
                       padding: const EdgeInsets.symmetric(
-
                           horizontal: 8, vertical: 8),
-
                       child: Text(
-
                         'Skip',
-
                         style: TextStyle(
-
                             color: Colors.white.withValues(alpha: 0.6),
-
                             fontSize: 15,
-
                             fontWeight: FontWeight.w600),
-
                       ),
-
                     ),
-
                   ),
-
                 ],
-
               ),
-
             ),
 
-
-
             const Spacer(flex: 2),
-
             _SplashIcon(icon: data.icon, accentColor: data.accentColor),
-
             const Spacer(flex: 2),
-
-
 
             // TEXT
-
             Padding(
-
               padding: const EdgeInsets.symmetric(horizontal: 32),
-
               child: Column(
-
                 children: [
-
                   Text(
-
                     data.title,
-
                     textAlign: TextAlign.center,
-
                     style: const TextStyle(
-
                         color: Colors.white,
-
                         fontSize: 38,
-
                         fontWeight: FontWeight.w900,
-
                         height: 1.15,
-
                         letterSpacing: -1),
-
                   ),
-
                   const SizedBox(height: 16),
-
                   Text(
-
                     data.subtitle,
-
                     textAlign: TextAlign.center,
-
                     style: TextStyle(
-
                         color: Colors.white.withValues(alpha: 0.8),
-
                         fontSize: 16,
-
                         height: 1.5),
-
                   ),
-
                 ],
-
               ),
-
             ),
-
-
 
             const Spacer(flex: 3),
 
-
-
             // BOTTOM NAV
-
             Padding(
-
               padding:
-
                   const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-
               child: Row(
-
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                 children: [
-
-                  // Dot indicators — tappable
-
+                  // Dot indicators
                   Row(
-
                     children: List.generate(_pages.length, (i) {
-
                       final isActive = i == index;
-
                       return GestureDetector(
-
                         onTap: () => _goToPage(i),
-
                         child: AnimatedContainer(
-
                           duration: const Duration(milliseconds: 300),
-
                           curve: Curves.easeOutCubic,
-
                           margin: const EdgeInsets.only(right: 8),
-
                           width: isActive ? 24 : 8,
-
                           height: 8,
-
                           decoration: BoxDecoration(
-
                             color: isActive
-
                                 ? data.accentColor
-
                                 : Colors.white.withValues(alpha: 0.2),
-
                             borderRadius: BorderRadius.circular(4),
-
                           ),
-
                         ),
-
                       );
-
                     }),
-
                   ),
-
-
-
-                  // IMPROVEMENT #5: Better Get Started button + last page no swipe hint
 
                   AnimatedSwitcher(
-
                     duration: const Duration(milliseconds: 300),
-
                     child: index == _pages.length - 1
-
-                        ? // FINAL PAGE — redesigned Get Started
-
-                        GestureDetector(
-
+                        ? GestureDetector(
                             onTap: _navigateToHome,
-
                             behavior: HitTestBehavior.opaque,
-
                             child: Container(
-
                               key: const ValueKey('button'),
-
                               padding: const EdgeInsets.symmetric(
-
                                   horizontal: 24, vertical: 14),
-
                               decoration: BoxDecoration(
-
                                 color: data.accentColor,
-
                                 borderRadius: BorderRadius.circular(12),
-
                                 boxShadow: [
-
                                   BoxShadow(
-
-                                    color: data.accentColor.withValues(alpha: 0.4),
-
+                                    color: data.accentColor
+                                        .withValues(alpha: 0.4),
                                     blurRadius: 20,
-
                                     offset: const Offset(0, 8),
-
                                   ),
-
                                 ],
-
                               ),
-
                               child: Row(
-
                                 mainAxisSize: MainAxisSize.min,
-
                                 children: [
-
                                   const Text(
-
                                     'Get Started',
-
                                     style: TextStyle(
-
                                         color: Colors.white,
-
                                         fontSize: 16,
-
                                         fontWeight: FontWeight.w800,
-
                                         letterSpacing: 0.3),
-
                                   ),
-
                                   const SizedBox(width: 10),
-
                                   Container(
-
                                     width: 28,
-
                                     height: 28,
-
                                     decoration: BoxDecoration(
-
-                                      color: Colors.white.withValues(alpha: 0.25),
-
+                                      color: Colors.white
+                                          .withValues(alpha: 0.25),
                                       borderRadius: BorderRadius.circular(8),
-
                                     ),
-
                                     child: const Icon(
-
                                       Icons.arrow_forward_rounded,
-
                                       color: Colors.white,
-
                                       size: 16,
-
                                     ),
-
                                   ),
-
                                 ],
-
                               ),
-
                             ),
-
                           )
-
                         : Padding(
-
                             key: const ValueKey('next'),
-
                             padding: const EdgeInsets.symmetric(
-
                                 vertical: 8, horizontal: 8),
-
                             child: GestureDetector(
-
                               onTap: () => _goToPage(index + 1),
-
                               child: Container(
-
                                 padding: const EdgeInsets.symmetric(
-
                                     horizontal: 20, vertical: 12),
-
                                 decoration: BoxDecoration(
-
-                                  color: Colors.white.withValues(alpha: 0.12),
-
+                                  color: Colors.white
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(12),
-
                                   border: Border.all(
-
-                                      color: Colors.white.withValues(alpha: 0.2)),
-
+                                      color: Colors.white
+                                          .withValues(alpha: 0.2)),
                                 ),
-
                                 child: Row(
-
                                   mainAxisSize: MainAxisSize.min,
-
                                   children: [
-
                                     Text('Next',
-
                                         style: TextStyle(
-
-                                            color:
-
-                                                Colors.white.withValues(alpha: 0.8),
-
+                                            color: Colors.white
+                                                .withValues(alpha: 0.8),
                                             fontSize: 15,
-
                                             fontWeight: FontWeight.w600)),
-
                                     const SizedBox(width: 6),
-
                                     Icon(Icons.arrow_forward_rounded,
-
-                                        color: Colors.white.withValues(alpha: 0.8),
-
+                                        color: Colors.white
+                                            .withValues(alpha: 0.8),
                                         size: 18),
-
                                   ],
-
                                 ),
-
                               ),
-
                             ),
-
                           ),
-
                   ),
-
                 ],
-
               ),
-
             ),
-
           ],
-
         ),
-
       ),
-
     );
-
   }
+  
 
 }
 
@@ -3594,7 +3375,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
     return SizedBox(
 
-       height: 170,
+       height: 185,
 
       child: ListView(
 
@@ -16754,39 +16535,39 @@ class CompanyDetailScreen extends StatelessWidget {
 
                                       children: [
 
-                                        Container(
+                                        // Container(
 
-                                          padding:
+                                        //   padding:
 
-                                              const EdgeInsets.symmetric(
+                                        //       const EdgeInsets.symmetric(
 
-                                                  horizontal: 8, vertical: 3),
+                                        //           horizontal: 8, vertical: 3),
 
-                                          decoration: BoxDecoration(
+                                        //   decoration: BoxDecoration(
 
-                                              color: AppColors.primary
+                                        //       color: AppColors.primary
 
-                                                  .withValues(alpha: 0.25),
+                                        //           .withValues(alpha: 0.25),
 
-                                              borderRadius:
+                                        //       borderRadius:
 
-                                                  BorderRadius.circular(6)),
+                                        //           BorderRadius.circular(6)),
 
-                                          child: const Text('Verified ✓',
+                                        //   child: const Text('Verified ✓',
 
-                                              style: TextStyle(
+                                        //       style: TextStyle(
 
-                                                  color: AppColors.primary,
+                                        //           color: AppColors.primary,
 
-                                                  fontSize: 11,
+                                        //           fontSize: 11,
 
-                                                  fontWeight:
+                                        //           fontWeight:
 
-                                                      FontWeight.bold)),
+                                        //               FontWeight.bold)),
 
-                                        ),
+                                        // ),
 
-                                        const SizedBox(width: 8),
+                                        // const SizedBox(width: 8),
 
                                         Text(company.industry,
 
