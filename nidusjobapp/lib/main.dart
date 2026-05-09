@@ -47,6 +47,10 @@ class AppColors {
 
   static const Color floatingBarBg = Color(0xFFC6F0DC);
 
+  static const Color grey400 = Color(0xFFBDBDBD);
+
+  static const Color black87 = Color(0xDD000000);
+
 }
 
 
@@ -367,9 +371,9 @@ class _SplashScreenState extends State<SplashScreen>
 
                         colors: [
 
-                          AppColors.primary.withOpacity(0.6),
+                          AppColors.primary.withValues(alpha: 0.6),
 
-                          AppColors.primary.withOpacity(0.0),
+                          AppColors.primary.withValues(alpha: 0.0),
 
                         ],
 
@@ -433,7 +437,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                               BoxShadow(
 
-                                color: AppColors.primary.withOpacity(0.45),
+                                color: AppColors.primary.withValues(alpha: 0.45),
 
                                 blurRadius: 40,
 
@@ -515,7 +519,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                               style: TextStyle(
 
-                                color: Colors.white.withOpacity(0.55),
+                                color: Colors.white.withValues(alpha: 0.55),
 
                                 fontSize: 14,
 
@@ -563,7 +567,7 @@ class _SplashScreenState extends State<SplashScreen>
 
                     style: TextStyle(
 
-                      color: Colors.white.withOpacity(0.28),
+                      color: Colors.white.withValues(alpha: 0.28),
 
                       fontSize: 13,
 
@@ -621,7 +625,7 @@ class _SplashRingPainter extends CustomPainter {
 
         Paint()
 
-          ..color = AppColors.primary.withOpacity((1.0 - t) * 0.18)
+          ..color = AppColors.primary.withValues(alpha: (1.0 - t) * 0.18)
 
           ..style = PaintingStyle.stroke
 
@@ -1567,9 +1571,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                         ),
 
-                        child: const Icon(Icons.work_outline,
+                        child: Image.asset(
 
-                            color: Colors.black, size: 18),
+                          'assets/images/logomini.png',
+
+                          width: 18,
+
+                          height: 18,
+
+                        ),
 
                       ),
 
@@ -1609,7 +1619,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                         style: TextStyle(
 
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
 
                             fontSize: 15,
 
@@ -1677,7 +1687,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                     style: TextStyle(
 
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
 
                         fontSize: 16,
 
@@ -1741,7 +1751,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                 ? data.accentColor
 
-                                : Colors.white.withOpacity(0.2),
+                                : Colors.white.withValues(alpha: 0.2),
 
                             borderRadius: BorderRadius.circular(4),
 
@@ -1791,7 +1801,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                   BoxShadow(
 
-                                    color: data.accentColor.withOpacity(0.4),
+                                    color: data.accentColor.withValues(alpha: 0.4),
 
                                     blurRadius: 20,
 
@@ -1835,7 +1845,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                     decoration: BoxDecoration(
 
-                                      color: Colors.white.withOpacity(0.25),
+                                      color: Colors.white.withValues(alpha: 0.25),
 
                                       borderRadius: BorderRadius.circular(8),
 
@@ -1881,13 +1891,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                 decoration: BoxDecoration(
 
-                                  color: Colors.white.withOpacity(0.12),
+                                  color: Colors.white.withValues(alpha: 0.12),
 
                                   borderRadius: BorderRadius.circular(12),
 
                                   border: Border.all(
 
-                                      color: Colors.white.withOpacity(0.2)),
+                                      color: Colors.white.withValues(alpha: 0.2)),
 
                                 ),
 
@@ -1903,7 +1913,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                             color:
 
-                                                Colors.white.withOpacity(0.8),
+                                                Colors.white.withValues(alpha: 0.8),
 
                                             fontSize: 15,
 
@@ -1913,7 +1923,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                                     Icon(Icons.arrow_forward_rounded,
 
-                                        color: Colors.white.withOpacity(0.8),
+                                        color: Colors.white.withValues(alpha: 0.8),
 
                                         size: 18),
 
@@ -2043,7 +2053,7 @@ class _SplashIconState extends State<_SplashIcon>
 
                   BoxShadow(
 
-                      color: widget.accentColor.withOpacity(0.5),
+                      color: widget.accentColor.withValues(alpha: 0.5),
 
                       blurRadius: 30,
 
@@ -2099,7 +2109,7 @@ class _RingPainter extends CustomPainter {
 
         Paint()
 
-          ..color = color.withOpacity((1.0 - t) * 0.4)
+          ..color = color.withValues(alpha: (1.0 - t) * 0.4)
 
           ..style = PaintingStyle.stroke
 
@@ -2221,11 +2231,11 @@ class _AutoSwipeProgressBarState extends State<_AutoSwipeProgressBar>
 
           minHeight: 2,
 
-          backgroundColor: Colors.white.withOpacity(0.15),
+          backgroundColor: Colors.white.withValues(alpha: 0.15),
 
           valueColor: AlwaysStoppedAnimation<Color>(
 
-              Colors.white.withOpacity(0.7)),
+              Colors.white.withValues(alpha: 0.7)),
 
         ),
 
@@ -2301,7 +2311,7 @@ class _FloatingNavBarState extends State<FloatingNavBar> {
 
           BoxShadow(
 
-              color: Colors.black.withOpacity(0.25),
+              color: Colors.black.withValues(alpha: 0.25),
 
               blurRadius: 20,
 
@@ -2653,7 +2663,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                         hintText: 'Search messages...',
 
-                        hintStyle: TextStyle(color: Colors.grey.shade400),
+                        hintStyle: TextStyle(color: AppColors.grey400),
 
                         border: InputBorder.none,
 
@@ -2711,7 +2721,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                   decoration: BoxDecoration(
 
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
 
                     borderRadius: BorderRadius.circular(12),
 
@@ -2765,7 +2775,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                   decoration: BoxDecoration(
 
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
 
                     borderRadius: BorderRadius.circular(8),
 
@@ -3285,7 +3295,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
                                           TextSpan(
 
-                                              text: 'Antony',
+                                              text: 'Rahim',
 
                                               style: TextStyle(
 
@@ -3309,7 +3319,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
                                             color:
 
-                                                Colors.white.withOpacity(0.92),
+                                                Colors.white.withValues(alpha: 0.2),
 
                                             fontSize: 13)),
 
@@ -3581,11 +3591,10 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
   Widget _buildHorizontalList() {
 
-    // IMPROVEMENT #1: Fixed card alignment — no extra bottom space
 
     return SizedBox(
 
-      height: 210,
+       height: 170,
 
       child: ListView(
 
@@ -3605,8 +3614,6 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
             timePosted: 'Fulltime · 1 day ago',
 
-            salary: '৳50k - 100k / Month',
-
             isSaved: false,
 
             logoUrl: 'https://logo.clearbit.com/apple.com',
@@ -3625,8 +3632,6 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
             timePosted: 'Contract · 2 days ago',
 
-            salary: '৳40k - 80k / Month',
-
             isSaved: true,
 
             logoUrl: 'https://logo.clearbit.com/meta.com',
@@ -3644,8 +3649,6 @@ class _InterviewScreenState extends State<InterviewScreen> {
             role: 'UX Engineer',
 
             timePosted: 'Fulltime · 3 days ago',
-
-            salary: '৳80k - 150k / Month',
 
             isSaved: false,
 
@@ -3928,8 +3931,17 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
 
   bool _isPasswordVisible = false;
+  final FocusNode _emailFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
 
 
+
+  @override
+  void dispose() {
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
+    super.dispose();
+  }
 
   void _handleLogin() {
 
@@ -4051,8 +4063,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   borderRadius: BorderRadius.circular(12),
 
-                  border: Border.all(color: Colors.grey.shade200, width: 1.5),
-
+                  border: Border.all(
+                    color: _emailFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade200, 
+                    width: _emailFocusNode.hasFocus ? 2.0 : 1.5,
+                  ),
+                  boxShadow: _emailFocusNode.hasFocus ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ] : null,
                 ),
 
                 child: Row(
@@ -4061,19 +4082,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     Icon(Icons.email_outlined,
 
-                        color: Colors.grey.shade500, size: 22),
+                        color: _emailFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade500, size: 22),
 
                     const SizedBox(width: 12),
 
-                    const Expanded(
+                    Expanded(
 
                       child: TextField(
 
                         keyboardType: TextInputType.emailAddress,
+                        focusNode: _emailFocusNode,
 
                         decoration: InputDecoration(
 
                             hintText: 'alex@example.com',
+
+                            hintStyle: TextStyle(color: AppColors.grey400),
 
                             border: InputBorder.none,
 
@@ -4081,7 +4105,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                 EdgeInsets.symmetric(vertical: 16)),
 
-                        style: TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 16, color: AppColors.black87),
 
                       ),
 
@@ -4117,8 +4141,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   borderRadius: BorderRadius.circular(12),
 
-                  border: Border.all(color: Colors.grey.shade200, width: 1.5),
-
+                  border: Border.all(
+                    color: _passwordFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade200, 
+                    width: _passwordFocusNode.hasFocus ? 2.0 : 1.5,
+                  ),
+                  boxShadow: _passwordFocusNode.hasFocus ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ] : null,
                 ),
 
                 child: Row(
@@ -4127,7 +4160,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     Icon(Icons.lock_outline,
 
-                        color: Colors.grey.shade500, size: 22),
+                        color: _passwordFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade500, size: 22),
 
                     const SizedBox(width: 12),
 
@@ -4136,10 +4169,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: TextField(
 
                         obscureText: !_isPasswordVisible,
+                        focusNode: _passwordFocusNode,
 
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
 
                             hintText: '••••••••',
+
+                            hintStyle: TextStyle(color: AppColors.grey400),
 
                             border: InputBorder.none,
 
@@ -4147,7 +4183,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                 EdgeInsets.symmetric(vertical: 16)),
 
-                        style: const TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 16, color: AppColors.black87),
 
                       ),
 
@@ -4185,15 +4221,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 alignment: Alignment.centerRight,
 
-                child: Text('Forgot Password?',
+                child: GestureDetector(
 
-                    style: TextStyle(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      PageRouteBuilder(
+                        pageBuilder: (_, __, ___) => ForgotPasswordScreen(),
+                        transitionsBuilder: (_, anim, __, child) =>
+                            FadeTransition(opacity: anim, child: child),
+                        transitionDuration: const Duration(milliseconds: 600),
+                      ),
+                    );
+                  },
+                  child: Text('Forgot Password?',
 
-                        fontSize: 14,
+                      style: TextStyle(
 
-                        fontWeight: FontWeight.w600,
+                          fontSize: 14,
 
-                        color: AppColors.primaryDark)),
+                          fontWeight: FontWeight.w600,
+
+                          color: AppColors.primaryDark)),
+
+                ),
 
               ),
 
@@ -4361,7 +4411,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   border:
 
-                      Border.all(color: AppColors.primary.withOpacity(0.3)),
+                      Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
 
                 ),
 
@@ -4502,11 +4552,458 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
 
     );
-
   }
 
 }
 
+
+// ======================================================================
+
+class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key});
+
+  @override
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _emailCtrl = TextEditingController();
+  final FocusNode _emailFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _emailFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _handleResetPassword() {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => OTPVerificationScreen(),
+        transitionsBuilder: (_, anim, __, child) =>
+            FadeTransition(opacity: anim, child: child),
+        transitionDuration: const Duration(milliseconds: 600),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding:
+              const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Back Button
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.black87,
+                    size: 20,
+                  ),
+                ),
+              ),
+              
+              const SizedBox(height: 40),
+
+              Center(
+                child: SizedBox(
+                  height: 80,
+                  width: 250,
+                  child: Image.asset('assets/images/Nidusjob.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(
+                            child: Text('NidusJob',
+                                style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.primaryDark)),
+                          )),
+                ),
+              ),
+
+              const SizedBox(height: 60),
+
+              const Text('Forgot Your Password?',
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black87,
+                      letterSpacing: -0.5)),
+
+              const SizedBox(height: 12),
+
+              Text(
+                  'Please enter your email. We will send an OTP code in the next step to reset your password.',
+                  style: TextStyle(
+                      fontSize: 15, color: Colors.grey.shade600, height: 1.5)),
+
+              const SizedBox(height: 48),
+
+              const Text('Email Address',
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87)),
+
+              const SizedBox(height: 8),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _emailFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade200, 
+                    width: _emailFocusNode.hasFocus ? 2.0 : 1.5,
+                  ),
+                  boxShadow: _emailFocusNode.hasFocus ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ] : null,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.email_outlined,
+                        color: _emailFocusNode.hasFocus ? AppColors.primary : Colors.grey.shade500, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        focusNode: _emailFocusNode,
+                        decoration: InputDecoration(
+                            hintText: 'alex@example.com',
+                            hintStyle: TextStyle(color: AppColors.grey400),
+                            border: InputBorder.none,
+                            contentPadding:
+                                EdgeInsets.symmetric(vertical: 16)),
+                        style: TextStyle(fontSize: 16, color: AppColors.black87),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 32),
+
+              GestureDetector(
+                onTap: _handleResetPassword,
+                child: Container(
+                  width: double.infinity,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryDark,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text('Reset Password',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+// ======================================================================
+
+class OTPVerificationScreen extends StatefulWidget {
+  const OTPVerificationScreen({super.key});
+
+  @override
+  State<OTPVerificationScreen> createState() => _OTPVerificationScreenState();
+}
+
+class _OTPVerificationScreenState extends State<OTPVerificationScreen> {
+  final List<TextEditingController> _otpControllers = List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  Timer? _timer;
+  int _remainingSeconds = 120; // 2 minutes
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    for (var controller in _otpControllers) {
+      controller.dispose();
+    }
+    for (var focusNode in _focusNodes) {
+      focusNode.dispose();
+    }
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startTimer() {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_remainingSeconds > 0) {
+        setState(() {
+          _remainingSeconds--;
+        });
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  String _formatTime(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+
+  void _handleOTPInput(String value, int index) {
+    if (value.length == 1 && index < 5) {
+      _focusNodes[index + 1].requestFocus();
+    } else if (value.isEmpty && index > 0) {
+      _focusNodes[index - 1].requestFocus();
+    }
+  }
+
+  void _handleResendOTP() {
+    setState(() {
+      _remainingSeconds = 120;
+    });
+    _startTimer();
+    // Clear OTP fields
+    for (var controller in _otpControllers) {
+      controller.clear();
+    }
+    _focusNodes[0].requestFocus();
+  }
+
+  void _handleVerifyOTP() {
+    String otp = '';
+    for (var controller in _otpControllers) {
+      otp += controller.text;
+    }
+    
+    if (otp.length == 6) {
+      // Navigate to login or reset password screen
+      Navigator.of(context).pushAndRemoveUntil(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const LoginScreen(),
+          transitionsBuilder: (_, anim, __, child) =>
+              FadeTransition(opacity: anim, child: child),
+          transitionDuration: const Duration(milliseconds: 600),
+        ),
+        (route) => false,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding:
+              const EdgeInsets.symmetric(horizontal: 24.0, vertical: 40.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Back Button
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.black87,
+                    size: 20,
+                  ),
+                ),
+              ),
+              
+              const SizedBox(height: 40),
+
+              Center(
+                child: SizedBox(
+                  height: 80,
+                  width: 250,
+                  child: Image.asset('assets/images/Nidusjob.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Center(
+                            child: Text('NidusJob',
+                                style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.primaryDark)),
+                          )),
+                ),
+              ),
+
+              const SizedBox(height: 60),
+
+              const Text('OTP Verification',
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black87,
+                      letterSpacing: -0.5)),
+
+              const SizedBox(height: 12),
+
+              Text(
+                  'Enter the 6-digit code sent to your email address',
+                  style: TextStyle(
+                      fontSize: 15, color: Colors.grey.shade600, height: 1.5)),
+
+              const SizedBox(height: 48),
+
+              // OTP Input Fields
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (index) => Container(
+                  width: 45,
+                  height: 55,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _focusNodes[index].hasFocus ? AppColors.primary : Colors.grey.shade200, 
+                      width: _focusNodes[index].hasFocus ? 2.0 : 1.5,
+                    ),
+                    boxShadow: _focusNodes[index].hasFocus ? [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.2),
+                        blurRadius: 8,
+                        spreadRadius: 1,
+                      ),
+                    ] : null,
+                  ),
+                  child: TextField(
+                    controller: _otpControllers[index],
+                    focusNode: _focusNodes[index],
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLength: 1,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
+                    ),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      border: InputBorder.none,
+                      hintStyle: TextStyle(color: AppColors.grey400),
+                    ),
+                    onChanged: (value) => _handleOTPInput(value, index),
+                  ),
+                )),
+              ),
+
+              const SizedBox(height: 32),
+
+              // Timer and Resend OTP
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Time remaining: ${_formatTime(_remainingSeconds)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: _remainingSeconds > 0 ? Colors.grey.shade600 : Colors.red,
+                    ),
+                  ),
+                  if (_remainingSeconds == 0)
+                    GestureDetector(
+                      onTap: _handleResendOTP,
+                      child: Text(
+                        'Resend OTP',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+
+              const SizedBox(height: 32),
+
+              GestureDetector(
+                onTap: _handleVerifyOTP,
+                child: Container(
+                  width: double.infinity,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryDark,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Center(
+                    child: Text('Verify OTP',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16)),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Paste OTP button
+              GestureDetector(
+                onTap: () async {
+                  // In a real app, you would get clipboard data
+                  // For now, just focus the first field
+                  _focusNodes[0].requestFocus();
+                },
+                child: Center(
+                  child: Text(
+                    'Paste OTP Code',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 
 // ======================================================================
@@ -5101,7 +5598,7 @@ class _AISearchSheetState extends State<AISearchSheet>
 
                       border: Border.all(
 
-                        color: AppColors.primary.withOpacity(0.4),
+                        color: AppColors.primary.withValues(alpha: 0.4),
 
                         width: 1.5,
 
@@ -5569,7 +6066,7 @@ class _AISearchSheetState extends State<AISearchSheet>
 
                       BoxShadow(
 
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: AppColors.primary.withValues(alpha: 0.3),
 
                         blurRadius: 12,
 
@@ -6475,13 +6972,13 @@ class _ActiveFilterChip extends StatelessWidget {
 
       decoration: BoxDecoration(
 
-        color: AppColors.primary.withOpacity(0.1),
+        color: AppColors.primary.withValues(alpha: 0.1),
 
         borderRadius: BorderRadius.circular(8),
 
         border: Border.all(
 
-            color: AppColors.primary.withOpacity(0.3), width: 1),
+            color: AppColors.primary.withValues(alpha: 0.3), width: 1),
 
       ),
 
@@ -6657,7 +7154,7 @@ class _ProfileRingMenuState extends State<ProfileRingMenu>
 
           decoration: BoxDecoration(
 
-            color: Colors.white.withOpacity(0.15 + t * 0.85),
+            color: Colors.white.withValues(alpha: 0.15 + t * 0.85),
 
             borderRadius: BorderRadius.circular(26),
 
@@ -6667,7 +7164,7 @@ class _ProfileRingMenuState extends State<ProfileRingMenu>
 
                     BoxShadow(
 
-                        color: Colors.black.withOpacity(0.12 * t),
+                        color: Colors.black.withValues(alpha: 0.12 * t),
 
                         blurRadius: 16 * t,
 
@@ -7291,7 +7788,7 @@ class StepCard extends StatelessWidget {
 
           BoxShadow(
 
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
 
               blurRadius: 12,
 
@@ -7371,7 +7868,7 @@ class StepCircle extends StatelessWidget {
 
         boxShadow: [
 
-          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)
+          BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)
 
         ],
 
@@ -7459,7 +7956,7 @@ class _RingProgressPainter extends CustomPainter {
 
         Paint()
 
-          ..color = Colors.white.withOpacity(0.25)
+          ..color = Colors.white.withValues(alpha: 0.25)
 
           ..style = PaintingStyle.stroke
 
@@ -8129,7 +8626,7 @@ class _CategoryChip extends StatelessWidget {
 
             ? AppColors.primary
 
-            : Colors.white.withOpacity(0.18),
+            : Colors.white.withValues(alpha: 0.18),
 
         borderRadius: BorderRadius.circular(12),
 
@@ -8139,7 +8636,7 @@ class _CategoryChip extends StatelessWidget {
 
                 ? AppColors.primary
 
-                : Colors.white.withOpacity(0.5),
+                : Colors.white.withValues(alpha: 0.5),
 
             width: isSelected ? 2.0 : 1.2),
 
@@ -8149,9 +8646,9 @@ class _CategoryChip extends StatelessWidget {
 
               color: isSelected
 
-                  ? AppColors.primary.withOpacity(0.35)
+                  ? AppColors.primary.withValues(alpha: 0.35)
 
-                  : Colors.black.withOpacity(0.08),
+                  : Colors.black.withValues(alpha: 0.08),
 
               blurRadius: isSelected ? 12 : 6,
 
@@ -8183,9 +8680,11 @@ class _CategoryChip extends StatelessWidget {
 
 class JobCard extends StatefulWidget {
 
-  final String company, location, role, timePosted, salary;
+  final String company, location, role, timePosted;
 
   final String logoUrl;
+
+  final String? salary;
 
   final int matchPercent;
 
@@ -8209,9 +8708,9 @@ class JobCard extends StatefulWidget {
 
     required this.timePosted,
 
-    required this.salary,
-
     required this.logoUrl,
+
+    this.salary,
 
     this.matchPercent = 0,
 
@@ -8257,7 +8756,7 @@ class _JobCardState extends State<JobCard> {
 
             location: widget.location,
 
-            salary: widget.salary,
+            salary: widget.salary ?? '',
 
             logoUrl: widget.logoUrl,
 
@@ -8467,39 +8966,6 @@ class _JobCardState extends State<JobCard> {
 
                 overflow: TextOverflow.ellipsis),
 
-            const SizedBox(height: 8),
-
-            Row(
-
-              children: [
-
-                Icon(Icons.payments_outlined,
-
-                    size: 14, color: Colors.grey.shade500),
-
-                const SizedBox(width: 5),
-
-                Expanded(
-
-                  child: Text(widget.salary,
-
-                      style: TextStyle(
-
-                          fontSize: 12,
-
-                          fontWeight: FontWeight.w600,
-
-                          color: Colors.grey.shade600),
-
-                      maxLines: 1,
-
-                      overflow: TextOverflow.ellipsis),
-
-                ),
-
-              ],
-
-            ),
 
             // IMPROVEMENT #1: Match percent bar
 
@@ -8605,13 +9071,13 @@ class _AiNodePainter extends CustomPainter {
 
         Paint()
 
-          ..color = Colors.white.withOpacity(0.15)
+          ..color = Colors.white.withValues(alpha: 0.15)
 
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20));
 
     final ringPaint = Paint()
 
-      ..color = Colors.white.withOpacity(0.2)
+      ..color = Colors.white.withValues(alpha: 0.2)
 
       ..style = PaintingStyle.stroke
 
@@ -8651,7 +9117,7 @@ class _AiNodePainter extends CustomPainter {
 
     final innerPaint = Paint()
 
-      ..color = brandAccent.withOpacity(0.8)
+      ..color = brandAccent.withValues(alpha: 0.8)
 
       ..style = PaintingStyle.stroke
 
@@ -8683,7 +9149,7 @@ class _AiNodePainter extends CustomPainter {
 
     canvas.restore();
 
-    final dotPaint = Paint()..color = Colors.white.withOpacity(0.9);
+    final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.9);
 
     for (int i = 0; i < 4; i++) {
 
@@ -8773,7 +9239,7 @@ class JobDetailScreen extends StatelessWidget {
 
             BoxShadow(
 
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
 
                 blurRadius: 10,
 
@@ -9473,7 +9939,7 @@ class VerticalJobCard extends StatelessWidget {
 
     final badgeBgColor =
 
-        isHot ? Colors.red.shade50 : AppColors.accentLight.withOpacity(0.5);
+        isHot ? Colors.red.shade50 : AppColors.accentLight.withValues(alpha: 0.5);
 
     final badgeTextColor =
 
@@ -9651,7 +10117,7 @@ class VerticalJobCard extends StatelessWidget {
 
                   size: 16,
 
-                  color: AppColors.primary.withOpacity(0.8)),
+                  color: AppColors.primary.withValues(alpha: 0.8)),
 
               const SizedBox(width: 4),
 
@@ -9881,7 +10347,7 @@ class SeeAllJobsScreen extends StatelessWidget {
 
                           location: job['location'],
 
-                          salary: job['salary'],
+                          salary: job['salary'] ?? '',
 
                           logoUrl: job['logoUrl'],
 
@@ -10157,9 +10623,9 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
 
               colors: [
 
-                const Color(0xFF00E5A0).withOpacity(0.15 + g * 0.25),
+                const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.25),
 
-                const Color(0xFF00C98B).withOpacity(0.10 + g * 0.20),
+                const Color(0xFF00C98B).withValues(alpha: 0.10 + g * 0.20),
 
               ],
 
@@ -10175,7 +10641,7 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
 
               BoxShadow(
 
-                color: const Color(0xFF00E5A0).withOpacity(0.15 + g * 0.40),
+                color: const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.40),
 
                 blurRadius: 8 + g * 16,
 
@@ -10191,7 +10657,7 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
 
             Icons.psychology_rounded,
 
-            color: const Color(0xFF00E5A0).withOpacity(0.5 + g * 0.5),
+            color: const Color(0xFF00E5A0).withValues(alpha: 0.5 + g * 0.5),
 
             size: widget.size * 0.52,
 
@@ -10539,7 +11005,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   BoxShadow(
 
-                      color: Colors.black.withOpacity(0.03),
+                      color: Colors.black.withValues(alpha: 0.03),
 
                       blurRadius: 10,
 
@@ -10743,6 +11209,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 
 
+            const SizedBox(height: 12),
+
+            _UpgradeBannerCard(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PricingAndCreditsPage())),
+            ),
+
             const SizedBox(height: 16),
 
             const ProfileProgressBar(progress: 0.65),
@@ -10827,7 +11299,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                       BoxShadow(
 
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: AppColors.primary.withValues(alpha: 0.3),
 
                         blurRadius: 20,
 
@@ -10871,7 +11343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                         style: TextStyle(
 
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.85),
 
                             fontSize: 12,
 
@@ -11005,7 +11477,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         ),
 
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
 
       ),
 
@@ -11031,41 +11503,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             ),
 
-            child: Column(
+            // child: Column(
 
-              crossAxisAlignment: CrossAxisAlignment.start,
+            //   crossAxisAlignment: CrossAxisAlignment.start,
 
-              children: [
+            //   children: [
 
-                const Text('Set Up Your Profile',
+            //     const Text('Set Up Your Profile',
 
-                    style: TextStyle(
+            //         style: TextStyle(
 
-                        color: Colors.white,
+            //             color: Colors.white,
 
-                        fontSize: 16,
+            //             fontSize: 16,
 
-                        fontWeight: FontWeight.w800)),
+            //             fontWeight: FontWeight.w800)),
 
-                const SizedBox(height: 4),
+            //     const SizedBox(height: 4),
 
-                Text(
+            //     Text(
 
-                  'Upload your English CV and let AI fill your profile automatically',
+            //       'Upload your English CV and let AI fill your profile automatically',
 
-                  style: TextStyle(
+            //       style: TextStyle(
 
-                      color: Colors.white.withOpacity(0.8),
+            //           color: Colors.white.withValues(alpha: 0.8),
 
-                      fontSize: 12,
+            //           fontSize: 12,
 
-                      height: 1.4),
+            //           height: 1.4),
 
-                ),
+            //     ),
 
-              ],
+            //   ],
 
-            ),
+            // ),
 
           ),
 
@@ -11301,7 +11773,7 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
           decoration: BoxDecoration(
 
-            color: AppColors.primary.withOpacity(0.1),
+            color: AppColors.primary.withValues(alpha: 0.1),
 
             borderRadius: BorderRadius.circular(8),
 
@@ -11377,7 +11849,7 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
             decoration: BoxDecoration(
 
-              color: AppColors.primary.withOpacity(0.12),
+              color: AppColors.primary.withValues(alpha: 0.12),
 
               borderRadius: BorderRadius.circular(8),
 
@@ -11445,7 +11917,7 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
           BoxShadow(
 
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
 
               blurRadius: 10,
 
@@ -11461,103 +11933,111 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
           // Header
 
-          GestureDetector(
+          Material(
 
-            onTap: () => _toggleSection(section),
+            color: Colors.transparent,
 
-            child: Container(
+            child: InkWell(
 
-              padding: const EdgeInsets.all(16),
+              onTap: () => _toggleSection(section),
 
-              child: Row(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
 
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Container(
 
-                children: [
+                padding: const EdgeInsets.all(16),
 
-                  Row(
+                child: Row(
 
-                    children: [
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
 
-                      Container(
+                  children: [
 
-                        width: 8,
+                    Row(
 
-                        height: 8,
-
-                        decoration: BoxDecoration(
-
-                          color: items.isNotEmpty
-
-                              ? AppColors.primary
-
-                              : Colors.grey.shade300,
-
-                          shape: BoxShape.circle,
-
-                        ),
-
-                      ),
-
-                      const SizedBox(width: 10),
-
-                      Text(section,
-
-                          style: const TextStyle(
-
-                              fontSize: 16,
-
-                              fontWeight: FontWeight.bold,
-
-                              color: Colors.black87)),
-
-                      if (items.isNotEmpty) ...[
-
-                        const SizedBox(width: 8),
+                      children: [
 
                         Container(
 
-                          padding: const EdgeInsets.symmetric(
+                          width: 8,
 
-                              horizontal: 7, vertical: 2),
+                          height: 8,
 
                           decoration: BoxDecoration(
 
-                            color: AppColors.primary.withOpacity(0.1),
+                            color: items.isNotEmpty
 
-                            borderRadius: BorderRadius.circular(8),
+                                ? AppColors.primary
+
+                                : Colors.grey.shade300,
+
+                            shape: BoxShape.circle,
 
                           ),
 
-                          child: Text('${items.length}',
-
-                              style: const TextStyle(
-
-                                  fontSize: 11,
-
-                                  fontWeight: FontWeight.bold,
-
-                                  color: AppColors.primary)),
-
                         ),
+
+                        const SizedBox(width: 10),
+
+                        Text(section,
+
+                            style: const TextStyle(
+
+                                fontSize: 16,
+
+                                fontWeight: FontWeight.bold,
+
+                                color: Colors.black87)),
+
+                        if (items.isNotEmpty) ...[
+
+                          const SizedBox(width: 8),
+
+                          Container(
+
+                            padding: const EdgeInsets.symmetric(
+
+                                horizontal: 7, vertical: 2),
+
+                            decoration: BoxDecoration(
+
+                              color: AppColors.primary.withValues(alpha: 0.1),
+
+                              borderRadius: BorderRadius.circular(8),
+
+                            ),
+
+                            child: Text('${items.length}',
+
+                                style: const TextStyle(
+
+                                    fontSize: 11,
+
+                                    fontWeight: FontWeight.bold,
+
+                                    color: AppColors.primary)),
+
+                          ),
+
+                        ],
 
                       ],
 
-                    ],
+                    ),
 
-                  ),
+                    Icon(
 
-                  Icon(
+                  isExpanded
 
-                isExpanded
+                      ? Icons.keyboard_arrow_up_rounded
 
-                    ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
 
-                    : Icons.keyboard_arrow_down_rounded,
+                  color: Colors.grey.shade400),
 
-                color: Colors.grey.shade400),
+                  ],
 
-                ],
+                ),
 
               ),
 
@@ -11597,11 +12077,11 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
                     decoration: BoxDecoration(
 
-                      color: AppColors.primary.withOpacity(0.06),
+                      color: AppColors.primary.withValues(alpha: 0.06),
 
                       borderRadius: BorderRadius.circular(10),
 
-                      border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
 
                     ),
 
@@ -12243,7 +12723,7 @@ class _AIProfileGeneratorSheetState extends State<_AIProfileGeneratorSheet> {
 
                   BoxShadow(
 
-                      color: AppColors.primary.withOpacity(0.3),
+                      color: AppColors.primary.withValues(alpha: 0.3),
 
                       blurRadius: 16,
 
@@ -12281,7 +12761,7 @@ class _AIProfileGeneratorSheetState extends State<_AIProfileGeneratorSheet> {
 
                             minHeight: 6,
 
-                            backgroundColor: Colors.white.withOpacity(0.2),
+                            backgroundColor: Colors.white.withValues(alpha: 0.2),
 
                             valueColor:
 
@@ -12311,7 +12791,7 @@ class _AIProfileGeneratorSheetState extends State<_AIProfileGeneratorSheet> {
 
                             style: TextStyle(
 
-                                color: Colors.white.withOpacity(0.8),
+                                color: Colors.white.withValues(alpha: 0.8),
 
                                 fontSize: 12)),
 
@@ -12395,7 +12875,7 @@ class _AIProfileGeneratorSheetState extends State<_AIProfileGeneratorSheet> {
 
               decoration: BoxDecoration(
 
-                color: AppColors.primary.withOpacity(0.1),
+                color: AppColors.primary.withValues(alpha: 0.1),
 
                 borderRadius: BorderRadius.circular(12),
 
@@ -12547,7 +13027,7 @@ class _OneClickResumeSheet extends StatelessWidget {
 
                     style: TextStyle(
 
-                        color: Colors.white.withOpacity(0.85),
+                        color: Colors.white.withValues(alpha: 0.85),
 
                         fontSize: 13,
 
@@ -12645,7 +13125,7 @@ class _OneClickResumeSheet extends StatelessWidget {
 
             decoration: BoxDecoration(
 
-              color: AppColors.primary.withOpacity(0.12),
+              color: AppColors.primary.withValues(alpha: 0.12),
 
               borderRadius: BorderRadius.circular(8),
 
@@ -12979,7 +13459,7 @@ class _AddItemSheetState extends State<_AddItemSheet> {
 
                                 const EdgeInsets.symmetric(vertical: 14)),
 
-                        style: const TextStyle(fontSize: 15),
+                        style: TextStyle(fontSize: 15, color: AppColors.black87),
 
                       ),
 
@@ -13093,6 +13573,154 @@ class _AddItemSheetState extends State<_AddItemSheet> {
 
 // ======================================================================
 
+// UPGRADE BANNER CARD (Profile Screen entry point)
+
+// ======================================================================
+
+class _UpgradeBannerCard extends StatefulWidget {
+  final VoidCallback onTap;
+  const _UpgradeBannerCard({required this.onTap});
+
+  @override
+  State<_UpgradeBannerCard> createState() => _UpgradeBannerCardState();
+}
+
+class _UpgradeBannerCardState extends State<_UpgradeBannerCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+      ..repeat(reverse: true);
+    _pulse = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (_, __) => GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.22 + _pulse.value * 0.28),
+                blurRadius: 10 + _pulse.value * 14,
+                spreadRadius: _pulse.value * 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primaryDarkest, AppColors.primaryDark, Color(0xFF1E7A52)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.25 + _pulse.value * 0.35),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    // Gold premium icon with glowing bg circle
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.10 + _pulse.value * 0.06),
+                        border: Border.all(
+                          color: const Color(0xFFFFD700).withValues(alpha: 0.4 + _pulse.value * 0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Icon(Icons.workspace_premium_rounded,
+                          color: Color(0xFFFFD700), size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Plans & Credits',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  letterSpacing: 0.2)),
+                          SizedBox(height: 3),
+                          Text('Unlock AI search & unlimited applications',
+                              style: TextStyle(color: Colors.white60, fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.4 + _pulse.value * 0.3),
+                            blurRadius: 6 + _pulse.value * 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Text('Upgrade',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+              // Floating sparkle accents
+              Positioned(
+                top: 9,
+                right: 88,
+                child: Icon(Icons.auto_awesome,
+                    size: 11,
+                    color: Colors.white.withValues(alpha: 0.25 + _pulse.value * 0.55)),
+              ),
+              Positioned(
+                bottom: 10,
+                right: 100,
+                child: Icon(Icons.auto_awesome,
+                    size: 7,
+                    color: Colors.white.withValues(alpha: 0.15 + _pulse.value * 0.45)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+
 // AI RESUME BANNER
 
 // ======================================================================
@@ -13131,7 +13759,7 @@ class AIResumeBanner extends StatelessWidget {
 
           BoxShadow(
 
-              color: AppColors.primary.withOpacity(0.3),
+              color: AppColors.primary.withValues(alpha: 0.3),
 
               blurRadius: 12,
 
@@ -13167,42 +13795,13 @@ class AIResumeBanner extends StatelessWidget {
 
               style: TextStyle(
 
-                  color: Colors.white.withOpacity(0.85),
+                  color: Colors.white.withValues(alpha: 0.85),
 
                   fontSize: 14,
 
                   height: 1.5)),
 
-          const SizedBox(height: 24),
-
-          ElevatedButton.icon(
-
-            onPressed: () {},
-
-            icon: const Icon(Icons.auto_awesome, size: 18),
-
-            label: const Text('AI Resume'),
-
-            style: ElevatedButton.styleFrom(
-
-              backgroundColor: Colors.white,
-
-              foregroundColor: AppColors.primaryDark,
-
-              padding:
-
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-
-              shape: RoundedRectangleBorder(
-
-                  borderRadius: BorderRadius.circular(12)),
-
-              elevation: 0,
-
-            ),
-
-          ),
-
+          
         ],
 
       ),
@@ -14599,7 +15198,7 @@ class ProfileProgressBar extends StatelessWidget {
 
           BoxShadow(
 
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
 
               blurRadius: 10,
 
@@ -14689,7 +15288,7 @@ class ProfileProgressBar extends StatelessWidget {
 
                       BoxShadow(
 
-                          color: AppColors.primary.withOpacity(0.4),
+                          color: AppColors.primary.withValues(alpha: 0.4),
 
                           blurRadius: 6,
 
@@ -15229,7 +15828,7 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
 
                           decoration: BoxDecoration(
 
-                            color: Colors.white.withOpacity(0.12),
+                            color: Colors.white.withValues(alpha: 0.12),
 
                             borderRadius: BorderRadius.circular(12),
 
@@ -15273,13 +15872,13 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
 
                     decoration: BoxDecoration(
 
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha: 0.1),
 
                       borderRadius: BorderRadius.circular(12),
 
                       border: Border.all(
 
-                          color: Colors.white.withOpacity(0.15), width: 1),
+                          color: Colors.white.withValues(alpha: 0.15), width: 1),
 
                     ),
 
@@ -15289,7 +15888,7 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
 
                         Icon(Icons.search,
 
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
 
                             size: 22),
 
@@ -15311,7 +15910,7 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
 
                               hintStyle: TextStyle(
 
-                                  color: Colors.white.withOpacity(0.4),
+                                  color: Colors.white.withValues(alpha: 0.4),
 
                                   fontSize: 15),
 
@@ -15481,7 +16080,7 @@ class _CompanyListTileState extends State<_CompanyListTile> {
 
             BoxShadow(
 
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
 
                 blurRadius: 12,
 
@@ -15635,7 +16234,7 @@ class _CompanyListTileState extends State<_CompanyListTile> {
 
                       color: _isSaved
 
-                          ? AppColors.primary.withOpacity(0.12)
+                          ? AppColors.primary.withValues(alpha: 0.12)
 
                           : Colors.grey.shade100,
 
@@ -15799,7 +16398,7 @@ class _InfoChip extends StatelessWidget {
 
       decoration: BoxDecoration(
 
-        color: (color ?? Colors.grey.shade600).withOpacity(0.08),
+        color: (color ?? Colors.grey.shade600).withValues(alpha: 0.08),
 
         borderRadius: BorderRadius.circular(8),
 
@@ -15935,7 +16534,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                 decoration: BoxDecoration(
 
-                  color: Colors.white.withOpacity(0.15),
+                  color: Colors.white.withValues(alpha: 0.15),
 
                   borderRadius: BorderRadius.circular(8),
 
@@ -15957,7 +16556,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                 decoration: BoxDecoration(
 
-                  color: Colors.white.withOpacity(0.15),
+                  color: Colors.white.withValues(alpha: 0.15),
 
                   borderRadius: BorderRadius.circular(8),
 
@@ -16029,7 +16628,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                           shape: BoxShape.circle,
 
-                          color: AppColors.primary.withOpacity(0.12)),
+                          color: AppColors.primary.withValues(alpha: 0.12)),
 
                     ),
 
@@ -16071,7 +16670,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                                     BoxShadow(
 
-                                        color: Colors.black.withOpacity(0.2),
+                                        color: Colors.black.withValues(alpha: 0.2),
 
                                         blurRadius: 16,
 
@@ -16167,7 +16766,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                                               color: AppColors.primary
 
-                                                  .withOpacity(0.25),
+                                                  .withValues(alpha: 0.25),
 
                                               borderRadius:
 
@@ -16195,7 +16794,7 @@ class CompanyDetailScreen extends StatelessWidget {
 
                                                 color: Colors.white
 
-                                                    .withOpacity(0.7),
+                                                    .withValues(alpha: 0.7),
 
                                                 fontSize: 13)),
 
@@ -16321,13 +16920,13 @@ class CompanyDetailScreen extends StatelessWidget {
 
                           decoration: BoxDecoration(
 
-                            color: AppColors.primary.withOpacity(0.12),
+                            color: AppColors.primary.withValues(alpha: 0.12),
 
                             borderRadius: BorderRadius.circular(12),
 
                             border: Border.all(
 
-                                color: AppColors.primary.withOpacity(0.3)),
+                                color: AppColors.primary.withValues(alpha: 0.3)),
 
                           ),
 
@@ -16813,7 +17412,7 @@ class _ContentBlock extends StatelessWidget {
 
           BoxShadow(
 
-              color: Colors.black.withOpacity(0.03),
+              color: Colors.black.withValues(alpha: 0.03),
 
               blurRadius: 8,
 
@@ -16925,6 +17524,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   final _confirmCtrl = TextEditingController();
 
+  final FocusNode _nameFocusNode = FocusNode();
+  final FocusNode _phoneFocusNode = FocusNode();
+  final FocusNode _emailFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
+  final FocusNode _confirmFocusNode = FocusNode();
+
 
 
   bool _passwordVisible = false;
@@ -16948,6 +17553,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _passwordCtrl.dispose();
 
     _confirmCtrl.dispose();
+
+    _nameFocusNode.dispose();
+    _phoneFocusNode.dispose();
+    _emailFocusNode.dispose();
+    _passwordFocusNode.dispose();
+    _confirmFocusNode.dispose();
 
     super.dispose();
 
@@ -17083,7 +17694,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                   border: Border.all(
 
-                      color: AppColors.primary.withOpacity(0.3)),
+                      color: AppColors.primary.withValues(alpha: 0.3)),
 
                 ),
 
@@ -17142,6 +17753,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hint: 'John Doe',
 
                 icon: Icons.person_outline,
+                focusNode: _nameFocusNode,
 
               ),
 
@@ -17160,6 +17772,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hint: '+880 1XXX-XXXXXX',
 
                 icon: Icons.phone_outlined,
+                focusNode: _phoneFocusNode,
 
                 keyboardType: TextInputType.phone,
 
@@ -17180,6 +17793,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hint: 'john@example.com',
 
                 icon: Icons.email_outlined,
+                focusNode: _emailFocusNode,
 
                 keyboardType: TextInputType.emailAddress,
 
@@ -17200,6 +17814,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hint: '••••••••',
 
                 visible: _passwordVisible,
+                focusNode: _passwordFocusNode,
 
                 onToggle: () =>
 
@@ -17222,6 +17837,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 hint: '••••••••',
 
                 visible: _confirmVisible,
+                focusNode: _confirmFocusNode,
 
                 onToggle: () =>
 
@@ -17602,6 +18218,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     required String hint,
 
     required IconData icon,
+    required FocusNode focusNode,
 
     TextInputType keyboardType = TextInputType.text,
 
@@ -17617,15 +18234,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
         borderRadius: BorderRadius.circular(12),
 
-        border: Border.all(color: Colors.grey.shade200, width: 1.5),
-
+        border: Border.all(
+          color: focusNode.hasFocus ? AppColors.primary : Colors.grey.shade200, 
+          width: focusNode.hasFocus ? 2.0 : 1.5,
+        ),
+        boxShadow: focusNode.hasFocus ? [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.2),
+            blurRadius: 8,
+            spreadRadius: 1,
+          ),
+        ] : null,
       ),
 
       child: Row(
 
         children: [
 
-          Icon(icon, color: Colors.grey.shade500, size: 22),
+          Icon(icon, color: focusNode.hasFocus ? AppColors.primary : Colors.grey.shade500, size: 22),
 
           const SizedBox(width: 12),
 
@@ -17635,13 +18261,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
               controller: controller,
 
+              focusNode: focusNode,
+
               keyboardType: keyboardType,
 
               decoration: InputDecoration(
 
                 hintText: hint,
 
-                hintStyle: TextStyle(color: Colors.grey.shade400),
+                hintStyle: TextStyle(color: AppColors.grey400),
 
                 border: InputBorder.none,
 
@@ -17649,7 +18277,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
               ),
 
-              style: const TextStyle(fontSize: 15),
+              style: TextStyle(fontSize: 15, color: AppColors.black87),
 
             ),
 
@@ -17672,6 +18300,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     required String hint,
 
     required bool visible,
+    required FocusNode focusNode,
 
     required VoidCallback onToggle,
 
@@ -17687,15 +18316,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
         borderRadius: BorderRadius.circular(12),
 
-        border: Border.all(color: Colors.grey.shade200, width: 1.5),
-
+        border: Border.all(
+          color: focusNode.hasFocus ? AppColors.primary : Colors.grey.shade200, 
+          width: focusNode.hasFocus ? 2.0 : 1.5,
+        ),
+        boxShadow: focusNode.hasFocus ? [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.2),
+            blurRadius: 8,
+            spreadRadius: 1,
+          ),
+        ] : null,
       ),
 
       child: Row(
 
         children: [
 
-          Icon(Icons.lock_outline, color: Colors.grey.shade500, size: 22),
+          Icon(Icons.lock_outline, color: focusNode.hasFocus ? AppColors.primary : Colors.grey.shade500, size: 22),
 
           const SizedBox(width: 12),
 
@@ -17706,12 +18344,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
               controller: controller,
 
               obscureText: !visible,
+              focusNode: focusNode,
 
               decoration: InputDecoration(
 
                 hintText: hint,
 
-                hintStyle: TextStyle(color: Colors.grey.shade400),
+                hintStyle: TextStyle(color: AppColors.grey400),
 
                 border: InputBorder.none,
 
@@ -17719,7 +18358,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
               ),
 
-              style: const TextStyle(fontSize: 15),
+              style: TextStyle(fontSize: 15, color: AppColors.black87),
 
             ),
 
@@ -17733,7 +18372,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                 visible ? Icons.visibility_off : Icons.visibility,
 
-                color: Colors.grey.shade500,
+                color: focusNode.hasFocus ? AppColors.primary : Colors.grey.shade500,
 
                 size: 22),
 
@@ -18527,7 +19166,7 @@ class _LegalContact extends StatelessWidget {
 
         borderRadius: BorderRadius.circular(12),
 
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
 
       ),
 
@@ -18774,6 +19413,378 @@ class _LegalSection extends StatelessWidget {
 }
 
 
+
+// ======================================================================
+
+// PRICING AND CREDITS PAGE
+
+// ======================================================================
+
+class PricingAndCreditsPage extends StatefulWidget {
+  const PricingAndCreditsPage({super.key});
+
+  @override
+  State<PricingAndCreditsPage> createState() => _PricingAndCreditsPageState();
+}
+
+class _PricingAndCreditsPageState extends State<PricingAndCreditsPage> {
+  bool _isPricingTab = true;
+  int _billingIndex = 0;
+
+  static const List<String> _cycles = ['Monthly', 'Quarterly', 'Yearly'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text('Plans & Credits',
+            style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 18)),
+        centerTitle: true,
+      ),
+      body: Column(
+        children: [
+          const SizedBox(height: 16),
+          _buildMainToggle(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+              child: _isPricingTab ? _buildPricingView() : _buildCreditsView(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainToggle() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(child: _toggleBtn('Job Seeker Pricing', _isPricingTab, () => setState(() => _isPricingTab = true))),
+            Expanded(child: _toggleBtn('Credits', !_isPricingTab, () => setState(() => _isPricingTab = false))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _toggleBtn(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? AppColors.primaryDark : Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.white : AppColors.textMuted,
+            fontWeight: active ? FontWeight.bold : FontWeight.normal,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPricingView() {
+    return Column(
+      children: [
+        _buildBillingToggle(),
+        const SizedBox(height: 20),
+        _buildPlanCard(
+          title: 'Basic', price: _priceFor(99), isPopular: false,
+          features: ['Monthly application limit', 'One-click profile creation', 'Basic job search'],
+        ),
+        const SizedBox(height: 16),
+        _buildPlanCard(
+          title: 'Standard', price: _priceFor(149), isPopular: true,
+          features: ['Unlimited applications', 'One-click profile creation', 'AI job search engine'],
+        ),
+        const SizedBox(height: 16),
+        _buildPlanCard(
+          title: 'Professional', price: _priceFor(199), isPopular: false,
+          features: ['Everything in Standard', 'Priority listing', 'Dedicated AI assistant'],
+        ),
+      ],
+    );
+  }
+
+  String _priceFor(int monthly) {
+    if (_billingIndex == 1) return '৳ ${(monthly * 3 * 0.9).toInt()}';
+    if (_billingIndex == 2) return '৳ ${(monthly * 12 * 0.75).toInt()}';
+    return '৳ $monthly';
+  }
+
+  String get _cycleLabel {
+    switch (_billingIndex) {
+      case 1: return '/ quarter';
+      case 2: return '/ year';
+      default: return '/ month';
+    }
+  }
+
+  Widget _buildBillingToggle() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(_cycles.length, (i) {
+        final active = _billingIndex == i;
+        return GestureDetector(
+          onTap: () => setState(() => _billingIndex = i),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: active ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: active ? AppColors.primary : AppColors.cardBorder),
+            ),
+            child: Text(
+              _cycles[i],
+              style: TextStyle(
+                color: active ? AppColors.primaryDark : AppColors.textMuted,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildPlanCard({
+    required String title,
+    required String price,
+    required bool isPopular,
+    required List<String> features,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(20, isPopular ? 28 : 20, 20, 20),
+          decoration: BoxDecoration(
+            color: isPopular ? AppColors.primaryDark : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isPopular ? AppColors.primaryDark : AppColors.cardBorder),
+            boxShadow: isPopular
+                ? [BoxShadow(color: AppColors.primaryDark.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))]
+                : [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(title,
+                      style: TextStyle(
+                          color: isPopular ? Colors.white : Colors.black87,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(price,
+                          style: TextStyle(
+                              color: isPopular ? Colors.white : Colors.black87,
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(width: 2),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(_cycleLabel,
+                            style: TextStyle(
+                                color: isPopular ? Colors.white60 : AppColors.textMuted,
+                                fontSize: 11)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ...features.map((f) => _featureRow(f, isPopular)),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isPopular ? AppColors.primary : Colors.white,
+                    foregroundColor: isPopular ? Colors.white : AppColors.primaryDark,
+                    side: BorderSide(color: isPopular ? Colors.transparent : AppColors.primaryDark),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 0,
+                  ),
+                  onPressed: () {},
+                  child: const Text('Get Started', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isPopular)
+          Positioned(
+            top: -11,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                child: const Text('Most Popular',
+                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _featureRow(String text, bool isPopular) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text,
+                style: TextStyle(
+                    color: isPopular ? Colors.white : Colors.black87,
+                    fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreditsView() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Credit Packages',
+            style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 15)),
+        const SizedBox(height: 4),
+        Text('Use credits for individual AI features & applications',
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        const SizedBox(height: 20),
+        _buildCreditCard(credits: 10, price: '৳ 99', tag: null),
+        const SizedBox(height: 16),
+        _buildCreditCard(credits: 50, price: '৳ 449', tag: 'Best Value'),
+        const SizedBox(height: 16),
+        _buildCreditCard(credits: 100, price: '৳ 799', tag: null),
+      ],
+    );
+  }
+
+  Widget _buildCreditCard({required int credits, required String price, required String? tag}) {
+    final isHighlighted = tag != null;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(20, isHighlighted ? 26 : 18, 20, 18),
+          decoration: BoxDecoration(
+            color: isHighlighted ? AppColors.primaryDark : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isHighlighted ? AppColors.primaryDark : AppColors.cardBorder),
+            boxShadow: isHighlighted
+                ? [BoxShadow(color: AppColors.primaryDark.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))]
+                : [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: isHighlighted ? Colors.white.withValues(alpha: 0.15) : AppColors.accentLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.bolt_rounded,
+                    color: isHighlighted ? Colors.white : AppColors.primary, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$credits Credits',
+                        style: TextStyle(
+                            color: isHighlighted ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15)),
+                    Text('AI search, resume tools & more',
+                        style: TextStyle(
+                            color: isHighlighted ? Colors.white60 : AppColors.textMuted,
+                            fontSize: 12)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(price,
+                      style: TextStyle(
+                          color: isHighlighted ? Colors.white : Colors.black87,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16)),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 32,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isHighlighted ? AppColors.primary : AppColors.primaryDark,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        elevation: 0,
+                      ),
+                      onPressed: () {},
+                      child: const Text('Buy', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (tag != null)
+          Positioned(
+            top: -11,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                child: Text(tag,
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
 
 // ======================================================================
 
