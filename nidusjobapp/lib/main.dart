@@ -15,6 +15,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/scheduler.dart';
 
+import 'package:flutter_quill/flutter_quill.dart' as quill;
+
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 
 // ======================================================================
@@ -164,29 +167,30 @@ void main() {
 
 
 class MyApp extends StatelessWidget {
-
   const MyApp({super.key});
 
-
-
   @override
-
   Widget build(BuildContext context) {
-
     return MaterialApp(
-
       debugShowCheckedModeBanner: false,
-
       title: 'NidusJob UI',
-
       theme: ThemeData(fontFamily: 'Roboto', primaryColor: AppColors.primary),
+      
+      // --- ADD THESE LINES TO FIX THE QUILL ERROR ---
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        quill.FlutterQuillLocalizations.delegate, // <--- Quill's specific delegate
+      ],
+      supportedLocales: const [
+        Locale('en', 'US'), // Add other locales here if you support them
+      ],
+      // ----------------------------------------------
 
       home: const SplashScreen(),
-
     );
-
   }
-
 }
 
 
@@ -2402,7 +2406,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
                 fontWeight: FontWeight.bold)),
 
-        actions: [],
+        actions: const [
+
+          NotificationIconAction(hasBadge: true),
+
+          SizedBox(width: 8),
+
+        ],
 
       ),
 
@@ -2872,581 +2882,294 @@ class _ConversationTile extends StatelessWidget {
 
 // ======================================================================
 
-class InterviewScreen extends StatefulWidget {
 
+class InterviewScreen extends StatefulWidget {
   const InterviewScreen({super.key});
 
-
-
   @override
-
   State<InterviewScreen> createState() => _InterviewScreenState();
-
 }
 
-
-
 class _InterviewScreenState extends State<InterviewScreen> {
-
   final double _profileProgress = 0.65;
-
   final GlobalKey<SpinnerOrbitState> _orbitKey = GlobalKey<SpinnerOrbitState>();
-
   final ScrollController _scrollCtrl = ScrollController();
 
-
-
   static const List<String> _categories = [
-
     'AI Engineer', 'Product Designer', 'UI/UX Designer', 'Sales Executive',
-
     'Web Developer', 'Designer', 'Project Manager', 'Marketing Intern',
-
     'Python Developer', 'Data Scientist', 'DevOps Engineer', 'Mobile Developer',
-
     'QA Engineer', 'Content Writer', 'Business Analyst',
-
   ];
 
-
-
   @override
-
   void initState() {
-
     super.initState();
-
     _scrollCtrl.addListener(_onScrollDeselect);
-
   }
-
-
 
   @override
-
   void dispose() {
-
     _scrollCtrl.removeListener(_onScrollDeselect);
-
     _scrollCtrl.dispose();
-
     super.dispose();
-
   }
-
-
 
   void _onScrollDeselect() {
-
     _orbitKey.currentState?.resumeSpinFromOutside();
-
   }
-
-
 
   @override
-
   Widget build(BuildContext context) {
-
     return Scaffold(
-
       backgroundColor: Colors.white,
-
       extendBody: true,
-
       bottomNavigationBar: const SafeArea(child: FloatingNavBar(currentIndex: -1)),
-
       body: GestureDetector(
-
         behavior: HitTestBehavior.translucent,
-
         onTap: () => _orbitKey.currentState?.resumeSpinFromOutside(),
-
         child: SingleChildScrollView(
-
           controller: _scrollCtrl,
-
           child: Stack(
-
             children: [
-
               Container(
-
                   width: double.infinity,
-
                   height: 580,
-
                   decoration:
-
                       const BoxDecoration(color: AppColors.primaryDark)),
-
               Positioned(
-
                 top: -50,
-
                 right: -100,
-
                 child: Container(
-
                   width: 400,
-
                   height: 400,
-
                   decoration: const BoxDecoration(
-
                       shape: BoxShape.circle, color: AppColors.primaryLight),
-
                 ),
-
               ),
-
               Positioned(
-
                 right: -220,
-
                 child: SpinnerOrbit(
-
                   key: _orbitKey,
-
                   size: 250,
-
                   categories: _categories,
-
                   onCategorySelected: (cat) =>
-
                       _onCategorySelected(context, cat),
-
                 ),
-
               ),
-
               Column(
-
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
-
                   SafeArea(
-
                     bottom: false,
-
                     child: Padding(
-
                       padding: const EdgeInsets.symmetric(
-
                           horizontal: 24.0, vertical: 16.0),
-
                       child: Column(
-
                         crossAxisAlignment: CrossAxisAlignment.start,
-
                         children: [
-
                           Row(
-
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                             crossAxisAlignment: CrossAxisAlignment.start,
-
                             children: [
-
                               Expanded(
-
                                 child: Column(
-
                                   crossAxisAlignment: CrossAxisAlignment.start,
-
                                   children: [
-
                                     RichText(
-
                                       text: const TextSpan(
-
                                         children: [
-
                                           TextSpan(
-
                                               text: 'Hi, ',
-
                                               style: TextStyle(
-
                                                   color: Colors.white,
-
                                                   fontSize: 18)),
-
                                           TextSpan(
-
                                               text: 'Rahim',
-
                                               style: TextStyle(
-
                                                   color: Colors.white,
-
-                                                  fontSize: 18,
-
-                                                  fontWeight: FontWeight.bold)),
-
-                                        ],
-
-                                      ),
-
-                                    ),
-
+                                                      fontSize: 18,
+                                                      fontWeight: FontWeight.bold)),
+                                            ],
+                                          ),
+                                        ),
                                     const SizedBox(height: 2),
-
                                     Text('Find your dream job',
-
                                         style: TextStyle(
-
                                             color:
-
                                                 Colors.white.withValues(alpha: 0.2),
-
                                             fontSize: 13)),
-
                                   ],
-
                                 ),
-
                               ),
-
                               const SizedBox(width: 8),
-
                               GestureDetector(
-
                                 onTap: () =>
-
                                     _showProfileCompletionSheet(context),
-
                                 child: ProfileRingMenu(
-
                                     progress: _profileProgress),
-
                               ),
-
                             ],
-
                           ),
-
                           const SizedBox(height: 16),
-
                           const Padding(
-
                             padding: EdgeInsets.only(right: 110.0),
-
                             child: Text(
-
                               'Job Hunting?\nLet AI\nHandle it.',
-
                               style: TextStyle(
-
                                   color: Colors.white,
-
                                   fontSize: 24,
-
                                   fontWeight: FontWeight.bold,
-
                                   height: 1.15,
-
                                   letterSpacing: -0.5),
-
                             ),
-
                           ),
-
                           const SizedBox(height: 20),
-
                           const SizedBox(height: 110),
-
                         ],
-
                       ),
-
                     ),
-
                   ),
-
                   Container(
-
                     width: double.infinity,
-
                     decoration: const BoxDecoration(
-
                       color: Colors.white,
-
                       borderRadius: BorderRadius.only(
-
                           topLeft: Radius.circular(36),
-
                           topRight: Radius.circular(36)),
-
                     ),
-
                     child: Padding(
-
                       padding: const EdgeInsets.fromLTRB(24, 32, 24, 40),
-
                       child: Column(
-
                         crossAxisAlignment: CrossAxisAlignment.start,
-
                         children: [
-
                           RotatingSearchBar(
-
                               onTap: () => _showAISearchSheet(context)),
-
                           const SizedBox(height: 32),
-
-
 
                           // My Activity — 2x2 card grid
-
                           const StatsRow(),
-
                           const SizedBox(height: 32),
-
-
 
                           _buildSectionHeader(context, 'Recommended Jobs'),
-
                           const SizedBox(height: 16),
-
                           _buildHorizontalList(),
-
                           const SizedBox(height: 32),
-
-
 
                           const AIResumeBanner(),
-
                           const SizedBox(height: 32),
-
-
 
                           const QuickActionsSection(),
-
                           const SizedBox(height: 32),
-
-
 
                           // Companies Hiring Now
-
                           const VerifiedCompaniesSection(),
-
                           const SizedBox(height: 32),
-
-
 
                           const TestimonialsCarousel(),
-
                           const SizedBox(height: 32),
 
-
-
                           const NidusJobMobileSnakeTimeline(),
-
                         ],
-
                       ),
-
                     ),
-
                   ),
-
                 ],
-
               ),
-
             ],
-
           ),
-
         ),
-
       ),
-
     );
-
   }
-
-
 
   void _onCategorySelected(BuildContext context, String category) {
-
     _showAISearchSheet(context,
-
         prefill: category, preselectedCategory: category);
-
   }
-
-
 
   void _showProfileCompletionSheet(BuildContext context) {
-
     Navigator.push(
-
       context,
-
       MaterialPageRoute(builder: (context) => const ProfileScreen()),
-
     );
-
   }
-
-
 
   void _showAISearchSheet(BuildContext context,
-
       {String? prefill, String? preselectedCategory}) {
-
     showModalBottomSheet(
-
       context: context,
-
       isScrollControlled: true,
-
       backgroundColor: Colors.transparent,
-
       builder: (_) => AISearchSheet(
-
           prefill: prefill, preselectedCategory: preselectedCategory),
-
     );
-
   }
-
-
 
   Widget _buildSectionHeader(BuildContext context, String title) {
-
     return Row(
-
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
       children: [
-
         Expanded(
-
           child: Text(title,
-
               style: const TextStyle(
-
                   fontSize: 20,
-
                   fontWeight: FontWeight.bold,
-
                   color: Colors.black87)),
-
         ),
-
         GestureDetector(
-
           onTap: () => Navigator.push(
-
               context,
-
               MaterialPageRoute(
-
                   builder: (context) => SeeAllJobsScreen(title: title))),
-
           child: Text('See All',
-
               style: TextStyle(
-
                   fontSize: 16,
-
                   fontWeight: FontWeight.w500,
-
                   color: Colors.grey.shade500)),
-
         ),
-
       ],
-
     );
-
   }
-
-
 
   Widget _buildHorizontalList() {
-
-
     return SizedBox(
-
        height: 185,
-
       child: ListView(
-
         scrollDirection: Axis.horizontal,
-
         clipBehavior: Clip.none,
-
         children: [
-
           JobCard(
-
             company: 'Apple',
-
             location: 'Jakarta',
-
             role: 'Product Designer',
-
             timePosted: 'Fulltime · 1 day ago',
-
             isSaved: false,
-
             logoUrl: 'https://logo.clearbit.com/apple.com',
-
             matchPercent: 92,
-
           ),
-
           JobCard(
-
             company: 'Meta',
-
             location: 'Remote',
-
             role: 'Research Assistant',
-
             timePosted: 'Contract · 2 days ago',
-
             isSaved: true,
-
             logoUrl: 'https://logo.clearbit.com/meta.com',
-
             matchPercent: 85,
-
           ),
-
           JobCard(
-
             company: 'Google',
-
             location: 'San Francisco',
-
             role: 'UX Engineer',
-
             timePosted: 'Fulltime · 3 days ago',
-
             isSaved: false,
-
             logoUrl: 'https://logo.clearbit.com/google.com',
-
             matchPercent: 78,
-
           ),
-
         ],
-
       ),
-
     );
-
   }
-
 }
 
 
@@ -10072,7 +9795,11 @@ class SeeAllJobsScreen extends StatelessWidget {
 
                   ),
 
-                  Container(
+                  Row(
+                    children: [
+                      const NotificationIconAction(),
+                      const SizedBox(width: 12),
+                      Container(
 
                     padding: const EdgeInsets.all(8),
 
@@ -10091,11 +9818,10 @@ class SeeAllJobsScreen extends StatelessWidget {
                         size: 20, color: Colors.black87),
 
                   ),
-
+                    ],
+                  ),
                 ],
-
               ),
-
             ),
 
             Expanded(
@@ -10477,239 +10203,518 @@ class ProfileScreen extends StatefulWidget {
 
 
 class _ProfileScreenState extends State<ProfileScreen> {
-
-  // AI Resume expand/collapse state (replaces modal)
-
+  // AI Resume expand/collapse state
   bool _aiResumeExpanded = false;
 
-
-
-  // IMPROVEMENT #10: Track expanded sections
-
+  // Track expanded sections
   final Map<String, bool> _expanded = {
-
     'About': false,
-
     'Work Experiences': false,
-
     'Education': false,
-
     'Skills': false,
-
     'Projects': false,
-
     'Certificates': false,
-
   };
 
-
-
-  // IMPROVEMENT #10: Track items per section
-
+  // Track items per section
   final Map<String, List<Map<String, String>>> _sectionData = {
-
     'About': [],
-
     'Work Experiences': [],
-
     'Education': [],
-
     'Skills': [],
-
     'Projects': [],
-
     'Certificates': [],
-
   };
 
-
-
-  // NEW: Track which section is in "add mode"
-
+  // Track which section is in "add mode"
   final Map<String, bool> _addingMode = {
-
     'About': false,
-
     'Work Experiences': false,
-
     'Education': false,
-
     'Skills': false,
-
     'Projects': false,
-
     'Certificates': false,
-
   };
 
-
-
-  // NEW: Controllers for inline forms
-
+  // Controllers for standard inline forms
   final Map<String, Map<String, TextEditingController>> _formControllers = {};
+  
+  // NEW: Dedicated controller for the Rich Text Bio
+  final quill.QuillController _bioController = quill.QuillController.basic();
 
+  // --- ADD THESE NEW VARIABLES FOR WORK EXPERIENCE ---
+  final quill.QuillController _workExpDescController = quill.QuillController.basic();
+  String? _workExpJobType;
+  bool _isJobTypeExpanded = false;
+  DateTime? _workExpStartDate;
+  DateTime? _workExpEndDate;
+  bool _workExpIsCurrent = false;
+  final List<String> _jobTypeOptions = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Internship'];
+  // -------------------------------------------------
 
+  // --- ADD THESE NEW VARIABLES FOR EDUCATION ---
+  final quill.QuillController _eduDescController = quill.QuillController.basic();
+  DateTime? _eduStartDate;
+  DateTime? _eduEndDate;
+  bool _eduIsCurrent = false;
 
-  void _toggleSection(String section) {
+  Future<void> _selectEduDate(BuildContext context, bool isStart) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1960),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _eduStartDate = picked;
+        } else {
+          _eduEndDate = picked;
+        }
+      });
+    }
+  }
+  // ---------------------------------------------
 
-    setState(() => _expanded[section] = !(_expanded[section] ?? false));
+  // --- ADD THESE NEW VARIABLES FOR SKILLS ---
+  String? _skillProficiency;
+  bool _isSkillProficiencyExpanded = false;
+  final List<String> _proficiencyOptions = ['Beginner', 'Intermediate', 'Advanced', 'Expert'];
 
+  String? _skillCategory;
+  bool _isSkillCategoryExpanded = false;
+  final List<String> _categoryOptions = ['Web Development', 'Mobile Development', 'Design', 'Data Science', 'Marketing', 'Other'];
+  // ------------------------------------------
+
+  // --- ADD THESE NEW VARIABLES FOR PROJECTS & CERTIFICATES ---
+  // Projects
+  final quill.QuillController _projectDescController = quill.QuillController.basic();
+  DateTime? _projectStartDate;
+  DateTime? _projectEndDate;
+  bool _projectIsCurrent = false;
+  List<String> _projectTechTags = [];
+  final TextEditingController _projectTechInputCtrl = TextEditingController();
+
+  // Certificates
+  DateTime? _certIssueDate;
+  DateTime? _certExpireDate;
+  bool _certDoesNotExpire = false;
+
+  Future<void> _selectProjectDate(BuildContext context, bool isStart) async {
+    final DateTime? picked = await showDatePicker(
+      context: context, initialDate: DateTime.now(), firstDate: DateTime(1960), lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) _projectStartDate = picked;
+        else _projectEndDate = picked;
+      });
+    }
   }
 
-
-
-  void _showAddSheet(BuildContext context, String section) {
-
-    showModalBottomSheet(
-
-      context: context,
-
-      isScrollControlled: true,
-
-      backgroundColor: Colors.transparent,
-
-      builder: (_) => _AddItemSheet(
-
-        sectionName: section,
-
-        onAdd: (item) {
-
-          setState(() {
-
-            _sectionData[section]!.add(item);
-
-            _expanded[section] = true;
-
-          });
-
-        },
-
-      ),
-
+  Future<void> _selectCertDate(BuildContext context, bool isIssue) async {
+    final DateTime? picked = await showDatePicker(
+      context: context, initialDate: DateTime.now(), firstDate: DateTime(1960), lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
     );
+    if (picked != null) {
+      setState(() {
+        if (isIssue) _certIssueDate = picked;
+        else _certExpireDate = picked;
+      });
+    }
+  }
+  // -----------------------------------------------------------
 
+  // --- ADD THIS HELPER METHOD FOR ANIMATED DROPDOWNS ---
+  Widget _buildAnimatedDropdown({
+    required String label,
+    required String? currentValue,
+    required bool isExpanded,
+    required List<String> options,
+    required VoidCallback onToggle,
+    required Function(String) onSelect,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            children: [
+              GestureDetector(
+                onTap: onToggle,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        currentValue ?? 'Select $label',
+                        style: TextStyle(
+                          color: currentValue == null ? Colors.grey.shade400 : Colors.black87,
+                          fontSize: 14,
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: isExpanded ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(Icons.keyboard_arrow_down, color: Colors.grey.shade400),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+                child: isExpanded
+                    ? Container(
+                        decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
+                        child: Column(
+                          children: options.map((type) {
+                            final isSelected = type == currentValue;
+                            return InkWell(
+                              onTap: () => onSelect(type),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                color: isSelected ? AppColors.primary.withValues(alpha: 0.05) : Colors.transparent,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      type,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                        color: isSelected ? AppColors.primaryDark : Colors.black87,
+                                      ),
+                                    ),
+                                    if (isSelected)
+                                      const Icon(Icons.check, size: 16, color: AppColors.primaryDark),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _toggleSection(String section) {
+    setState(() => _expanded[section] = !(_expanded[section] ?? false));
+  }
+
+  // --- ADD THIS HELPER METHOD ---
+  Future<void> _selectDate(BuildContext context, bool isStart) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(1960),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 10)), // Allow future dates for end dates
+    );
+    if (picked != null) {
+      setState(() {
+        if (isStart) {
+          _workExpStartDate = picked;
+        } else {
+          _workExpEndDate = picked;
+        }
+      });
+    }
   }
 
 
 
   Map<String, String> _getFieldsForSection(String section) {
-
-    switch (section) {
-
-      case 'About':
-
-        return {'title': 'Bio / Summary *', 'description': 'Tell employers about yourself'};
-
-      case 'Work Experiences':
-
-        return {'title': 'Job Title *', 'company': 'Company Name *', 'duration': 'Duration', 'description': 'Description'};
-
-      case 'Education':
-
-        return {'title': 'School / University *', 'degree': 'Degree & Major *', 'duration': 'Duration', 'grade': 'Grade / GPA'};
-
-      case 'Skills':
-
-        return {'title': 'Skill Name *', 'level': 'Proficiency', 'years': 'Years of Experience'};
-
-      case 'Projects':
-
-        return {'title': 'Project Name *', 'tech': 'Technologies Used', 'duration': 'Duration', 'url': 'Project URL'};
-
-      case 'Certificates':
-
-        return {'title': 'Certification Name *', 'org': 'Issuing Organization *', 'date': 'Issue Date', 'id': 'Credential ID'};
-
-      default:
-
-        return {'title': 'Title *', 'description': 'Description'};
-
-    }
-
+    // All predefined sections are now custom handled. 
+    // This is just a fallback for any dynamic/future sections.
+    return {'title': 'Title *', 'description': 'Description'};
   }
 
-
-
   void _startAdding(String section) {
-
-    final fields = _getFieldsForSection(section);
-
-    _formControllers[section] = {};
-
-    for (final key in fields.keys) {
-
-      _formControllers[section]![key] = TextEditingController();
-
+    if (section == 'About') {
+      _bioController.clear();
+    } else if (section == 'Work Experiences') {
+      _workExpDescController.clear();
+      _workExpJobType = null;
+      _isJobTypeExpanded = false;
+      _workExpStartDate = null;
+      _workExpEndDate = null;
+      _workExpIsCurrent = false;
+      _formControllers[section] = {
+        'title': TextEditingController(),
+        'company': TextEditingController(),
+      };
+    } else if (section == 'Education') {
+      _eduDescController.clear();
+      _eduStartDate = null;
+      _eduEndDate = null;
+      _eduIsCurrent = false;
+      _formControllers[section] = {
+        'school': TextEditingController(),
+        'degree': TextEditingController(),
+        'major': TextEditingController(),
+        'grade': TextEditingController(),
+      };
+    } else if (section == 'Skills') {
+      _skillProficiency = null;
+      _isSkillProficiencyExpanded = false;
+      _skillCategory = null;
+      _isSkillCategoryExpanded = false;
+      _formControllers[section] = {
+        'title': TextEditingController(),
+        'experience': TextEditingController(),
+      };
+    } else if (section == 'Projects') {
+      _projectDescController.clear();
+      _projectStartDate = null;
+      _projectEndDate = null;
+      _projectIsCurrent = false;
+      _projectTechTags.clear();
+      _projectTechInputCtrl.clear();
+      _formControllers[section] = {
+        'title': TextEditingController(),
+        'url': TextEditingController(),
+        'github': TextEditingController(),
+      };
+    } else if (section == 'Certificates') {
+      _certIssueDate = null;
+      _certExpireDate = null;
+      _certDoesNotExpire = false;
+      _formControllers[section] = {
+        'title': TextEditingController(),
+        'org': TextEditingController(),
+        'id': TextEditingController(),
+        'url': TextEditingController(),
+      };
+    } else {
+      final fields = _getFieldsForSection(section);
+      _formControllers[section] = {};
+      for (final key in fields.keys) {
+        _formControllers[section]![key] = TextEditingController();
+      }
     }
-
+    
     setState(() {
-
       _addingMode[section] = true;
-
       _expanded[section] = true;
-
     });
-
   }
 
 
 
   void _cancelAdding(String section) {
-
-    _formControllers[section]?.values.forEach((c) => c.dispose());
-
-    _formControllers.remove(section);
-
+    if (section == 'About') {
+      _bioController.clear();
+    } else if (section == 'Work Experiences' || section == 'Education' || section == 'Skills' || section == 'Projects' || section == 'Certificates') {
+      if (section == 'Work Experiences') _workExpDescController.clear();
+      if (section == 'Education') _eduDescController.clear();
+      if (section == 'Projects') {
+        _projectDescController.clear();
+        _projectTechInputCtrl.clear();
+      }
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+    }
     setState(() => _addingMode[section] = false);
-
   }
-
-
 
   void _saveInlineForm(String section) {
-
-    final controllers = _formControllers[section];
-
-    if (controllers == null) return;
-
-    final data = <String, String>{};
-
-    controllers.forEach((key, ctrl) {
-
-      if (ctrl.text.trim().isNotEmpty) data[key] = ctrl.text.trim();
-
-    });
-
-    if (data.isEmpty) return;
-
-    setState(() {
-
-      _sectionData[section]!.add(data);
-
-      _addingMode[section] = false;
-
-    });
-
-    controllers.values.forEach((c) => c.dispose());
-
-    _formControllers.remove(section);
-
-  }
-
-
-
-  @override
-
-  void dispose() {
-
-    for (final map in _formControllers.values) {
-
-      for (final c in map.values) c.dispose();
-
+    if (section == 'About') {
+      final bioText = _bioController.document.toPlainText().trim();
+      if (bioText.isNotEmpty) {
+        setState(() {
+          _sectionData['About']!.add({'content': bioText});
+          _addingMode['About'] = false;
+        });
+      }
+      return;
     }
 
-    super.dispose();
+    if (section == 'Work Experiences') {
+      final title = _formControllers[section]?['title']?.text.trim() ?? '';
+      final company = _formControllers[section]?['company']?.text.trim() ?? '';
+      final desc = _workExpDescController.document.toPlainText().trim();
 
+      // Basic Validation
+      if (title.isEmpty || company.isEmpty || _workExpJobType == null || _workExpStartDate == null || (!_workExpIsCurrent && _workExpEndDate == null) || desc.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please fill all required fields'), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      final startStr = '${_workExpStartDate!.month}/${_workExpStartDate!.year}';
+      final endStr = _workExpIsCurrent ? 'Present' : '${_workExpEndDate!.month}/${_workExpEndDate!.year}';
+
+      setState(() {
+        _sectionData[section]!.add({
+          'title': title,
+          'company': company,
+          'jobType': _workExpJobType!,
+          'duration': '$startStr - $endStr',
+          'description': desc,
+        });
+        _addingMode[section] = false;
+      });
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+      return;
+    }
+
+    if (section == 'Education') {
+      final school = _formControllers[section]?['school']?.text.trim() ?? '';
+      final degree = _formControllers[section]?['degree']?.text.trim() ?? '';
+      final major = _formControllers[section]?['major']?.text.trim() ?? '';
+      final grade = _formControllers[section]?['grade']?.text.trim() ?? '';
+      final desc = _eduDescController.document.toPlainText().trim();
+
+      // Validation
+      if (school.isEmpty || degree.isEmpty || major.isEmpty || _eduStartDate == null || (!_eduIsCurrent && _eduEndDate == null) || desc.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please fill all required fields'), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      final startStr = '${_eduStartDate!.month}/${_eduStartDate!.year}';
+      final endStr = _eduIsCurrent ? 'Present' : '${_eduEndDate!.month}/${_eduEndDate!.year}';
+
+      setState(() {
+        _sectionData[section]!.add({
+          'school': school,
+          'degree': degree,
+          'major': major,
+          'grade': grade,
+          'duration': '$startStr - $endStr',
+          'description': desc,
+        });
+        _addingMode[section] = false;
+      });
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+      return;
+    }
+
+    if (section == 'Skills') {
+      final title = _formControllers[section]?['title']?.text.trim() ?? '';
+      final experience = _formControllers[section]?['experience']?.text.trim() ?? '';
+
+      // Validation
+      if (title.isEmpty || _skillProficiency == null || _skillCategory == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please fill all required fields'), backgroundColor: Colors.red),
+        );
+        return;
+      }
+
+      setState(() {
+        _sectionData[section]!.add({
+          'title': title,
+          'proficiency': _skillProficiency!,
+          'category': _skillCategory!,
+          'experience': experience,
+        });
+        _addingMode[section] = false;
+      });
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+      return;
+    }
+
+    if (section == 'Projects') {
+      final title = _formControllers[section]?['title']?.text.trim() ?? '';
+      final url = _formControllers[section]?['url']?.text.trim() ?? '';
+      final github = _formControllers[section]?['github']?.text.trim() ?? '';
+      final desc = _projectDescController.document.toPlainText().trim();
+
+      if (title.isEmpty || _projectTechTags.isEmpty || _projectStartDate == null || (!_projectIsCurrent && _projectEndDate == null) || desc.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all required fields'), backgroundColor: Colors.red));
+        return;
+      }
+
+      final startStr = '${_projectStartDate!.month}/${_projectStartDate!.year}';
+      final endStr = _projectIsCurrent ? 'Present' : '${_projectEndDate!.month}/${_projectEndDate!.year}';
+
+      setState(() {
+        _sectionData[section]!.add({
+          'title': title, 'tech': _projectTechTags.join(', '), 'duration': '$startStr - $endStr', 'description': desc, 'url': url, 'github': github,
+        });
+        _addingMode[section] = false;
+      });
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+      return;
+    }
+
+    if (section == 'Certificates') {
+      final title = _formControllers[section]?['title']?.text.trim() ?? '';
+      final org = _formControllers[section]?['org']?.text.trim() ?? '';
+      final id = _formControllers[section]?['id']?.text.trim() ?? '';
+      final url = _formControllers[section]?['url']?.text.trim() ?? '';
+
+      if (title.isEmpty || org.isEmpty || _certIssueDate == null || (!_certDoesNotExpire && _certExpireDate == null)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please fill all required fields'), backgroundColor: Colors.red));
+        return;
+      }
+
+      final issueStr = '${_certIssueDate!.month}/${_certIssueDate!.year}';
+      final expireStr = _certDoesNotExpire ? 'No Expiration' : '${_certExpireDate!.month}/${_certExpireDate!.year}';
+
+      setState(() {
+        _sectionData[section]!.add({
+          'title': title, 'org': org, 'duration': 'Issued $issueStr • Expires $expireStr', 'id': id, 'url': url,
+        });
+        _addingMode[section] = false;
+      });
+      _formControllers[section]?.values.forEach((c) => c.dispose());
+      _formControllers.remove(section);
+      return;
+    }
+
+    // Standard save for other sections
+    final controllers = _formControllers[section];
+    if (controllers == null) return;
+    final data = <String, String>{};
+    controllers.forEach((key, ctrl) {
+      if (ctrl.text.trim().isNotEmpty) data[key] = ctrl.text.trim();
+    });
+    if (data.isEmpty) return;
+    setState(() {
+      _sectionData[section]!.add(data);
+      _addingMode[section] = false;
+    });
+    controllers.values.forEach((c) => c.dispose());
+    _formControllers.remove(section);
+  }
+
+  @override
+  void dispose() {
+    for (final map in _formControllers.values) {
+      for (final c in map.values) c.dispose();
+    }
+    _bioController.dispose();
+    _workExpDescController.dispose();
+    _eduDescController.dispose();
+    _projectDescController.dispose();
+    _projectTechInputCtrl.dispose();
+    super.dispose();
   }
 
 
@@ -10750,7 +10755,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 fontWeight: FontWeight.bold)),
 
-        actions: [],
+        actions: const [
+          NotificationIconAction(hasBadge: true),
+          SizedBox(width: 8),
+        ],
 
       ),
 
@@ -11012,7 +11020,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 120),
 
           ],
 
@@ -11672,558 +11680,1130 @@ Widget _buildInstruction(IconData icon, String title, String description) {
 
 
 
-  // IMPROVEMENT #10: Expandable section builder
-
+  // UPDATE THIS METHOD: Hide the "Add" button if it's the 'About' section and a bio already exists
   Widget _buildExpandableSection(BuildContext context, String section) {
-
     final isExpanded = _expanded[section] ?? false;
-
     final items = _sectionData[section] ?? [];
-
     final isAdding = _addingMode[section] ?? false;
 
-
+    // Check if we should hide the Add button (Bio only allows 1)
+    final bool hideAddButton = section == 'About' && items.isNotEmpty;
 
     return Container(
-
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-
       decoration: BoxDecoration(
-
         color: Colors.white,
-
         borderRadius: BorderRadius.circular(12),
-
         boxShadow: [
-
           BoxShadow(
-
               color: Colors.black.withValues(alpha: 0.03),
-
               blurRadius: 10,
-
               offset: const Offset(0, 4))
-
         ],
-
       ),
-
       child: Column(
-
         children: [
-
           // Header
-
           Material(
-
             color: Colors.transparent,
-
             child: InkWell(
-
               onTap: () => _toggleSection(section),
-
               borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-
               child: Container(
-
                 padding: const EdgeInsets.all(16),
-
                 child: Row(
-
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                   children: [
-
                     Row(
-
                       children: [
-
                         Container(
-
                           width: 8,
-
                           height: 8,
-
                           decoration: BoxDecoration(
-
                             color: items.isNotEmpty
-
                                 ? AppColors.primary
-
                                 : Colors.grey.shade300,
-
                             shape: BoxShape.circle,
-
                           ),
-
                         ),
-
                         const SizedBox(width: 10),
-
                         Text(section,
-
                             style: const TextStyle(
-
                                 fontSize: 16,
-
                                 fontWeight: FontWeight.bold,
-
                                 color: Colors.black87)),
-
-                        if (items.isNotEmpty) ...[
-
+                        if (items.isNotEmpty && section != 'About') ...[
                           const SizedBox(width: 8),
-
                           Container(
-
                             padding: const EdgeInsets.symmetric(
-
                                 horizontal: 7, vertical: 2),
-
                             decoration: BoxDecoration(
-
                               color: AppColors.primary.withValues(alpha: 0.1),
-
                               borderRadius: BorderRadius.circular(8),
-
                             ),
-
                             child: Text('${items.length}',
-
                                 style: const TextStyle(
-
                                     fontSize: 11,
-
                                     fontWeight: FontWeight.bold,
-
                                     color: AppColors.primary)),
-
                           ),
-
                         ],
-
                       ],
-
                     ),
-
                     Icon(
-
-                  isExpanded
-
-                      ? Icons.keyboard_arrow_up_rounded
-
-                      : Icons.keyboard_arrow_down_rounded,
-
-                  color: Colors.grey.shade400),
-
+                        isExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        color: Colors.grey.shade400),
                   ],
-
                 ),
-
               ),
-
             ),
-
           ),
-
           if (isExpanded) ...[
-
             Divider(color: Colors.grey.shade100, height: 1, thickness: 1),
-
             if (items.isNotEmpty)
-
               ...items.asMap().entries.map((entry) =>
-
                   _buildSectionItem(section, entry.value, entry.key, items.length)),
-
+            
             if (isAdding)
-
               _buildInlineForm(section)
-
-            else
-
+            else if (!hideAddButton) // <--- HIDES THE ADD BUTTON IF BIO EXISTS
               Padding(
-
                 padding: const EdgeInsets.all(16),
-
                 child: GestureDetector(
-
                   onTap: () => _startAdding(section),
-
                   child: Container(
-
                     width: double.infinity,
-
                     padding: const EdgeInsets.symmetric(vertical: 12),
-
                     decoration: BoxDecoration(
-
                       color: AppColors.primary.withValues(alpha: 0.06),
-
                       borderRadius: BorderRadius.circular(10),
-
                       border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-
                     ),
-
                     child: Center(
-
                       child: Text(
-
                         '+ Add ${section == 'About' ? 'Bio' : section}',
-
                         style: const TextStyle(
-
                             color: AppColors.primaryDark,
-
                             fontWeight: FontWeight.w700,
-
                             fontSize: 13)),
-
                     ),
-
                   ),
-
                 ),
-
               ),
-
           ],
-
         ],
-
       ),
-
     );
-
   }
 
 
 
-  Widget _buildSectionItem(String section, Map<String, String> item,
-
-      int index, int total) {
-
+  // UPDATE THIS METHOD: Render Bio content without titles
+  Widget _buildSectionItem(String section, Map<String, String> item, int index, int total) {
     return Container(
-
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-
       decoration: BoxDecoration(
-
         border: index < total - 1
-
             ? Border(
-
                 bottom: BorderSide(color: Colors.grey.shade100, width: 1))
-
             : null,
-
       ),
-
       child: Row(
-
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-
           Container(
-
             width: 40,
-
             height: 40,
-
             decoration: BoxDecoration(
-
               color: AppColors.background,
-
               borderRadius: BorderRadius.circular(8),
-
             ),
-
             child: const Icon(Icons.circle_outlined,
-
                 color: AppColors.primary, size: 20),
-
           ),
-
           const SizedBox(width: 12),
-
           Expanded(
-
             child: Column(
-
               crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: item.entries.map((e) {
-
-                return Padding(
-
-                  padding: const EdgeInsets.only(bottom: 2),
-
-                  child: Text(
-
-                    e.value,
-
-                    style: TextStyle(
-
-                        fontSize: e.key == 'title' ? 14 : 12,
-
-                        fontWeight: e.key == 'title'
-
-                            ? FontWeight.bold
-
-                            : FontWeight.normal,
-
-                        color: e.key == 'title'
-
-                            ? Colors.black87
-
-                            : Colors.grey.shade600),
-
-                  ),
-
-                );
-
-              }).toList(),
-
-            ),
-
+              children: section == 'About'
+                  ? [
+                      Text(item['content'] ?? '', style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.5))
+                    ]
+                  : section == 'Work Experiences'
+                      ? [
+                          Text(item['title'] ?? '', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                          const SizedBox(height: 2),
+                          Text('${item['company']} • ${item['jobType']}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                          const SizedBox(height: 2),
+                          Text(item['duration'] ?? '', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          Text(item['description'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                        ]
+                      : section == 'Education'
+                          ? [
+                              Text('${item['degree']} in ${item['major']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              const SizedBox(height: 2),
+                              Text('${item['school']} ${item['grade'] != null && item['grade']!.isNotEmpty ? '• Grade: ${item['grade']}' : ''}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                              const SizedBox(height: 2),
+                              Text(item['duration'] ?? '', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              Text(item['description'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                            ]
+                      : section == 'Skills'
+                          ? [
+                              Text(item['title'] ?? '', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              const SizedBox(height: 2),
+                              Text('${item['proficiency']} • ${item['category']}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                              if ((item['experience'] ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text('${item['experience']} experience', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              ]
+                            ]
+                      : section == 'Projects'
+                          ? [
+                              Text(item['title'] ?? '', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              const SizedBox(height: 2),
+                              Text(item['duration'] ?? '', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 4),
+                              Text('Tech: ${item['tech']}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600, fontStyle: FontStyle.italic)),
+                              const SizedBox(height: 6),
+                              Text(item['description'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                            ]
+                      : section == 'Certificates'
+                          ? [
+                              Text(item['title'] ?? '', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                              const SizedBox(height: 2),
+                              Text(item['org'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                              const SizedBox(height: 2),
+                              Text(item['duration'] ?? '', style: TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                            ]
+                      : item.entries.map((e) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            e.value,
+                            style: TextStyle(
+                                fontSize: e.key == 'title' ? 14 : 12,
+                                fontWeight: e.key == 'title' ? FontWeight.bold : FontWeight.normal,
+                                color: e.key == 'title' ? Colors.black87 : Colors.grey.shade600),
+                          ),
+                        );
+                      }).toList(),
           ),
-
-          Row(
-
-            children: [
-
-              GestureDetector(
-
-                onTap: () {},
-
-                child: Icon(Icons.edit_outlined,
-
-                    size: 18, color: Colors.grey.shade400),
-
-              ),
-
-              const SizedBox(width: 12),
-
-              GestureDetector(
-
-                onTap: () {
-
+        ),
+        Row(
+          children: [
+            GestureDetector(
+              onTap: () {
+                if (section == 'About') {
+                  // Populate Quill with existing data to edit
+                  _bioController.document = quill.Document()..insert(0, item['content'] ?? '');
                   setState(() {
-
                     _sectionData[section]!.removeAt(index);
-
-                    if (_sectionData[section]!.isEmpty) {
-
-                      _expanded[section] = false;
-
-                    }
-
+                    _addingMode[section] = true;
                   });
-
-                },
-
-                child: Icon(Icons.delete_outline,
-
-                    size: 18, color: Colors.red.shade300),
-
+                } else if (section == 'Work Experiences') {
+                  // Note: Editing existing work exp is complex due to date parsing. 
+                  // For now, we'll prepopulate text fields, but date/dropdowns require more robust parsing.
+                  _startAdding(section);
+                  _formControllers[section]?['title']?.text = item['title'] ?? '';
+                  _formControllers[section]?['company']?.text = item['company'] ?? '';
+                  _workExpJobType = item['jobType'];
+                  _workExpDescController.document = quill.Document()..insert(0, item['description'] ?? '');
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                  });
+                } else if (section == 'Education') {
+                  _startAdding(section);
+                  _formControllers[section]?['school']?.text = item['school'] ?? '';
+                  _formControllers[section]?['degree']?.text = item['degree'] ?? '';
+                  _formControllers[section]?['major']?.text = item['major'] ?? '';
+                  _formControllers[section]?['grade']?.text = item['grade'] ?? '';
+                  _eduDescController.document = quill.Document()..insert(0, item['description'] ?? '');
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                  });
+                } else if (section == 'Skills') {
+                  _startAdding(section);
+                  _formControllers[section]?['title']?.text = item['title'] ?? '';
+                  _formControllers[section]?['experience']?.text = item['experience'] ?? '';
+                  _skillProficiency = item['proficiency'];
+                  _skillCategory = item['category'];
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                  });
+                } else if (section == 'Projects') {
+                  _startAdding(section);
+                  _formControllers[section]?['title']?.text = item['title'] ?? '';
+                  _formControllers[section]?['url']?.text = item['url'] ?? '';
+                  _formControllers[section]?['github']?.text = item['github'] ?? '';
+                  _projectTechTags = (item['tech'] ?? '').split(', ').where((s) => s.isNotEmpty).toList();
+                  _projectDescController.document = quill.Document()..insert(0, item['description'] ?? '');
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                  });
+                } else if (section == 'Certificates') {
+                  _startAdding(section);
+                  _formControllers[section]?['title']?.text = item['title'] ?? '';
+                  _formControllers[section]?['org']?.text = item['org'] ?? '';
+                  _formControllers[section]?['id']?.text = item['id'] ?? '';
+                  _formControllers[section]?['url']?.text = item['url'] ?? '';
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                  });
+                }
+              },
+                child: Icon(Icons.edit_outlined,
+                    size: 18, color: Colors.grey.shade400),
               ),
-
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: () {
+                  setState(() {
+                    _sectionData[section]!.removeAt(index);
+                    if (_sectionData[section]!.isEmpty) {
+                      _expanded[section] = false;
+                    }
+                  });
+                },
+                child: Icon(Icons.delete_outline,
+                    size: 18, color: Colors.red.shade300),
+              ),
             ],
-
           ),
-
         ],
-
       ),
-
     );
-
   }
 
 
 
   Widget _buildInlineForm(String section) {
-
-    final fields = _getFieldsForSection(section);
-
-    final controllers = _formControllers[section] ?? {};
-
-    return Container(
-
-      padding: const EdgeInsets.all(16),
-
-      decoration: BoxDecoration(
-
-        color: Colors.grey.shade50,
-
-        borderRadius: const BorderRadius.only(
-
-          bottomLeft: Radius.circular(12),
-
-          bottomRight: Radius.circular(12),
-
-        ),
-
-      ),
-
-      child: Column(
-
-        crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-
-          ...fields.entries.map((e) => Padding(
-
-            padding: const EdgeInsets.only(bottom: 12),
-
-            child: Column(
-
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-
-                Text(e.value,
-
-                    style: TextStyle(
-
-                        fontSize: 12,
-
-                        fontWeight: FontWeight.w600,
-
-                        color: Colors.grey.shade600)),
-
-                const SizedBox(height: 6),
-
-                Container(
-
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-
-                  decoration: BoxDecoration(
-
-                    color: Colors.white,
-
-                    borderRadius: BorderRadius.circular(10),
-
-                    border: Border.all(color: Colors.grey.shade200),
-
-                  ),
-
-                  child: TextField(
-
-                    controller: controllers[e.key],
-
-                    decoration: InputDecoration(
-
-                        hintText: e.value.replaceAll(' *', ''),
-
-                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-
-                        border: InputBorder.none,
-
-                        contentPadding: const EdgeInsets.symmetric(vertical: 12)),
-
-                    style: const TextStyle(fontSize: 14),
-
-                  ),
-
-                ),
-
-              ],
-
-            ),
-
-          )),
-
-          const SizedBox(height: 4),
-
-          Row(
-
-            children: [
-
-              Expanded(
-
-                child: GestureDetector(
-
-                  onTap: () => _cancelAdding(section),
-
-                  child: Container(
-
-                    height: 44,
-
-                    decoration: BoxDecoration(
-
-                        color: Colors.grey.shade200,
-
-                        borderRadius: BorderRadius.circular(10)),
-
-                    child: const Center(
-
-                        child: Text('Cancel',
-
-                            style: TextStyle(
-
-                                fontWeight: FontWeight.w600,
-
-                                color: Colors.black54,
-
-                                fontSize: 13))),
-
-                  ),
-
-                ),
-
-              ),
-
-              const SizedBox(width: 10),
-
-              Expanded(
-
-                flex: 2,
-
-                child: GestureDetector(
-
-                  onTap: () => _saveInlineForm(section),
-
-                  child: Container(
-
-                    height: 44,
-
-                    decoration: BoxDecoration(
-
-                        color: AppColors.primaryDark,
-
-                        borderRadius: BorderRadius.circular(10)),
-
-                    child: const Center(
-
-                        child: Text('Save',
-
-                            style: TextStyle(
-
-                                fontWeight: FontWeight.bold,
-
-                                color: Colors.white,
-
-                                fontSize: 14))),
-
-                  ),
-
-                ),
-
-              ),
-
-            ],
-
+    if (section == 'About') {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: const BorderRadius.only(
+            bottomLeft: Radius.circular(12),
+            bottomRight: Radius.circular(12),
           ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Rich Text Toolbar (flutter_quill 11.x syntax)
+            Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                color: Colors.white,
+              ),
+              child: quill.QuillSimpleToolbar(
+                controller: _bioController,
+                config: const quill.QuillSimpleToolbarConfig(
+                  showFontFamily: false,
+                  showFontSize: false,
+                  showColorButton: false,
+                  showBackgroundColorButton: false,
+                  showClearFormat: false,
+                  showStrikeThrough: false,
+                  showInlineCode: false,
+                  showCodeBlock: false,
+                  showSearchButton: false,
+                  showSubscript: false,
+                  showSuperscript: false,
+                  showListCheck: false,
+                ),
+              ),
+            ),
+            // Rich Text Editor Area (flutter_quill 11.x syntax)
+            Container(
+              height: 150,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade300),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+                color: Colors.white,
+              ),
+              child: quill.QuillEditor.basic(
+                controller: _bioController,
+                config: const quill.QuillEditorConfig(
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => _cancelAdding(section),
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                          color: Colors.grey.shade200,
+                          borderRadius: BorderRadius.circular(10)),
+                      child: const Center(
+                          child: Text('Cancel',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black54,
+                                  fontSize: 13))),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: GestureDetector(
+                    onTap: () => _saveInlineForm(section),
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                          color: AppColors.primaryDark,
+                          borderRadius: BorderRadius.circular(10)),
+                      child: const Center(
+                          child: Text('Save',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                  fontSize: 14))),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
-        ],
+    if (section == 'Work Experiences') {
+      final controllers = _formControllers[section] ?? {};
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: const BorderRadius.only(
+            bottomLeft: Radius.circular(12),
+            bottomRight: Radius.circular(12),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Job Title & Company Name
+            _buildCustomTextField('Job Title *', controllers['title']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Company Name *', controllers['company']!),
+            const SizedBox(height: 12),
 
+            // Job Type Dropdown (Custom Expand/Collapse)
+            Text('Job Type *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Column(
+                children: [
+                  // Tappable Header
+                  GestureDetector(
+                    onTap: () => setState(() => _isJobTypeExpanded = !_isJobTypeExpanded),
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _workExpJobType ?? 'Select Job Type',
+                            style: TextStyle(
+                              color: _workExpJobType == null ? Colors.grey.shade400 : Colors.black87,
+                              fontSize: 14,
+                            ),
+                          ),
+                          AnimatedRotation(
+                            turns: _isJobTypeExpanded ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(Icons.keyboard_arrow_down, color: Colors.grey.shade400),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  // Expandable List
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutCubic,
+                    child: _isJobTypeExpanded
+                        ? Container(
+                            decoration: BoxDecoration(
+                              border: Border(top: BorderSide(color: Colors.grey.shade100)),
+                            ),
+                            child: Column(
+                              children: _jobTypeOptions.map((type) {
+                                final isSelected = type == _workExpJobType;
+                                return InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _workExpJobType = type;
+                                      _isJobTypeExpanded = false; // Auto-collapse on selection
+                                    });
+                                  },
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    color: isSelected ? AppColors.primary.withValues(alpha: 0.05) : Colors.transparent,
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          type,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                                            color: isSelected ? AppColors.primaryDark : Colors.black87,
+                                          ),
+                                        ),
+                                        if (isSelected)
+                                          const Icon(Icons.check, size: 16, color: AppColors.primaryDark),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Start & End Dates
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Start Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () => _selectDate(context, true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_workExpStartDate == null ? 'Select Date' : '${_workExpStartDate!.month}/${_workExpStartDate!.year}', style: TextStyle(color: _workExpStartDate == null ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('End Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _workExpIsCurrent ? Colors.grey.shade400 : Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: _workExpIsCurrent ? null : () => _selectDate(context, false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: _workExpIsCurrent ? Colors.grey.shade100 : Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_workExpIsCurrent ? 'Present' : (_workExpEndDate == null ? 'Select Date' : '${_workExpEndDate!.month}/${_workExpEndDate!.year}'), style: TextStyle(color: (_workExpIsCurrent || _workExpEndDate == null) ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Currently Working Here Checkbox
+            Row(
+              children: [
+                SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: _workExpIsCurrent,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) => setState(() {
+                      _workExpIsCurrent = val ?? false;
+                      if (_workExpIsCurrent) _workExpEndDate = null;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('I am currently working here', style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Quill Editor for Description
+            Text('Description *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(top: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillSimpleToolbar(
+                controller: _workExpDescController,
+                config: const quill.QuillSimpleToolbarConfig(
+                  showFontFamily: false, showFontSize: false, showColorButton: false, showBackgroundColorButton: false, showClearFormat: false, showStrikeThrough: false, showInlineCode: false, showCodeBlock: false, showSearchButton: false, showSubscript: false, showSuperscript: false, showListCheck: false,
+                ),
+              ),
+            ),
+            Container(
+              height: 120,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillEditor.basic(controller: _workExpDescController, config: const quill.QuillEditorConfig(padding: EdgeInsets.zero)),
+            ),
+            const SizedBox(height: 16),
+
+            // Save/Cancel Buttons
+            Row(
+              children: [
+                Expanded(child: GestureDetector(onTap: () => _cancelAdding(section), child: Container(height: 44, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54, fontSize: 13)))))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: GestureDetector(onTap: () => _saveInlineForm(section), child: Container(height: 44, decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14)))))),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (section == 'Education') {
+      final controllers = _formControllers[section] ?? {};
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCustomTextField('School Name *', controllers['school']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Degree *', controllers['degree']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Major *', controllers['major']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Grade', controllers['grade']!),
+            const SizedBox(height: 12),
+
+            // Start & End Dates
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Start Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () => _selectEduDate(context, true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_eduStartDate == null ? 'Select Date' : '${_eduStartDate!.month}/${_eduStartDate!.year}', style: TextStyle(color: _eduStartDate == null ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('End Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _eduIsCurrent ? Colors.grey.shade400 : Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: _eduIsCurrent ? null : () => _selectEduDate(context, false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: _eduIsCurrent ? Colors.grey.shade100 : Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_eduIsCurrent ? 'Present' : (_eduEndDate == null ? 'Select Date' : '${_eduEndDate!.month}/${_eduEndDate!.year}'), style: TextStyle(color: (_eduIsCurrent || _eduEndDate == null) ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            // Currently Studying Here Checkbox
+            Row(
+              children: [
+                SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: _eduIsCurrent,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) => setState(() {
+                      _eduIsCurrent = val ?? false;
+                      if (_eduIsCurrent) _eduEndDate = null;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('I am currently studying here', style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Quill Editor for Education Description
+            Text('Education Description *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(top: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillSimpleToolbar(
+                controller: _eduDescController,
+                config: const quill.QuillSimpleToolbarConfig(
+                  showFontFamily: false, showFontSize: false, showColorButton: false, showBackgroundColorButton: false, showClearFormat: false, showStrikeThrough: false, showInlineCode: false, showCodeBlock: false, showSearchButton: false, showSubscript: false, showSuperscript: false, showListCheck: false,
+                ),
+              ),
+            ),
+            Container(
+              height: 120,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillEditor.basic(controller: _eduDescController, config: const quill.QuillEditorConfig(padding: EdgeInsets.zero)),
+            ),
+            const SizedBox(height: 16),
+
+            // Save/Cancel Buttons
+            Row(
+              children: [
+                Expanded(child: GestureDetector(onTap: () => _cancelAdding(section), child: Container(height: 44, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54, fontSize: 13)))))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: GestureDetector(onTap: () => _saveInlineForm(section), child: Container(height: 44, decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14)))))),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (section == 'Skills') {
+      final controllers = _formControllers[section] ?? {};
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCustomTextField('Skill Name *', controllers['title']!),
+            const SizedBox(height: 12),
+            
+            // Proficiency Dropdown
+            _buildAnimatedDropdown(
+              label: 'Proficiency Level *',
+              currentValue: _skillProficiency,
+              isExpanded: _isSkillProficiencyExpanded,
+              options: _proficiencyOptions,
+              onToggle: () => setState(() => _isSkillProficiencyExpanded = !_isSkillProficiencyExpanded),
+              onSelect: (val) => setState(() {
+                _skillProficiency = val;
+                _isSkillProficiencyExpanded = false;
+              }),
+            ),
+            const SizedBox(height: 12),
+
+            // Category Dropdown
+            _buildAnimatedDropdown(
+              label: 'Skill Category *',
+              currentValue: _skillCategory,
+              isExpanded: _isSkillCategoryExpanded,
+              options: _categoryOptions,
+              onToggle: () => setState(() => _isSkillCategoryExpanded = !_isSkillCategoryExpanded),
+              onSelect: (val) => setState(() {
+                _skillCategory = val;
+                _isSkillCategoryExpanded = false;
+              }),
+            ),
+            const SizedBox(height: 12),
+
+            _buildCustomTextField('Experience (e.g. 3 Years)', controllers['experience']!),
+            const SizedBox(height: 16),
+
+            // Save/Cancel Buttons
+            Row(
+              children: [
+                Expanded(child: GestureDetector(onTap: () => _cancelAdding(section), child: Container(height: 44, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54, fontSize: 13)))))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: GestureDetector(onTap: () => _saveInlineForm(section), child: Container(height: 44, decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14)))))),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (section == 'Projects') {
+      final controllers = _formControllers[section] ?? {};
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCustomTextField('Project Name *', controllers['title']!),
+            const SizedBox(height: 12),
+            
+            // Technologies Used (Tags)
+            Text('Technologies Used *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            const SizedBox(height: 6),
+            if (_projectTechTags.isNotEmpty) ...[
+              Wrap(
+                spacing: 8, runSpacing: 8,
+                children: _projectTechTags.map((tag) => GestureDetector(
+                  onTap: () => setState(() => _projectTechTags.remove(tag)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryDark,
+                      borderRadius: BorderRadius.circular(20), // Gives it that pill/chip shape
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(tag, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.close, size: 14, color: Colors.white70),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+              ),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                    child: TextField(
+                      controller: _projectTechInputCtrl,
+                      decoration: InputDecoration(hintText: 'Add technology', hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    if (_projectTechInputCtrl.text.trim().isNotEmpty) {
+                      setState(() {
+                        _projectTechTags.add(_projectTechInputCtrl.text.trim());
+                        _projectTechInputCtrl.clear();
+                      });
+                    }
+                  },
+                  child: Container(
+                    height: 48, padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)),
+                    child: const Center(child: Text('Add', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Quill Editor for Description
+            Text('Project Description *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            const SizedBox(height: 6),
+            Container(
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(top: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillSimpleToolbar(
+                controller: _projectDescController,
+                config: const quill.QuillSimpleToolbarConfig(showFontFamily: false, showFontSize: false, showColorButton: false, showBackgroundColorButton: false, showClearFormat: false, showStrikeThrough: false, showInlineCode: false, showCodeBlock: false, showSearchButton: false, showSubscript: false, showSuperscript: false, showListCheck: false),
+              ),
+            ),
+            Container(
+              height: 120, padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)), color: Colors.white),
+              child: quill.QuillEditor.basic(controller: _projectDescController, config: const quill.QuillEditorConfig(padding: EdgeInsets.zero)),
+            ),
+            const SizedBox(height: 16),
+
+            // Dates
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Start Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () => _selectProjectDate(context, true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_projectStartDate == null ? 'Select Date' : '${_projectStartDate!.month}/${_projectStartDate!.year}', style: TextStyle(color: _projectStartDate == null ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('End Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _projectIsCurrent ? Colors.grey.shade400 : Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: _projectIsCurrent ? null : () => _selectProjectDate(context, false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: _projectIsCurrent ? Colors.grey.shade100 : Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_projectIsCurrent ? 'Present' : (_projectEndDate == null ? 'Select Date' : '${_projectEndDate!.month}/${_projectEndDate!.year}'), style: TextStyle(color: (_projectIsCurrent || _projectEndDate == null) ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            Row(
+              children: [
+                SizedBox(height: 24, width: 24, child: Checkbox(value: _projectIsCurrent, activeColor: AppColors.primary, onChanged: (val) => setState(() { _projectIsCurrent = val ?? false; if (_projectIsCurrent) _projectEndDate = null; }))),
+                const SizedBox(width: 8),
+                Text('I am currently working here', style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            _buildCustomTextField('Project URL', controllers['url']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('GitHub URL', controllers['github']!),
+            const SizedBox(height: 16),
+
+            Row(
+              children: [
+                Expanded(child: GestureDetector(onTap: () => _cancelAdding(section), child: Container(height: 44, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54, fontSize: 13)))))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: GestureDetector(onTap: () => _saveInlineForm(section), child: Container(height: 44, decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14)))))),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (section == 'Certificates') {
+      final controllers = _formControllers[section] ?? {};
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(12), bottomRight: Radius.circular(12))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCustomTextField('Certification Name *', controllers['title']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Organization Name *', controllers['org']!),
+            const SizedBox(height: 12),
+
+            // Dates
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Issue Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: () => _selectCertDate(context, true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_certIssueDate == null ? 'Select Date' : '${_certIssueDate!.month}/${_certIssueDate!.year}', style: TextStyle(color: _certIssueDate == null ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Expire Date *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _certDoesNotExpire ? Colors.grey.shade400 : Colors.grey.shade600)),
+                      const SizedBox(height: 6),
+                      GestureDetector(
+                        onTap: _certDoesNotExpire ? null : () => _selectCertDate(context, false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(color: _certDoesNotExpire ? Colors.grey.shade100 : Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+                          child: Text(_certDoesNotExpire ? 'No Expiration' : (_certExpireDate == null ? 'Select Date' : '${_certExpireDate!.month}/${_certExpireDate!.year}'), style: TextStyle(color: (_certDoesNotExpire || _certExpireDate == null) ? Colors.grey.shade400 : Colors.black87, fontSize: 14)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+
+            Row(
+              children: [
+                SizedBox(height: 24, width: 24, child: Checkbox(value: _certDoesNotExpire, activeColor: AppColors.primary, onChanged: (val) => setState(() { _certDoesNotExpire = val ?? false; if (_certDoesNotExpire) _certExpireDate = null; }))),
+                const SizedBox(width: 8),
+                Text('This credential does not expire', style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            _buildCustomTextField('Credential ID', controllers['id']!),
+            const SizedBox(height: 12),
+            _buildCustomTextField('Credential URL', controllers['url']!),
+            const SizedBox(height: 16),
+
+            Row(
+              children: [
+                Expanded(child: GestureDetector(onTap: () => _cancelAdding(section), child: Container(height: 44, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black54, fontSize: 13)))))),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: GestureDetector(onTap: () => _saveInlineForm(section), child: Container(height: 44, decoration: BoxDecoration(color: AppColors.primaryDark, borderRadius: BorderRadius.circular(10)), child: const Center(child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14)))))),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Standard forms for other sections
+    final fields = _getFieldsForSection(section);
+    final controllers = _formControllers[section] ?? {};
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+        ),
       ),
-
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...fields.entries.map((e) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(e.value,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: TextField(
+                    controller: controllers[e.key],
+                    decoration: InputDecoration(
+                        hintText: e.value.replaceAll(' *', ''),
+                        hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              ],
+            ),
+          )),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _cancelAdding(section),
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Center(
+                        child: Text('Cancel',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black54,
+                                fontSize: 13))),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: GestureDetector(
+                  onTap: () => _saveInlineForm(section),
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                        color: AppColors.primaryDark,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: const Center(
+                        child: Text('Save',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                fontSize: 14))),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
+  }
 
+  // --- ADD THIS HELPER METHOD JUST BELOW _buildInlineForm ---
+  Widget _buildCustomTextField(String label, TextEditingController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.grey.shade200)),
+          child: TextField(
+            controller: controller,
+            decoration: InputDecoration(hintText: label.replaceAll(' *', ''), hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+      ],
+    );
   }
 
 
@@ -14368,31 +14948,20 @@ class ExternalJobsPage extends StatelessWidget {
 
 
 AppBar _buildSharedAppBar(BuildContext context, String title) {
-
   return AppBar(
-
     backgroundColor: Colors.white,
-
     elevation: 0,
-
     leading: IconButton(
-
         icon: const Icon(Icons.arrow_back, color: Colors.black87),
-
         onPressed: () => Navigator.pop(context)),
-
     title: Text(title,
-
         style: const TextStyle(
-
-            color: Colors.black87,
-
-            fontSize: 18,
-
-            fontWeight: FontWeight.bold)),
-
+            color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold)),
+    actions: const [
+      NotificationIconAction(hasBadge: true),
+      SizedBox(width: 8),
+    ],
   );
-
 }
 
 
@@ -15623,7 +16192,9 @@ class _CompaniesListScreenState extends State<CompaniesListScreen> {
 
                       ),
 
-                      // IMPROVEMENT #6: Removed total count badge from top right
+                      const Spacer(),
+
+                      const NotificationIconAction(color: Colors.white),
 
                     ],
 
@@ -16356,6 +16927,8 @@ class CompanyDetailScreen extends StatelessWidget {
                 ),
 
               ),
+
+              const NotificationIconAction(color: Colors.white),
 
             ],
 
@@ -18269,6 +18842,14 @@ class TermsScreen extends StatelessWidget {
 
                 fontWeight: FontWeight.bold)),
 
+        actions: const [
+
+          NotificationIconAction(hasBadge: true),
+
+          SizedBox(width: 8),
+
+        ],
+
       ),
 
       body: SingleChildScrollView(
@@ -18604,6 +19185,14 @@ class PrivacyScreen extends StatelessWidget {
                 fontSize: 18,
 
                 fontWeight: FontWeight.bold)),
+
+        actions: const [
+
+          NotificationIconAction(hasBadge: true),
+
+          SizedBox(width: 8),
+
+        ],
 
       ),
 
@@ -19228,6 +19817,10 @@ class _PricingAndCreditsPageState extends State<PricingAndCreditsPage> {
         title: const Text('Plans & Credits',
             style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 18)),
         centerTitle: true,
+        actions: const [
+          NotificationIconAction(hasBadge: true),
+          SizedBox(width: 8),
+        ],
       ),
       body: Column(
         children: [
@@ -19602,25 +20195,19 @@ class SettingsScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back, color: Colors.black87),
 
           onPressed: () => Navigator.pop(context),
-
         ),
-
         title: const Text('Settings',
-
             style: TextStyle(
-
                 color: Colors.black87,
-
                 fontSize: 20,
-
                 fontWeight: FontWeight.bold)),
-
+        actions: const [
+          NotificationIconAction(hasBadge: true),
+          SizedBox(width: 8),
+        ],
       ),
-
       body: const Center(
-
         child: Column(
-
           mainAxisAlignment: MainAxisAlignment.center,
 
           children: [
@@ -19672,40 +20259,65 @@ class SettingsScreen extends StatelessWidget {
             ),
 
             SizedBox(height: 12),
-
             Text(
-
               'We\'re working on bringing you\nthe best settings experience',
-
               textAlign: TextAlign.center,
-
               style: TextStyle(
-
                 fontSize: 14,
-
                 color: Colors.grey,
-
                 height: 1.4,
-
               ),
-
             ),
-
           ],
-
         ),
-
       ),
-
     );
-
   }
-
 }
 
+// ======================================================================
+// NOTIFICATION ICON WIDGET
+// ======================================================================
+class NotificationIconAction extends StatelessWidget {
+  final Color color;
+  final bool hasBadge;
+  
+  const NotificationIconAction({
+    super.key,
+    this.color = Colors.black87,
+    this.hasBadge = true,
+  });
 
-
-
-
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      constraints: const BoxConstraints(),
+      icon: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Icon(Icons.notifications_none_rounded, color: color, size: 28),
+          if (hasBadge)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF4747),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
+        ],
+      ),
+      onPressed: () {
+        // TODO: Navigate to notifications
+      },
+    );
+  }
+}
 
 
