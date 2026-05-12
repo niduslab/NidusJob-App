@@ -82,6 +82,9 @@ Use `context.go(path)` to replace stack, `context.push(path)` to push onto stack
 ### Error handling
 Repository methods return `FutureEither<T>`. Provider methods unwrap this and return `String?` (null = success, string = error message). Views show errors in a `SnackBar`.
 
+## UI Reference File
+All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a large file containing the complete UI of the app. When implementing or updating any screen, take the relevant UI from this file and incorporate it into the appropriate view file — do not invent layouts from scratch.
+
 ## Important Notes
 - `tempmain.dart` is a design prototype — DO NOT modify or reference it
 - `lib/src/utils/auth_router.dart` is superseded by `router.dart` — ignore it
