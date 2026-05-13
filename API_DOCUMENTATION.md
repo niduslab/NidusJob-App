@@ -426,3 +426,115 @@ Refresh (/auth/login/token/refresh/) & Logout (/auth/logout/): Frontend implemen
 Reason: The API expects the refresh token in the JSON body, but it is issued as an HttpOnly cookie (which JavaScript cannot read).
 
 Status: Waiting for the backend to be updated to automatically read the nidus_refresh cookie from the request headers instead of requiring it in the body.
+
+---
+
+## Social Authentication Endpoints
+
+### 8. Initiate Social OAuth (Web only)
+
+**Endpoint:** `GET /auth/social/{provider}/?state={role}`
+
+**Description:** Redirects the browser to the provider's OAuth consent screen. Used by the web frontend only — mobile uses the native SDK instead.
+
+**Path parameters:**
+- `provider`: `google` | `linkedin`
+
+**Query parameters:**
+- `state`: `job_seeker` | `employer`
+
+**Flow:** Browser → Backend → Google/LinkedIn → Backend callback → Frontend callback URL with `code` query param
+
+---
+
+### 9. Exchange Social Auth Code for Session
+
+**Endpoint:** `POST /auth/social/{provider}/exchange-token/`
+
+**Description:** Exchanges an OAuth authorization code for a session. Used by both web and mobile.
+
+- **Web:** Sends the `code` received in the browser callback URL query param.
+- **Mobile (Flutter):** Sends the `serverAuthCode` returned by `google_sign_in`'s native SDK as `code`.
+
+**Path parameters:**
+- `provider`: `google` | `linkedin`
+
+**Request Body:**
+```json
+{
+  "code": "<authorization_code_or_serverAuthCode>",
+  "state": "job_seeker"
+}
+```
+
+**Success Response (200 OK):**
+```json
+{
+  "success": true,
+  "data": {
+    "auth_method": "google",
+    "user": {
+      "id": 387,
+      "email": "user@example.com",
+      "full_name": "John Doe",
+      "user_type": "job_seeker",
+      "is_verified": true,
+      "is_email_verified": true
+    }
+  }
+}
+```
+
+**Response Headers (sets HttpOnly cookies):**
+```http
+Set-Cookie: nidus_access=<access_token>; HttpOnly; Secure; SameSite=Lax
+Set-Cookie: nidus_refresh=<refresh_token>; HttpOnly; Secure; SameSite=Lax
+```
+
+**Error Response (400 Bad Request):**
+```json
+{
+  "success": false,
+  "error_code": "SOCIAL_AUTH_FAILED",
+  "message": "Unable to authenticate with Google. Please try again."
+}
+```
+
+**Notes:**
+- Backend must have the Google OAuth web client configured with the frontend callback URL (web) and the Android app's package name + SHA-1 (mobile).
+- The `state` is always `job_seeker` from the mobile app (employer flow is web-only).
+- On success, Dio's `CookieManager` automatically stores the `nidus_access` and `nidus_refresh` cookies via `PersistCookieJar`, identical to the email/password login flow.
+
+---
+
+## Mobile Google Sign-In Setup
+
+### One-time Google Console configuration required
+
+1. **Create OAuth credentials** at [console.cloud.google.com](https://console.cloud.google.com) → APIs & Services → Credentials:
+   - **Web application** client → copy the Client ID → add to `.env` as `GOOGLE_WEB_CLIENT_ID`
+   - **Android** client → set package name `com.nidusjob.nidusjob_mobile` → add the debug SHA-1 (run `cd android && ./gradlew signingReport` to get it)
+
+2. **Set `GOOGLE_WEB_CLIENT_ID`** in `.env`:
+   ```
+   GOOGLE_WEB_CLIENT_ID=123456789-xxxx.apps.googleusercontent.com
+   ```
+
+3. **Add authorized redirect URI** on the Web application client → add `https://backend.nidusjob.com/auth/social/google/callback/` (or whatever the backend's configured callback URL is).
+
+4. The backend must also have the same web client ID configured in its Django social auth settings.
+
+### How it works on Android (Flutter)
+
+```
+User taps "Sign in with Google"
+  → google_sign_in opens native Google account picker
+  → User selects account
+  → SDK returns serverAuthCode (one-time code)
+  → Flutter POSTs { code: serverAuthCode, state: "job_seeker" }
+       to POST /auth/social/google/exchange-token/
+  → Backend exchanges code with Google using web client credentials
+  → Backend sets nidus_access + nidus_refresh HttpOnly cookies
+  → Dio's CookieManager stores cookies in PersistCookieJar
+  → Auth state updates → router redirects to /feed
+```

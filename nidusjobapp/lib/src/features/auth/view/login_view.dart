@@ -24,6 +24,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
   final _passwordFocusNode = FocusNode();
   bool _isPasswordVisible = false;
   bool _loading = false;
+  bool _googleLoading = false;
 
   @override
   void initState() {
@@ -71,6 +72,14 @@ class _LoginViewState extends ConsumerState<LoginView> {
     }
 
     _showError(result.error!);
+  }
+
+  Future<void> _loginWithGoogle() async {
+    setState(() => _googleLoading = true);
+    final error = await ref.read(authProvider.notifier).loginWithGoogle();
+    if (!mounted) return;
+    setState(() => _googleLoading = false);
+    if (error != null) _showError(error);
   }
 
   void _showError(String msg) {
@@ -257,6 +266,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       label: 'Google',
                       icon: Icons.g_mobiledata,
                       iconSize: 32,
+                      loading: _googleLoading,
+                      onTap: _googleLoading ? null : _loginWithGoogle,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -462,36 +473,53 @@ class _SocialButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final double iconSize;
+  final VoidCallback? onTap;
+  final bool loading;
 
   const _SocialButton({
     required this.label,
     required this.icon,
     this.iconSize = 20,
+    this.onTap,
+    this.loading = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300, width: 1.5),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: iconSize, color: Colors.black87),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (loading)
+              const SizedBox(
+                height: 18,
+                width: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primaryDark,
+                ),
+              )
+            else
+              Icon(icon, size: iconSize, color: Colors.black87),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.black87,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

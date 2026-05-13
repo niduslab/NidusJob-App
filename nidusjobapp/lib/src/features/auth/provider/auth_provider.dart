@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
+import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,9 +67,37 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
   Future<String?> logout() async {
     state = const AsyncLoading();
     await _repo.logout();
+    await GoogleAuthService.signOut();
     await _persist(null);
     state = const AsyncData(null);
     return null;
+  }
+
+  /// Triggers native Google account picker, exchanges the serverAuthCode with
+  /// the backend, and sets auth state on success.
+  /// Returns null on success or cancel, error message string on failure.
+  Future<String?> loginWithGoogle() async {
+    final result = await GoogleAuthService.signIn();
+    if (result.cancelled) return null;
+    if (result.error != null) return result.error;
+
+    state = const AsyncLoading();
+    final authResult = await _repo.socialLogin(code: result.code!);
+    return authResult.fold(
+      (failure) {
+        state = const AsyncData(null);
+        return failure.message;
+      },
+      (user) async {
+        if (user.userType == 'employer') {
+          state = const AsyncData(null);
+          return LocalErrors.employerNotSupported;
+        }
+        await _persist(user);
+        state = AsyncData(user);
+        return null;
+      },
+    );
   }
 
   /// Returns null on success, or an error message.

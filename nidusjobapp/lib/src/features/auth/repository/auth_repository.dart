@@ -150,6 +150,31 @@ class AuthRepository {
     }
   }
 
+  /// Exchanges a Google serverAuthCode (or LinkedIn code) for a session.
+  /// Mirrors the web's POST /auth/social/{provider}/exchange-token/ call.
+  FutureEither<UserModel> socialLogin({
+    required String code,
+    String provider = 'google',
+    String state = 'job_seeker',
+  }) async {
+    try {
+      final res = await _dio.post(
+        AuthEndpoints.socialExchangeToken(provider),
+        data: {'code': code, 'state': state, 'is_mobile': true},
+      );
+      final user = UserModel.fromJson(
+        res.data['data']['user'] as Map<String, dynamic>,
+      );
+      return right(user);
+    } on DioException catch (e, st) {
+      return left(
+        Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st),
+      );
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // Used for changing password while already authenticated.
   FutureEither<void> changePassword({
     required String oldPassword,

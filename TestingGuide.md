@@ -203,3 +203,120 @@
 - **Logout**: Same situation — the refresh token is sent in the body. If the backend updates to read from the cookie header instead, the body field can be removed from `AuthRepository.logout()`.
 - **OTP Resend**: No resend-OTP endpoint is documented. If OTP expires, the user must restart the registration or forgot-password flow.
 - **Reset Token in OTP Response**: The `reset_token` field location in the OTP verification response for `password_reset` purpose is assumed to be at `data.data.reset_token` or `data.reset_token`. Confirm with backend and update `OtpView._submit()` if the path differs.
+
+---
+
+## Google Authentication Tests
+
+### Prerequisites
+- `GOOGLE_WEB_CLIENT_ID` is set in `.env`
+- Android app is registered in Google Console with the correct SHA-1 fingerprint
+- The backend has the same web client ID configured in its Django social auth settings
+- A real Google account is available on the test device (added in Android Settings → Accounts)
+
+---
+
+### Test 13: Google Sign-In — Happy Path (Login screen)
+
+**Steps:**
+1. Launch the app → Land on **Login** screen
+2. Tap **"Google"** button in the "Or continue with" section
+
+**Expected Result:**
+- Native Google account picker appears (system dialog, not a browser)
+- Select a Google account
+- Brief loading spinner replaces the Google icon on the button
+- App navigates to the **Feed** screen
+- No OTP verification required (email is pre-verified via Google)
+
+---
+
+### Test 14: Google Sign-In — Happy Path (Sign Up screen)
+
+**Steps:**
+1. From Login screen, tap **"Create An Account"**
+2. On Sign Up screen, tap **"Google"** button
+
+**Expected Result:**
+- Same flow as Test 13
+- New job-seeker account is created automatically if the Google email is not registered
+- Existing account is logged in if the email already exists
+
+---
+
+### Test 15: Google Sign-In — User Cancels
+
+**Steps:**
+1. Tap **"Google"** on Login or Sign Up screen
+2. When the account picker appears, press **Back** or dismiss the dialog
+
+**Expected Result:**
+- Account picker closes
+- Button returns to its normal (non-loading) state
+- No error message shown
+- App stays on the current screen
+
+---
+
+### Test 16: Google Sign-In — Employer Account Blocked
+
+**Steps:**
+1. Tap **"Google"** and sign in with a Google account that is registered as an **employer** on NidusJob
+
+**Expected Result:**
+- SnackBar: "This app is for job seekers only. Looking to hire? Visit nidusjob.com — employer app coming soon."
+- App stays on the Login/Sign Up screen (no navigation to Feed)
+- Auth state remains logged out
+
+---
+
+### Test 17: Session Persistence After Google Sign-In
+
+**Steps:**
+1. Sign in with Google (Test 13)
+2. Confirm Feed screen is shown
+3. Kill the app completely
+4. Reopen the app
+
+**Expected Result:**
+- App navigates directly to **Feed** screen (skips Login)
+- User data restored from SharedPreferences
+- No Google account picker appears again
+
+---
+
+### Test 18: Logout After Google Sign-In
+
+**Steps:**
+1. Sign in with Google
+2. Tap the logout button on the Feed screen
+
+**Expected Result:**
+- App navigates to **Login** screen
+- Google cached account is cleared (next tap on "Google" shows the account picker again, not an automatic re-login)
+- Killing and reopening the app lands on Login
+
+---
+
+### Test 19: Google Sign-In — No Internet
+
+**Steps:**
+1. Turn off Wi-Fi and mobile data on the device
+2. Tap **"Google"** on the Login screen
+
+**Expected Result:**
+- Account picker may still appear (Google accounts are cached on-device)
+- After account selection, the `exchange-token` API call fails
+- SnackBar shows a network error: "No internet connection." or "Could not reach the server."
+- App stays on Login screen
+
+---
+
+### Common Setup Issues
+
+| Symptom | Likely Cause | Fix |
+|---|---|---|
+| Account picker never appears | `GOOGLE_WEB_CLIENT_ID` is empty or wrong | Check `.env` and rebuild |
+| `serverAuthCode` is null (error in snackbar about "authorization code") | `serverClientId` not passed to `GoogleSignIn` or wrong client type (must be **Web** client, not Android) | Verify `GOOGLE_WEB_CLIENT_ID` is the **Web application** client ID, not the Android client ID |
+| `exchange-token` returns 400 | Backend's Google client ID doesn't match `.env` value | Sync the client ID in Django social auth settings |
+| Account picker appears but immediately errors | Android OAuth client not registered or SHA-1 mismatch | Add the debug SHA-1 to the Android client in Google Console (`cd android && ./gradlew signingReport`) |
