@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _kUserKey = 'cached_user';
@@ -52,6 +53,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         return (error: failure.message, code: failure.code);
       },
       (user) async {
+        if (user.userType == 'employer') {
+          return (error: LocalErrors.employerNotSupported, code: null);
+        }
         await _persist(user);
         state = AsyncData(user);
         return (error: null, code: null);
@@ -72,8 +76,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     required String email,
     required String password,
     required String passwordConfirm,
-    required String userType,
-    String? companyName,
     String? fullName,
     String? phoneNumber,
   }) async {
@@ -81,8 +83,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
       email: email,
       password: password,
       passwordConfirm: passwordConfirm,
-      userType: userType,
-      companyName: companyName,
       fullName: fullName,
       phoneNumber: phoneNumber,
     );

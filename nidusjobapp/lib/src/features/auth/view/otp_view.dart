@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
@@ -23,29 +27,103 @@ class OtpView extends ConsumerStatefulWidget {
 }
 
 class _OtpViewState extends ConsumerState<OtpView> {
-  final _otpController = TextEditingController();
+  final List<TextEditingController> _controllers =
+      List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+
+  Timer? _timer;
+  int _remainingSeconds = 120;
   bool _loading = false;
 
   @override
+  void initState() {
+    super.initState();
+    for (final fn in _focusNodes) {
+      fn.addListener(() => setState(() {}));
+    }
+    _startTimer();
+  }
+
+  @override
   void dispose() {
-    _otpController.dispose();
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final fn in _focusNodes) {
+      fn.dispose();
+    }
+    _timer?.cancel();
     super.dispose();
   }
 
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_remainingSeconds > 0) {
+        setState(() => _remainingSeconds--);
+      } else {
+        t.cancel();
+      }
+    });
+  }
+
+  String _formatTime(int s) {
+    final m = s ~/ 60;
+    final sec = s % 60;
+    return '${m.toString().padLeft(2, '0')}:${sec.toString().padLeft(2, '0')}';
+  }
+
+  void _onDigitChanged(String value, int index) {
+    if (value.length == 1 && index < 5) {
+      _focusNodes[index + 1].requestFocus();
+    } else if (value.isEmpty && index > 0) {
+      _focusNodes[index - 1].requestFocus();
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() {
+      _remainingSeconds = 120;
+      for (final c in _controllers) {
+        c.clear();
+      }
+    });
+    _startTimer();
+    _focusNodes[0].requestFocus();
+
+    if (widget.args.purpose == 'password_reset') {
+      await ref
+          .read(authProvider.notifier)
+          .forgotPassword(email: widget.args.email);
+    }
+  }
+
+  Future<void> _pasteOtp() async {
+    final data = await Clipboard.getData('text/plain');
+    final text = data?.text?.trim() ?? '';
+    final digits = text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length >= 6) {
+      for (var i = 0; i < 6; i++) {
+        _controllers[i].text = digits[i];
+      }
+      _focusNodes[5].requestFocus();
+      setState(() {});
+    }
+  }
+
   Future<void> _submit() async {
-    final otp = _otpController.text.trim();
+    final otp = _controllers.map((c) => c.text).join();
     if (otp.length != 6) {
       _showError('Please enter the 6-digit OTP');
       return;
     }
-    setState(() => _loading = true);
 
+    setState(() => _loading = true);
     final result = await ref.read(authProvider.notifier).verifyOtp(
       email: widget.args.email,
       otp: otp,
       purpose: widget.args.purpose,
     );
-
     if (!mounted) return;
     setState(() => _loading = false);
 
@@ -60,7 +138,6 @@ class _OtpViewState extends ConsumerState<OtpView> {
       );
       context.go(LoginView.routePath);
     } else {
-      // password_reset — extract reset_token from response
       final data = result.data ?? {};
       final resetToken =
           (data['data'] as Map<String, dynamic>?)?['reset_token'] as String? ??
@@ -77,62 +154,205 @@ class _OtpViewState extends ConsumerState<OtpView> {
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(msg)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify Email'), centerTitle: true),
-      body: Center(
+      backgroundColor: Colors.white,
+      body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Enter OTP',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              GestureDetector(
+                onTap: () => context.pop(),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    color: Colors.black87,
+                    size: 20,
+                  ),
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 40),
+
+              Center(
+                child: SizedBox(
+                  height: 80,
+                  width: 250,
+                  child: Image.asset(
+                    'assets/images/Nidusjob.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Text(
+                        'NidusJob',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 60),
+
+              const Text(
+                'OTP Verification',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.black87,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 12),
               Text(
-                'A 6-digit code was sent to ${widget.args.email}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey.shade600),
+                'Enter the 6-digit code sent to ${widget.args.email}',
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Colors.grey.shade600,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 48),
+
+              // 6-box OTP input
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(6, (i) {
+                  final focused = _focusNodes[i].hasFocus;
+                  return Container(
+                    width: 45,
+                    height: 55,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: focused
+                            ? AppColors.primary
+                            : Colors.grey.shade200,
+                        width: focused ? 2.0 : 1.5,
+                      ),
+                      boxShadow: focused
+                          ? [
+                              BoxShadow(
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.2),
+                                blurRadius: 8,
+                                spreadRadius: 1,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: TextField(
+                      controller: _controllers[i],
+                      focusNode: _focusNodes[i],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 1,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.black87,
+                      ),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        border: InputBorder.none,
+                        hintStyle:
+                            const TextStyle(color: AppColors.grey400),
+                      ),
+                      onChanged: (v) => _onDigitChanged(v, i),
+                    ),
+                  );
+                }),
               ),
               const SizedBox(height: 32),
-              TextField(
-                controller: _otpController,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  letterSpacing: 8,
-                  fontWeight: FontWeight.bold,
-                ),
-                decoration: const InputDecoration(
-                  hintText: '------',
-                  counterText: '',
-                  border: OutlineInputBorder(),
+
+              // Timer + resend
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Time remaining: ${_formatTime(_remainingSeconds)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: _remainingSeconds > 0
+                          ? Colors.grey.shade600
+                          : Colors.red,
+                    ),
+                  ),
+                  if (_remainingSeconds == 0)
+                    GestureDetector(
+                      onTap: _resend,
+                      child: const Text(
+                        'Resend OTP',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 32),
+
+              // Verify button
+              GestureDetector(
+                onTap: _loading ? null : _submit,
+                child: Container(
+                  width: double.infinity,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryDark,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: _loading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Verify OTP',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _loading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+              const SizedBox(height: 20),
+
+              GestureDetector(
+                onTap: _pasteOtp,
+                child: const Center(
+                  child: Text(
+                    'Paste OTP Code',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Verify'),
               ),
             ],
           ),

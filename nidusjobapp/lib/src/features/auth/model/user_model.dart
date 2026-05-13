@@ -7,7 +7,6 @@ class UserModel {
   final String userType;
   final String displayName;
   final String? fullName;
-  final String? companyName;
   final String? phoneNumber;
   final bool isActive;
   final bool isEmailVerified;
@@ -19,7 +18,6 @@ class UserModel {
     required this.userType,
     required this.displayName,
     this.fullName,
-    this.companyName,
     this.phoneNumber,
     required this.isActive,
     required this.isEmailVerified,
@@ -32,7 +30,6 @@ class UserModel {
     userType: json['user_type'] as String,
     displayName: (json['display_name'] as String?) ?? '',
     fullName: json['full_name'] as String?,
-    companyName: json['company_name'] as String?,
     phoneNumber: json['phone_number'] as String?,
     isActive: (json['is_active'] as bool?) ?? false,
     isEmailVerified: (json['is_email_verified'] as bool?) ?? false,
@@ -45,7 +42,6 @@ class UserModel {
     'user_type': userType,
     'display_name': displayName,
     'full_name': fullName,
-    'company_name': companyName,
     'phone_number': phoneNumber,
     'is_active': isActive,
     'is_email_verified': isEmailVerified,
@@ -56,9 +52,5 @@ class UserModel {
   static UserModel decode(String source) =>
       UserModel.fromJson(jsonDecode(source) as Map<String, dynamic>);
 
-  bool get isEmployer => userType == 'employer';
-  bool get isJobSeeker => userType == 'job_seeker';
-
-  String get name =>
-      isEmployer ? (companyName ?? displayName) : (fullName ?? displayName);
+  String get name => fullName ?? displayName;
 }

@@ -2,7 +2,9 @@ import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:dio/dio.dart';
 
 class NetworkRepository {
+  // ignore: unused_field
   final Dio _dio;
+  // ignore: unused_field
   final String _authToken;
 
   NetworkRepository({required Dio dio, required String authToken})
