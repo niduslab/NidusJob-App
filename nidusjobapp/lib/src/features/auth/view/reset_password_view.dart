@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
 
 class ResetPasswordArgs {
   final String email;
@@ -31,11 +32,24 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
   bool _confirmVisible = false;
   bool _loading = false;
 
+  bool get _hasMinLength => _newPasswordController.text.length >= 6;
+  bool get _hasUppercase =>
+      _newPasswordController.text.contains(RegExp(r'[A-Z]'));
+  bool get _hasLowercase =>
+      _newPasswordController.text.contains(RegExp(r'[a-z]'));
+  bool get _hasNumber =>
+      _newPasswordController.text.contains(RegExp(r'[0-9]'));
+  bool get _passwordValid =>
+      _hasMinLength && _hasUppercase && _hasLowercase && _hasNumber;
+  bool get _canSubmit => _passwordValid && !_loading;
+
   @override
   void initState() {
     super.initState();
-    _newPasswordFocusNode.addListener(() => setState(() {}));
-    _confirmFocusNode.addListener(() => setState(() {}));
+    _newPasswordController.addListener(() => setState(() {}));
+    for (final fn in [_newPasswordFocusNode, _confirmFocusNode]) {
+      fn.addListener(() => setState(() {}));
+    }
   }
 
   @override
@@ -48,11 +62,14 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
   }
 
   Future<void> _submit() async {
+    if (!_passwordValid) {
+      _showError('Password does not meet the requirements');
+      return;
+    }
     final newPass = _newPasswordController.text;
     final confirm = _confirmController.text;
-
-    if (newPass.isEmpty || confirm.isEmpty) {
-      _showError('Please fill in all fields');
+    if (confirm.isEmpty) {
+      _showError('Please confirm your password');
       return;
     }
     if (newPass != confirm) {
@@ -68,19 +85,24 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
       newPasswordConfirm: confirm,
     );
     if (!mounted) return;
-    setState(() => _loading = false);
 
     if (error != null) {
+      setState(() => _loading = false);
       _showError(error);
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Password reset successfully! Please log in.'),
-      ),
+    final loginResult = await ref.read(authProvider.notifier).login(
+      email: widget.args.email,
+      password: newPass,
     );
-    context.go(LoginView.routePath);
+    if (!mounted) return;
+
+    if (loginResult.error != null) {
+      setState(() => _loading = false);
+      context.go(LoginView.routePath);
+    }
+    // On success: router auto-redirects to FeedView via authProvider state change.
   }
 
   void _showError(String msg) {
@@ -98,7 +120,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               GestureDetector(
-                onTap: () => context.pop(),
+                onTap: () => context.go(LoginView.routePath),
                 child: Container(
                   width: 40,
                   height: 40,
@@ -174,6 +196,14 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 onToggle: () => setState(() => _newVisible = !_newVisible),
                 textInputAction: TextInputAction.next,
               ),
+              const SizedBox(height: 10),
+              PasswordRules(
+                hasMinLength: _hasMinLength,
+                hasUppercase: _hasUppercase,
+                hasLowercase: _hasLowercase,
+                hasNumber: _hasNumber,
+                show: _newPasswordController.text.isNotEmpty,
+              ),
               const SizedBox(height: 24),
 
               const Text(
@@ -198,12 +228,15 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
               const SizedBox(height: 40),
 
               GestureDetector(
-                onTap: _loading ? null : _submit,
-                child: Container(
+                onTap: _canSubmit ? _submit : null,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   width: double.infinity,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryDark,
+                    color: _canSubmit
+                        ? AppColors.primaryDark
+                        : Colors.grey.shade300,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(

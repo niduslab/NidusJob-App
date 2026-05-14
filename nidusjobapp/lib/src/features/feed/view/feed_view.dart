@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 class FeedView extends ConsumerWidget {
   const FeedView({super.key});
@@ -14,6 +15,8 @@ class FeedView extends ConsumerWidget {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
 
     return Scaffold(
+      extendBody: true,
+      bottomNavigationBar: const SafeArea(child: FloatingNavBar(currentIndex: 0)),
       appBar: AppBar(
         title: const Text('NidusJob'),
         centerTitle: true,

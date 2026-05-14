@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
@@ -37,6 +38,9 @@ class _ApplicationsState extends ConsumerState<Applications> {
       debugShowCheckedModeBanner: false,
       title: 'NidusJob',
       routerConfig: router,
+      localizationsDelegates: const [
+        quill.FlutterQuillLocalizations.delegate,
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2CB977)),
         useMaterial3: true,

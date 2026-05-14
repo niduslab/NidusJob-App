@@ -8,6 +8,9 @@ import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/signup_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
+import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
@@ -26,6 +29,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: OtpView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! OtpArgs ? LoginView.routePath : null,
         builder: (ctx, state) => OtpView(args: state.extra as OtpArgs),
       ),
       GoRoute(
@@ -34,12 +39,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: ResetPasswordView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! ResetPasswordArgs ? LoginView.routePath : null,
         builder: (ctx, state) =>
             ResetPasswordView(args: state.extra as ResetPasswordArgs),
       ),
       GoRoute(
         path: FeedView.routePath,
         builder: (ctx, _) => const FeedView(),
+      ),
+      GoRoute(
+        path: ProfileView.routePath,
+        builder: (ctx, _) => const ProfileView(),
+      ),
+      GoRoute(
+        path: TermsView.routePath,
+        builder: (ctx, _) => const TermsView(),
+      ),
+      GoRoute(
+        path: PrivacyPolicyView.routePath,
+        builder: (ctx, _) => const PrivacyPolicyView(),
       ),
     ],
   );
@@ -60,9 +79,15 @@ class _RouterNotifier extends ChangeNotifier {
     ResetPasswordView.routePath,
   };
 
+  static final _publicRoutes = <String>{
+    TermsView.routePath,
+    PrivacyPolicyView.routePath,
+  };
+
   String? redirect(BuildContext context, GoRouterState state) {
     final authState = _ref.read(authProvider);
     if (authState.isLoading) return null;
+    if (_publicRoutes.contains(state.uri.path)) return null;
 
     final isLoggedIn = authState.whenOrNull(data: (u) => u) != null;
     final onAuthPage = _authRoutes.contains(state.uri.path);

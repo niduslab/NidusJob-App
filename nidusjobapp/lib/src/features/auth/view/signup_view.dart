@@ -2,10 +2,13 @@ import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 
 class SignupView extends ConsumerStatefulWidget {
   const SignupView({super.key});
@@ -137,7 +140,13 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
     context.pushReplacement(
       OtpView.routePath,
-      extra: OtpArgs(email: email, purpose: 'registration'),
+      extra: OtpArgs(
+        email: email,
+        purpose: 'registration',
+        // EXPERIMENT: auto_login_post_otp
+        credentials: RedactedString(_passwordController.text),
+        // END EXPERIMENT
+      ),
     );
   }
 
@@ -282,7 +291,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                     setState(() => _passwordVisible = !_passwordVisible),
               ),
               const SizedBox(height: 10),
-              _PasswordRules(
+              PasswordRules(
                 hasMinLength: _hasMinLength,
                 hasUppercase: _hasUppercase,
                 hasLowercase: _hasLowercase,
@@ -344,11 +353,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
-                              onTap: () async {
-                                await launchUrl(
-                                  Uri.parse('https://nidusjob.com/terms'),
-                                );
-                              },
+                              onTap: () => context.push(TermsView.routePath),
                               child: const Text(
                                 'Terms',
                                 style: TextStyle(
@@ -364,11 +369,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
-                              onTap: () async {
-                                await launchUrl(
-                                  Uri.parse('https://nidusjob.com/privacy'),
-                                );
-                              },
+                              onTap: () => context.push(PrivacyPolicyView.routePath),
                               child: const Text(
                                 'Privacy Policy',
                                 style: TextStyle(
@@ -724,67 +725,6 @@ class _SignupViewState extends ConsumerState<SignupView> {
   }
 }
 
-class _PasswordRules extends StatelessWidget {
-  final bool hasMinLength;
-  final bool hasUppercase;
-  final bool hasLowercase;
-  final bool hasNumber;
-  final bool show;
-
-  const _PasswordRules({
-    required this.hasMinLength,
-    required this.hasUppercase,
-    required this.hasLowercase,
-    required this.hasNumber,
-    required this.show,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (!show) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Rule(label: 'At least 6 characters', met: hasMinLength),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one uppercase letter', met: hasUppercase),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one lowercase letter', met: hasLowercase),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one number', met: hasNumber),
-      ],
-    );
-  }
-}
-
-class _Rule extends StatelessWidget {
-  final String label;
-  final bool met;
-
-  const _Rule({required this.label, required this.met});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          met ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 14,
-          color: met ? AppColors.primary : Colors.grey.shade400,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: met ? AppColors.primary : Colors.grey.shade500,
-            fontWeight: met ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 class _SocialButton extends StatelessWidget {
   final String label;
