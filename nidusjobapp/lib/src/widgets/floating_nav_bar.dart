@@ -19,11 +19,23 @@ class FloatingNavBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      margin: const EdgeInsets.only(left: 40, right: 40, bottom: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    return LayoutBuilder(builder: (context, constraints) {
+      // Scale relative to 390dp reference; floor at 75% for very narrow screens.
+      final t = (constraints.maxWidth / 390).clamp(0.75, 1.0);
+
+      final hMargin     = 40.0 * t;
+      final hPadOuter   = 8.0  * t;
+      final selHPad     = 16.0 * t;
+      final unselHPad   = 12.0 * t;
+      final iconSize    = 24.0 * t;
+      final fontSize    = 14.0 * t;
+      final labelLeft   = 8.0  * t;
+
+      return Container(
+      margin: EdgeInsets.only(left: hMargin, right: hMargin, bottom: 24),
+      padding: EdgeInsets.symmetric(horizontal: hPadOuter, vertical: hPadOuter),
       decoration: BoxDecoration(
-        color: AppColors.black87,
+        color: AppColors.primaryDark,
         borderRadius: BorderRadius.circular(40),
         boxShadow: [
           BoxShadow(
@@ -47,8 +59,8 @@ class FloatingNavBar extends ConsumerWidget {
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOutCubic,
               padding: EdgeInsets.symmetric(
-                horizontal: isSelected ? 16.0 : 12.0,
-                vertical: 10.0,
+                horizontal: isSelected ? selHPad : unselHPad,
+                vertical: 10.0 * t,
               ),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.primary : Colors.transparent,
@@ -60,7 +72,7 @@ class FloatingNavBar extends ConsumerWidget {
                   Icon(
                     item.icon,
                     color: isSelected ? Colors.white : Colors.white70,
-                    size: 24,
+                    size: iconSize,
                   ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 350),
@@ -68,12 +80,12 @@ class FloatingNavBar extends ConsumerWidget {
                     child: SizedBox(
                       width: isSelected ? null : 0,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 8),
+                        padding: EdgeInsets.only(left: labelLeft),
                         child: Text(
                           item.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 14,
+                            fontSize: fontSize,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -89,5 +101,6 @@ class FloatingNavBar extends ConsumerWidget {
         }),
       ),
     );
+    });
   }
 }

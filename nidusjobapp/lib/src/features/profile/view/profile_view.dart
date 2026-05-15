@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,12 +10,15 @@ import 'package:nidusjob_mobile/src/features/profile/model/education_model.dart'
 import 'package:nidusjob_mobile/src/features/profile/model/project_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/skill_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/work_experience_model.dart';
+import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 const _primary = Color(0xFF2CB977);
 const _primaryDark = Color(0xFF184840);
+const _primaryDarkest = Color(0xFF112823);
 const _background = Color(0xFFE8F7EE);
 
 class ProfileView extends ConsumerWidget {
@@ -89,9 +95,12 @@ class ProfileView extends ConsumerWidget {
                               ? Image.network(p!.profileImage!, fit: BoxFit.cover)
                               : Center(
                                   child: Text(
-                                    (user?.name.isNotEmpty == true)
-                                        ? user!.name[0].toUpperCase()
-                                        : 'U',
+                                    () {
+                                      final n = p?.fullName ?? user?.name ?? '';
+                                      return n.isNotEmpty
+                                          ? n[0].toUpperCase()
+                                          : 'U';
+                                    }(),
                                     style: TextStyle(
                                       fontSize: 24,
                                       fontWeight: FontWeight.bold,
@@ -107,7 +116,7 @@ class ProfileView extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              user?.name ?? '',
+                              p?.fullName ?? user?.name ?? '',
                               style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
@@ -119,9 +128,12 @@ class ProfileView extends ConsumerWidget {
                               children: [
                                 Icon(Icons.mail_outline, size: 16, color: Colors.grey.shade500),
                                 const SizedBox(width: 6),
-                                Text(
-                                  p?.email ?? '',
-                                  style: TextStyle(fontSize: 14, color: Colors.blue.shade700),
+                                Flexible(
+                                  child: Text(
+                                    p?.email ?? '',
+                                    style: TextStyle(fontSize: 14, color: Colors.blue.shade700),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ],
                             ),
@@ -135,12 +147,38 @@ class ProfileView extends ConsumerWidget {
                           ],
                         ),
                       ),
+                      IconButton(
+                        icon: Icon(Icons.edit_outlined,
+                            size: 20, color: Colors.grey.shade400),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: 'Edit personal information',
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => _EditPersonalInfoPage(profile: p, user: user),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+
+              // ── Profile Completion Card ──
+              _ProfileCompletionCard(profile: profile.asData?.value),
+
+              const SizedBox(height: 12),
+
+              // ── AI Resume Banner ──
+              _AIResumeBannerSection(
+                alreadyUsed:
+                    profile.asData?.value?.oneClickProfileCreationDone ?? false,
+              ),
+
+              const SizedBox(height: 8),
 
               // ── About Section ──
               _AboutSection(
@@ -207,7 +245,7 @@ class _AboutSection extends ConsumerWidget {
     return _ExpandableCard(
       title: 'About',
       count: summary != null && summary!.isNotEmpty ? 1 : 0,
-      onAdd: () => _showAboutSheet(context, ref, existing: summary),
+      onAdd: () => _showAboutPage(context, existing: summary),
       children: summary != null && summary!.isNotEmpty
           ? [
               _ItemRow(
@@ -216,7 +254,7 @@ class _AboutSection extends ConsumerWidget {
                   summary!,
                   style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.5),
                 ),
-                onEdit: () => _showAboutSheet(context, ref, existing: summary),
+                onEdit: () => _showAboutPage(context, existing: summary),
                 onDelete: () => ref.read(profileProvider.notifier).updateAbout(''),
               ),
             ]
@@ -224,34 +262,35 @@ class _AboutSection extends ConsumerWidget {
     );
   }
 
-  void _showAboutSheet(BuildContext context, WidgetRef ref, {String? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AboutSheet(existing: existing, ref: ref),
+  void _showAboutPage(BuildContext context, {String? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _AboutPage(existing: existing)),
     );
   }
 }
 
-class _AboutSheet extends StatefulWidget {
+class _AboutPage extends ConsumerStatefulWidget {
   final String? existing;
-  final WidgetRef ref;
-  const _AboutSheet({this.existing, required this.ref});
+  const _AboutPage({this.existing});
 
   @override
-  State<_AboutSheet> createState() => _AboutSheetState();
+  ConsumerState<_AboutPage> createState() => _AboutPageState();
 }
 
-class _AboutSheetState extends State<_AboutSheet> {
-  late final TextEditingController _ctrl;
+class _AboutPageState extends ConsumerState<_AboutPage> {
+  late final quill.QuillController _ctrl;
   bool _loading = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = TextEditingController(text: widget.existing ?? '');
+    _ctrl = quill.QuillController.basic();
+    final existing = widget.existing;
+    if (existing != null && existing.isNotEmpty) {
+      _ctrl.document = quill.Document()..insert(0, existing);
+    }
   }
 
   @override
@@ -261,10 +300,10 @@ class _AboutSheetState extends State<_AboutSheet> {
   }
 
   Future<void> _save() async {
-    final text = _ctrl.text.trim();
+    final text = _ctrl.document.toPlainText().trim();
     if (text.isEmpty) return;
     setState(() { _loading = true; _error = null; });
-    final err = await widget.ref.read(profileProvider.notifier).updateAbout(text);
+    final err = await ref.read(profileProvider.notifier).updateAbout(text);
     if (!mounted) return;
     if (err != null) {
       setState(() { _loading = false; _error = err; });
@@ -275,15 +314,15 @@ class _AboutSheetState extends State<_AboutSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: 'About',
       loading: _loading,
       error: _error,
       onSave: _save,
-      child: TextField(
+      child: _QuillField(
         controller: _ctrl,
-        maxLines: 6,
-        decoration: _inputDec('Professional summary'),
+        label: 'Professional summary',
+        height: 220,
       ),
     );
   }
@@ -302,7 +341,7 @@ class _WorkExperienceSection extends ConsumerWidget {
       title: 'Work Experience',
       count: items.length,
       isLoading: isLoading,
-      onAdd: () => _showSheet(context, ref),
+      onAdd: () => _showPage(context),
       children: items
           .map((e) => _ItemRow(
                 icon: Icons.work_outline,
@@ -331,33 +370,30 @@ class _WorkExperienceSection extends ConsumerWidget {
                     ],
                   ],
                 ),
-                onEdit: () => _showSheet(context, ref, existing: e),
+                onEdit: () => _showPage(context, existing: e),
                 onDelete: () => ref.read(workExperienceProvider.notifier).delete(e.experienceId),
               ))
           .toList(),
     );
   }
 
-  void _showSheet(BuildContext context, WidgetRef ref, {WorkExperienceModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _WorkExperienceSheet(existing: existing, ref: ref),
+  void _showPage(BuildContext context, {WorkExperienceModel? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _WorkExperiencePage(existing: existing)),
     );
   }
 }
 
-class _WorkExperienceSheet extends StatefulWidget {
+class _WorkExperiencePage extends ConsumerStatefulWidget {
   final WorkExperienceModel? existing;
-  final WidgetRef ref;
-  const _WorkExperienceSheet({this.existing, required this.ref});
+  const _WorkExperiencePage({this.existing});
 
   @override
-  State<_WorkExperienceSheet> createState() => _WorkExperienceSheetState();
+  ConsumerState<_WorkExperiencePage> createState() => _WorkExperiencePageState();
 }
 
-class _WorkExperienceSheetState extends State<_WorkExperienceSheet> {
+class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _companyCtrl;
   late final quill.QuillController _descCtrl;
@@ -428,7 +464,7 @@ class _WorkExperienceSheetState extends State<_WorkExperienceSheet> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await widget.ref.read(workExperienceProvider.notifier).edit(
+      err = await ref.read(workExperienceProvider.notifier).edit(
             id: existing.experienceId,
             jobTitle: title,
             companyName: company,
@@ -439,7 +475,7 @@ class _WorkExperienceSheetState extends State<_WorkExperienceSheet> {
             description: desc,
           );
     } else {
-      err = await widget.ref.read(workExperienceProvider.notifier).create(
+      err = await ref.read(workExperienceProvider.notifier).create(
             jobTitle: title,
             companyName: company,
             employmentType: _employmentType!,
@@ -460,7 +496,7 @@ class _WorkExperienceSheetState extends State<_WorkExperienceSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: widget.existing != null ? 'Edit Work Experience' : 'Add Work Experience',
       loading: _loading,
       error: _error,
@@ -537,7 +573,7 @@ class _EducationSection extends ConsumerWidget {
       title: 'Education',
       count: items.length,
       isLoading: isLoading,
-      onAdd: () => _showSheet(context, ref),
+      onAdd: () => _showPage(context),
       children: items
           .map((e) => _ItemRow(
                 icon: Icons.school_outlined,
@@ -569,33 +605,30 @@ class _EducationSection extends ConsumerWidget {
                     ],
                   ],
                 ),
-                onEdit: () => _showSheet(context, ref, existing: e),
+                onEdit: () => _showPage(context, existing: e),
                 onDelete: () => ref.read(educationProvider.notifier).delete(e.educationId),
               ))
           .toList(),
     );
   }
 
-  void _showSheet(BuildContext context, WidgetRef ref, {EducationModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _EducationSheet(existing: existing, ref: ref),
+  void _showPage(BuildContext context, {EducationModel? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _EducationPage(existing: existing)),
     );
   }
 }
 
-class _EducationSheet extends StatefulWidget {
+class _EducationPage extends ConsumerStatefulWidget {
   final EducationModel? existing;
-  final WidgetRef ref;
-  const _EducationSheet({this.existing, required this.ref});
+  const _EducationPage({this.existing});
 
   @override
-  State<_EducationSheet> createState() => _EducationSheetState();
+  ConsumerState<_EducationPage> createState() => _EducationPageState();
 }
 
-class _EducationSheetState extends State<_EducationSheet> {
+class _EducationPageState extends ConsumerState<_EducationPage> {
   late final TextEditingController _schoolCtrl;
   late final TextEditingController _gradeCtrl;
   late final quill.QuillController _descCtrl;
@@ -667,7 +700,7 @@ class _EducationSheetState extends State<_EducationSheet> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await widget.ref.read(educationProvider.notifier).edit(
+      err = await ref.read(educationProvider.notifier).edit(
             id: existing.educationId,
             degree: _degree!,
             major: _selectedMajor!,
@@ -679,7 +712,7 @@ class _EducationSheetState extends State<_EducationSheet> {
             description: desc,
           );
     } else {
-      err = await widget.ref.read(educationProvider.notifier).create(
+      err = await ref.read(educationProvider.notifier).create(
             degree: _degree!,
             major: _selectedMajor!,
             institutionName: school,
@@ -701,7 +734,7 @@ class _EducationSheetState extends State<_EducationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: widget.existing != null ? 'Edit Education' : 'Add Education',
       loading: _loading,
       error: _error,
@@ -960,12 +993,28 @@ class _ItemRow extends StatelessWidget {
             children: [
               GestureDetector(
                 onTap: onEdit,
-                child: Icon(Icons.edit_outlined, size: 18, color: Colors.grey.shade400),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.edit_outlined, size: 20, color: Colors.grey.shade500),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: onDelete,
-                child: Icon(Icons.delete_outline, size: 18, color: Colors.red.shade300),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                ),
               ),
             ],
           ),
@@ -975,14 +1024,14 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-class _Sheet extends StatelessWidget {
+class _FormPage extends StatelessWidget {
   final String title;
   final bool loading;
   final String? error;
   final VoidCallback onSave;
   final Widget child;
 
-  const _Sheet({
+  const _FormPage({
     required this.title,
     required this.loading,
     this.error,
@@ -992,89 +1041,76 @@ class _Sheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black87),
+          onPressed: () => Navigator.pop(context),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
+        title: Text(
+          title,
+          style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton(
+              onPressed: loading ? null : onSave,
+              child: loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: _primary),
+                    )
+                  : const Text(
+                      'Save',
+                      style: TextStyle(
+                          color: _primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16),
+                    ),
             ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (error != null)
+            Container(
+              width: double.infinity,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: Colors.red.shade50,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
+                  Icon(Icons.error_outline,
+                      size: 16, color: Colors.red.shade700),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      error!,
+                      style: TextStyle(
+                          color: Colors.red.shade700, fontSize: 13),
+                    ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: child,
-              ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: child,
             ),
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline, size: 16, color: Colors.red),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        error!,
-                        style: const TextStyle(color: Colors.red, fontSize: 13),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: loading ? null : onSave,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('Save', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1266,7 +1302,7 @@ class _SkillsSection extends ConsumerWidget {
       title: 'Skills',
       count: items.length,
       isLoading: isLoading,
-      onAdd: () => _showSheet(context, ref),
+      onAdd: () => _showPage(context),
       children: items
           .map((e) => _ItemRow(
                 icon: Icons.code_outlined,
@@ -1292,33 +1328,30 @@ class _SkillsSection extends ConsumerWidget {
                       ),
                   ],
                 ),
-                onEdit: () => _showSheet(context, ref, existing: e),
+                onEdit: () => _showPage(context, existing: e),
                 onDelete: () => ref.read(skillProvider.notifier).delete(e.skillId),
               ))
           .toList(),
     );
   }
 
-  void _showSheet(BuildContext context, WidgetRef ref, {SkillModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _SkillSheet(existing: existing, ref: ref),
+  void _showPage(BuildContext context, {SkillModel? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _SkillPage(existing: existing)),
     );
   }
 }
 
-class _SkillSheet extends StatefulWidget {
+class _SkillPage extends ConsumerStatefulWidget {
   final SkillModel? existing;
-  final WidgetRef ref;
-  const _SkillSheet({this.existing, required this.ref});
+  const _SkillPage({this.existing});
 
   @override
-  State<_SkillSheet> createState() => _SkillSheetState();
+  ConsumerState<_SkillPage> createState() => _SkillPageState();
 }
 
-class _SkillSheetState extends State<_SkillSheet> {
+class _SkillPageState extends ConsumerState<_SkillPage> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _yearsCtrl;
   String? _proficiency;
@@ -1359,7 +1392,7 @@ class _SkillSheetState extends State<_SkillSheet> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await widget.ref.read(skillProvider.notifier).edit(
+      err = await ref.read(skillProvider.notifier).edit(
             id: existing.skillId,
             skillName: name,
             proficiencyLevel: _proficiency?.toLowerCase(),
@@ -1367,7 +1400,7 @@ class _SkillSheetState extends State<_SkillSheet> {
             skillsCategory: SkillModel.categoryValueFromLabel(_selectedCategoryLabel),
           );
     } else {
-      err = await widget.ref.read(skillProvider.notifier).create(
+      err = await ref.read(skillProvider.notifier).create(
             skillName: name,
             proficiencyLevel: _proficiency?.toLowerCase(),
             yearsOfExperience: years,
@@ -1385,7 +1418,7 @@ class _SkillSheetState extends State<_SkillSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: widget.existing != null ? 'Edit Skill' : 'Add Skill',
       loading: _loading,
       error: _error,
@@ -1436,7 +1469,7 @@ class _ProjectsSection extends ConsumerWidget {
       title: 'Projects',
       count: items.length,
       isLoading: isLoading,
-      onAdd: () => _showSheet(context, ref),
+      onAdd: () => _showPage(context),
       children: items
           .map((e) => _ItemRow(
                 icon: Icons.rocket_launch_outlined,
@@ -1466,33 +1499,30 @@ class _ProjectsSection extends ConsumerWidget {
                             fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
                   ],
                 ),
-                onEdit: () => _showSheet(context, ref, existing: e),
+                onEdit: () => _showPage(context, existing: e),
                 onDelete: () => ref.read(projectProvider.notifier).delete(e.projectId),
               ))
           .toList(),
     );
   }
 
-  void _showSheet(BuildContext context, WidgetRef ref, {ProjectModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ProjectSheet(existing: existing, ref: ref),
+  void _showPage(BuildContext context, {ProjectModel? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _ProjectPage(existing: existing)),
     );
   }
 }
 
-class _ProjectSheet extends StatefulWidget {
+class _ProjectPage extends ConsumerStatefulWidget {
   final ProjectModel? existing;
-  final WidgetRef ref;
-  const _ProjectSheet({this.existing, required this.ref});
+  const _ProjectPage({this.existing});
 
   @override
-  State<_ProjectSheet> createState() => _ProjectSheetState();
+  ConsumerState<_ProjectPage> createState() => _ProjectPageState();
 }
 
-class _ProjectSheetState extends State<_ProjectSheet> {
+class _ProjectPageState extends ConsumerState<_ProjectPage> {
   late final TextEditingController _nameCtrl;
   late final quill.QuillController _descCtrl;
   late final TextEditingController _urlCtrl;
@@ -1579,7 +1609,7 @@ class _ProjectSheetState extends State<_ProjectSheet> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await widget.ref.read(projectProvider.notifier).edit(
+      err = await ref.read(projectProvider.notifier).edit(
             id: existing.projectId,
             projectName: name,
             projectDescription: desc,
@@ -1591,7 +1621,7 @@ class _ProjectSheetState extends State<_ProjectSheet> {
             githubUrl: _githubCtrl.text.trim().isEmpty ? null : _githubCtrl.text.trim(),
           );
     } else {
-      err = await widget.ref.read(projectProvider.notifier).create(
+      err = await ref.read(projectProvider.notifier).create(
             projectName: name,
             projectDescription: desc,
             technologiesUsed: _tags,
@@ -1613,7 +1643,7 @@ class _ProjectSheetState extends State<_ProjectSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: widget.existing != null ? 'Edit Project' : 'Add Project',
       loading: _loading,
       error: _error,
@@ -1711,7 +1741,7 @@ class _CertificationsSection extends ConsumerWidget {
       title: 'Certifications',
       count: items.length,
       isLoading: isLoading,
-      onAdd: () => _showSheet(context, ref),
+      onAdd: () => _showPage(context),
       children: items
           .map((e) => _ItemRow(
                 icon: Icons.verified_outlined,
@@ -1734,7 +1764,7 @@ class _CertificationsSection extends ConsumerWidget {
                     ),
                   ],
                 ),
-                onEdit: () => _showSheet(context, ref, existing: e),
+                onEdit: () => _showPage(context, existing: e),
                 onDelete: () =>
                     ref.read(certificationProvider.notifier).delete(e.certificationId),
               ))
@@ -1742,12 +1772,10 @@ class _CertificationsSection extends ConsumerWidget {
     );
   }
 
-  void _showSheet(BuildContext context, WidgetRef ref, {CertificationModel? existing}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _CertificationSheet(existing: existing, ref: ref),
+  void _showPage(BuildContext context, {CertificationModel? existing}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _CertificationPage(existing: existing)),
     );
   }
 
@@ -1757,16 +1785,15 @@ class _CertificationsSection extends ConsumerWidget {
   }
 }
 
-class _CertificationSheet extends StatefulWidget {
+class _CertificationPage extends ConsumerStatefulWidget {
   final CertificationModel? existing;
-  final WidgetRef ref;
-  const _CertificationSheet({this.existing, required this.ref});
+  const _CertificationPage({this.existing});
 
   @override
-  State<_CertificationSheet> createState() => _CertificationSheetState();
+  ConsumerState<_CertificationPage> createState() => _CertificationPageState();
 }
 
-class _CertificationSheetState extends State<_CertificationSheet> {
+class _CertificationPageState extends ConsumerState<_CertificationPage> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _orgCtrl;
   late final TextEditingController _credIdCtrl;
@@ -1834,7 +1861,7 @@ class _CertificationSheetState extends State<_CertificationSheet> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await widget.ref.read(certificationProvider.notifier).edit(
+      err = await ref.read(certificationProvider.notifier).edit(
             id: existing.certificationId,
             certificationName: name,
             issuingOrganization: org,
@@ -1845,7 +1872,7 @@ class _CertificationSheetState extends State<_CertificationSheet> {
             credentialUrl: _credUrlCtrl.text.trim().isEmpty ? null : _credUrlCtrl.text.trim(),
           );
     } else {
-      err = await widget.ref.read(certificationProvider.notifier).create(
+      err = await ref.read(certificationProvider.notifier).create(
             certificationName: name,
             issuingOrganization: org,
             issueDate: issueStr,
@@ -1866,7 +1893,7 @@ class _CertificationSheetState extends State<_CertificationSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return _Sheet(
+    return _FormPage(
       title: widget.existing != null ? 'Edit Certification' : 'Add Certification',
       loading: _loading,
       error: _error,
@@ -1906,8 +1933,9 @@ class _CertificationSheetState extends State<_CertificationSheet> {
 class _QuillField extends StatelessWidget {
   final quill.QuillController controller;
   final String label;
+  final double height;
 
-  const _QuillField({required this.controller, required this.label});
+  const _QuillField({required this.controller, required this.label, this.height = 120});
 
   @override
   Widget build(BuildContext context) {
@@ -1945,7 +1973,7 @@ class _QuillField extends StatelessWidget {
           ),
         ),
         Container(
-          height: 120,
+          height: height,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             border: Border.all(color: Colors.grey.shade300),
@@ -1973,4 +2001,1254 @@ String _dateRange(String start, String? end, bool isCurrent) {
   }
 
   return '${fmt(start)} – ${isCurrent ? 'Present' : (end != null ? fmt(end) : '')}';
+}
+
+// ── AI Resume Banner ─────────────────────────────────────────────────────────
+
+class _AIResumeBannerSection extends ConsumerStatefulWidget {
+  final bool alreadyUsed;
+  const _AIResumeBannerSection({required this.alreadyUsed});
+
+  @override
+  ConsumerState<_AIResumeBannerSection> createState() =>
+      _AIResumeBannerSectionState();
+}
+
+class _AIResumeBannerSectionState
+    extends ConsumerState<_AIResumeBannerSection> {
+  bool _expanded = false;
+  bool _parsing = false;
+  String? _selectedFileName;
+  String? _selectedFilePath;
+
+  static const _allowedExtensions = {'pdf', 'doc', 'docx'};
+
+  Future<void> _pickFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'doc', 'docx'],
+    );
+    if (result == null || result.files.single.path == null) return;
+
+    final ext = (result.files.single.extension ?? '').toLowerCase();
+    if (!_allowedExtensions.contains(ext)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Only PDF, DOC, and DOCX files are allowed.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _selectedFileName = result.files.single.name;
+      _selectedFilePath = result.files.single.path;
+    });
+  }
+
+  Future<void> _parseCV() async {
+    if (_selectedFilePath == null) {
+      await _pickFile();
+      return;
+    }
+    setState(() => _parsing = true);
+    final error = await ref
+        .read(profileProvider.notifier)
+        .parseCvAndCreateProfile(_selectedFilePath!);
+    if (!mounted) return;
+    setState(() => _parsing = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
+    setState(() => _expanded = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+            'Profile built from your CV! Your sections have been populated.'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.alreadyUsed) return _buildAlreadyUsedBanner();
+    return Column(
+      children: [
+        GestureDetector(
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [_primaryDarkest, _primaryDark, _primary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: _expanded
+                  ? const BorderRadius.only(
+                      topLeft: Radius.circular(12),
+                      topRight: Radius.circular(12),
+                    )
+                  : BorderRadius.circular(12),
+              boxShadow: _expanded
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: _primary.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'One Click Resume',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Get 3x more interviews. AI analyzes & rewrites your resume to match top employer criteria.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _expanded ? 'Hide Details' : 'Generate Now',
+                              style: const TextStyle(
+                                color: _primaryDark,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            AnimatedRotation(
+                              turns: _expanded ? 0.5 : 0,
+                              duration: const Duration(milliseconds: 250),
+                              child: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: _primaryDark,
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const _BlinkingAIIcon(size: 80),
+              ],
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          child: _expanded ? _buildExpandedContent() : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAlreadyUsedBanner() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle_outline,
+              color: Colors.green.shade600, size: 20),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'One Click Resume Used ✓',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.black87,
+                  ),
+                ),
+                Text(
+                  'Your profile was already created via AI. Edit sections manually to update.',
+                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpandedContent() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(12),
+          bottomRight: Radius.circular(12),
+        ),
+        border: Border.all(color: _primary.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildInstruction(
+            Icons.auto_awesome_outlined,
+            'Free one-time AI generation',
+            'You can generate your full profile from a resume once at no cost.',
+          ),
+          _buildInstruction(
+            Icons.picture_as_pdf_outlined,
+            'Supported formats',
+            'Upload your CV as a PDF, DOC, or DOCX file.',
+          ),
+          _buildInstruction(
+            Icons.language_outlined,
+            'English resume required',
+            'Please ensure your CV is written in English for accurate parsing.',
+          ),
+          _buildInstruction(
+            Icons.upload_file_outlined,
+            'How it works',
+            'Tap below to select your CV. AI extracts your experience, skills, and education automatically.',
+          ),
+          const SizedBox(height: 20),
+          GestureDetector(
+            onTap: _parsing ? null : _pickFile,
+            child: Container(
+              width: double.infinity,
+              padding:
+                  const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              decoration: BoxDecoration(
+                color: _selectedFilePath != null
+                    ? _primary.withValues(alpha: 0.04)
+                    : Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _selectedFilePath != null
+                      ? _primary.withValues(alpha: 0.4)
+                      : Colors.grey.shade300,
+                  width: 1.5,
+                ),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    _selectedFilePath != null
+                        ? Icons.description_outlined
+                        : Icons.cloud_upload_outlined,
+                    size: 34,
+                    color: _selectedFilePath != null
+                        ? _primaryDark
+                        : Colors.grey.shade400,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _selectedFilePath != null
+                        ? _selectedFileName!
+                        : 'Tap to select your English CV',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _selectedFilePath != null
+                          ? _primaryDark
+                          : Colors.black87,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Supports PDF, DOC, DOCX',
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: _parsing ? null : _parseCV,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: double.infinity,
+              height: 48,
+              decoration: BoxDecoration(
+                color: (_selectedFilePath == null || _parsing)
+                    ? Colors.grey.shade300
+                    : _primaryDark,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: _parsing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        _selectedFilePath != null
+                            ? 'Parse with AI'
+                            : 'Select File First',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: _selectedFilePath == null
+                              ? Colors.black38
+                              : Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstruction(
+      IconData icon, String title, String description) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: _primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 17, color: _primaryDark),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.black87,
+                    )),
+                const SizedBox(height: 2),
+                Text(description,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                      height: 1.4,
+                    )),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Profile Completion Card ───────────────────────────────────────────────────
+
+class _ProfileCompletionCard extends StatefulWidget {
+  final ProfileModel? profile;
+  const _ProfileCompletionCard({this.profile});
+
+  @override
+  State<_ProfileCompletionCard> createState() => _ProfileCompletionCardState();
+}
+
+class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+
+  static const _sectionIcons = <String, IconData>{
+    'basic_info': Icons.person_outline,
+    'personal_details': Icons.badge_outlined,
+    'professional_profile': Icons.work_outline,
+    'work_experience': Icons.business_center_outlined,
+    'education': Icons.school_outlined,
+    'skills': Icons.code_outlined,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+
+    Future.delayed(const Duration(milliseconds: 600), () async {
+      if (!mounted) return;
+      await _ctrl.forward();
+      await Future.delayed(const Duration(seconds: 4));
+      if (!mounted) return;
+      await _ctrl.reverse();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_ctrl.isAnimating) return;
+    _ctrl.isCompleted ? _ctrl.reverse() : _ctrl.forward();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final breakdown = widget.profile?.completionBreakdown;
+    if (breakdown == null) return const SizedBox.shrink();
+    final pct = breakdown.totalCompletion;
+    final isComplete = pct >= 100;
+
+    return GestureDetector(
+      onTap: isComplete ? null : _toggle,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: AnimatedBuilder(
+          animation: _anim,
+          builder: (context, child) {
+            final collapsed = _anim.value == 0.0;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Header — always visible ──
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Profile Completion',
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87),
+                    ),
+                    Row(
+                      children: [
+                        Text(
+                          '$pct%',
+                          style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: isComplete ? _primary : _primary),
+                        ),
+                        if (!isComplete) ...[
+                          const SizedBox(width: 4),
+                          Transform.rotate(
+                            angle: _anim.value * 3.14159,
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: Colors.grey.shade400,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+                // ── Progress bar — always visible ──
+                const SizedBox(height: 10),
+                Stack(
+                  children: [
+                    Container(
+                      height: 7,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                    _AnimatedProgressFill(progress: pct / 100.0),
+                  ],
+                ),
+                // ── Tap hint — only when collapsed and not complete ──
+                if (!isComplete && collapsed) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.touch_app_outlined,
+                          size: 13, color: Colors.grey.shade400),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Tap to see what\'s left',
+                        style: TextStyle(
+                            fontSize: 11, color: Colors.grey.shade400),
+                      ),
+                    ],
+                  ),
+                ],
+                // ── Expandable section rows ──
+                ClipRect(
+                  child: Align(
+                    heightFactor: _anim.value,
+                    child: child,
+                  ),
+                ),
+              ],
+            );
+          },
+          // Static subtree — built once, only clipped by animation
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 16),
+              ...breakdown.sections.map((s) {
+                final icon = _sectionIcons[s.key] ?? Icons.circle_outlined;
+                final barColor = s.isComplete ? _primary : Colors.orange.shade400;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(icon,
+                          size: 16,
+                          color: s.isComplete ? _primary : Colors.grey.shade400),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  s.label,
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black87),
+                                ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${s.score}/${s.max}',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey.shade500),
+                                    ),
+                                    if (s.isComplete) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(Icons.check_circle,
+                                          size: 13, color: _primary),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: s.percentage / 100.0,
+                                minHeight: 5,
+                                backgroundColor: Colors.grey.shade100,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(barColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AnimatedProgressFill extends StatefulWidget {
+  final double progress;
+  const _AnimatedProgressFill({required this.progress});
+
+  @override
+  State<_AnimatedProgressFill> createState() => _AnimatedProgressFillState();
+}
+
+class _AnimatedProgressFillState extends State<_AnimatedProgressFill>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1000));
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, child) {
+        final w = _anim.value * widget.progress;
+        if (w <= 0) return const SizedBox.shrink();
+        return FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: w,
+          child: Container(
+            height: 7,
+            decoration: BoxDecoration(
+              color: _primary,
+              borderRadius: BorderRadius.circular(7),
+              boxShadow: [
+                BoxShadow(
+                  color: _primary.withValues(alpha: 0.4),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ── Edit Personal Info Page ───────────────────────────────────────────────────
+
+class _EditPersonalInfoPage extends ConsumerStatefulWidget {
+  final ProfileModel? profile;
+  final UserModel? user;
+
+  const _EditPersonalInfoPage({this.profile, this.user});
+
+  @override
+  ConsumerState<_EditPersonalInfoPage> createState() =>
+      _EditPersonalInfoPageState();
+}
+
+class _EditPersonalInfoPageState
+    extends ConsumerState<_EditPersonalInfoPage> {
+  late final TextEditingController _fullNameCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _headlineCtrl;
+  late final TextEditingController _jobTitleCtrl;
+  late final TextEditingController _companyCtrl;
+  late final TextEditingController _yearsCtrl;
+  late final TextEditingController _currentSalaryCtrl;
+  late final TextEditingController _expectedSalaryCtrl;
+  late final TextEditingController _addressCtrl;
+  late final TextEditingController _cityCtrl;
+  late final TextEditingController _stateCtrl;
+  late final TextEditingController _zipCtrl;
+  late final TextEditingController _linkedinCtrl;
+  late final TextEditingController _githubCtrl;
+  late final TextEditingController _portfolioCtrl;
+  late final TextEditingController _locationInputCtrl;
+
+  String? _gender;
+  bool _genderExpanded = false;
+  DateTime? _dateOfBirth;
+  List<String> _preferredJobTypes = [];
+  List<String> _preferredLocations = [];
+  String? _imagePath;
+  bool _loading = false;
+  String? _error;
+
+  static const _genderOptions = [
+    'Male',
+    'Female',
+    'Other',
+    'Prefer not to say',
+  ];
+  static const _jobTypeOptions = [
+    'Full-time',
+    'Part-time',
+    'Contract',
+    'Internship',
+    'Remote',
+    'Freelance',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.profile;
+    final u = widget.user;
+    _fullNameCtrl =
+        TextEditingController(text: p?.fullName ?? u?.fullName ?? '');
+    _phoneCtrl =
+        TextEditingController(text: p?.phoneNumber ?? u?.phoneNumber ?? '');
+    _headlineCtrl =
+        TextEditingController(text: p?.professionalHeadline ?? '');
+    _jobTitleCtrl = TextEditingController(text: p?.currentJobTitle ?? '');
+    _companyCtrl = TextEditingController(text: p?.currentCompany ?? '');
+    _yearsCtrl = TextEditingController(
+      text: p?.yearsOfExperience != null ? '${p!.yearsOfExperience}' : '',
+    );
+    _currentSalaryCtrl =
+        TextEditingController(text: p?.currentSalary ?? '');
+    _expectedSalaryCtrl =
+        TextEditingController(text: p?.expectedSalary ?? '');
+    _addressCtrl = TextEditingController(text: p?.address ?? '');
+    _cityCtrl = TextEditingController(text: p?.city ?? '');
+    _stateCtrl = TextEditingController(text: p?.state ?? '');
+    _zipCtrl = TextEditingController(text: p?.zipCode ?? '');
+    _linkedinCtrl = TextEditingController(text: p?.linkedinUrl ?? '');
+    _githubCtrl = TextEditingController(text: p?.githubUrl ?? '');
+    _portfolioCtrl = TextEditingController(text: p?.portfolioUrl ?? '');
+    _locationInputCtrl = TextEditingController();
+    _gender = p?.gender;
+    if (p?.dateOfBirth != null) _dateOfBirth = DateTime.tryParse(p!.dateOfBirth!);
+    _preferredJobTypes = List.from(p?.preferredJobTypes ?? []);
+    _preferredLocations = List.from(p?.preferredLocations ?? []);
+  }
+
+  @override
+  void dispose() {
+    _fullNameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _headlineCtrl.dispose();
+    _jobTitleCtrl.dispose();
+    _companyCtrl.dispose();
+    _yearsCtrl.dispose();
+    _currentSalaryCtrl.dispose();
+    _expectedSalaryCtrl.dispose();
+    _addressCtrl.dispose();
+    _cityCtrl.dispose();
+    _stateCtrl.dispose();
+    _zipCtrl.dispose();
+    _linkedinCtrl.dispose();
+    _githubCtrl.dispose();
+    _portfolioCtrl.dispose();
+    _locationInputCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    if (result == null || result.files.single.path == null) return;
+    setState(() => _imagePath = result.files.single.path);
+  }
+
+  Future<void> _pickDob() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dateOfBirth ?? DateTime(1990),
+      firstDate: DateTime(1940),
+      lastDate: DateTime.now().subtract(const Duration(days: 365 * 10)),
+    );
+    if (picked != null) setState(() => _dateOfBirth = picked);
+  }
+
+  void _addLocation(String value) {
+    final loc = value.trim();
+    if (loc.isNotEmpty && !_preferredLocations.contains(loc)) {
+      setState(() {
+        _preferredLocations.add(loc);
+        _locationInputCtrl.clear();
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    final err = await ref.read(profileProvider.notifier).updatePersonalInfo(
+          fullName: _fullNameCtrl.text.trim().isEmpty
+              ? null
+              : _fullNameCtrl.text.trim(),
+          phoneNumber: _phoneCtrl.text.trim().isEmpty
+              ? null
+              : _phoneCtrl.text.trim(),
+          professionalHeadline: _headlineCtrl.text.trim(),
+          currentJobTitle: _jobTitleCtrl.text.trim(),
+          currentCompany: _companyCtrl.text.trim(),
+          yearsOfExperience: int.tryParse(_yearsCtrl.text.trim()),
+          currentSalary: _currentSalaryCtrl.text.trim(),
+          expectedSalary: _expectedSalaryCtrl.text.trim(),
+          dateOfBirth: _dateOfBirth != null
+              ? DateFormat('yyyy-MM-dd').format(_dateOfBirth!)
+              : null,
+          gender: _gender,
+          address: _addressCtrl.text.trim(),
+          city: _cityCtrl.text.trim(),
+          stateProvince: _stateCtrl.text.trim(),
+          zipCode: _zipCtrl.text.trim(),
+          linkedinUrl: _linkedinCtrl.text.trim(),
+          githubUrl: _githubCtrl.text.trim(),
+          portfolioUrl: _portfolioCtrl.text.trim(),
+          preferredJobTypes: _preferredJobTypes,
+          preferredLocations: _preferredLocations,
+          profileImagePath: _imagePath,
+        );
+
+    if (!mounted) return;
+    if (err != null) {
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
+    } else {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _FormPage(
+      title: 'Edit Personal Information',
+      loading: _loading,
+      error: _error,
+      onSave: _save,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Profile picture
+          Center(
+            child: GestureDetector(
+              onTap: _pickImage,
+              child: Stack(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade100,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(
+                      child: _imagePath != null
+                          ? Image.file(File(_imagePath!), fit: BoxFit.cover)
+                          : widget.profile?.profileImage != null
+                              ? Image.network(widget.profile!.profileImage!,
+                                  fit: BoxFit.cover)
+                              : Center(
+                                  child: Text(
+                                    () {
+                                      final n =
+                                          _fullNameCtrl.text.trim().isNotEmpty
+                                              ? _fullNameCtrl.text.trim()
+                                              : (widget.user?.name ?? '');
+                                      return n.isNotEmpty
+                                          ? n[0].toUpperCase()
+                                          : 'U';
+                                    }(),
+                                    style: TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.deepOrange.shade700,
+                                    ),
+                                  ),
+                                ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: const BoxDecoration(
+                        color: _primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.camera_alt,
+                          size: 14, color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              'Tap to change photo',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Basic Information
+          _sectionLabel('Basic Information'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _fullNameCtrl,
+            decoration: _inputDec('Full Name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: _inputDec('Phone Number'),
+          ),
+          const SizedBox(height: 12),
+          _DropdownField(
+            label: 'Gender',
+            value: _gender,
+            isExpanded: _genderExpanded,
+            options: _genderOptions,
+            onToggle: () =>
+                setState(() => _genderExpanded = !_genderExpanded),
+            onSelect: (v) =>
+                setState(() {
+                  _gender = v;
+                  _genderExpanded = false;
+                }),
+          ),
+          const SizedBox(height: 12),
+          _DateField(
+            label: 'Date of Birth',
+            date: _dateOfBirth,
+            onTap: _pickDob,
+          ),
+
+          const SizedBox(height: 20),
+
+          // Professional Details
+          _sectionLabel('Professional Details'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _headlineCtrl,
+            decoration: _inputDec('Professional Headline'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _jobTitleCtrl,
+            decoration: _inputDec('Current Job Title'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _companyCtrl,
+            decoration: _inputDec('Current Company'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _yearsCtrl,
+            keyboardType: TextInputType.number,
+            decoration: _inputDec('Years of Experience'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _currentSalaryCtrl,
+            keyboardType: TextInputType.number,
+            decoration: _inputDec('Current Salary'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _expectedSalaryCtrl,
+            keyboardType: TextInputType.number,
+            decoration: _inputDec('Expected Salary'),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Location
+          _sectionLabel('Location'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _addressCtrl,
+            decoration: _inputDec('Address'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _cityCtrl,
+            decoration: _inputDec('City'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _stateCtrl,
+            decoration: _inputDec('State / Province'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _zipCtrl,
+            decoration: _inputDec('ZIP Code'),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Social Links
+          _sectionLabel('Social Links'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _linkedinCtrl,
+            keyboardType: TextInputType.url,
+            decoration: _inputDec('LinkedIn URL'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _githubCtrl,
+            keyboardType: TextInputType.url,
+            decoration: _inputDec('GitHub URL'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _portfolioCtrl,
+            keyboardType: TextInputType.url,
+            decoration: _inputDec('Portfolio URL'),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Preferences
+          _sectionLabel('Preferences'),
+          const SizedBox(height: 12),
+          Text(
+            'Preferred Job Types',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: _jobTypeOptions.map((type) {
+              final selected = _preferredJobTypes.contains(type);
+              return FilterChip(
+                label: Text(
+                  type,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: selected ? _primaryDark : Colors.black87,
+                  ),
+                ),
+                selected: selected,
+                onSelected: (v) => setState(() {
+                  if (v) {
+                    _preferredJobTypes.add(type);
+                  } else {
+                    _preferredJobTypes.remove(type);
+                  }
+                }),
+                selectedColor: _primary.withValues(alpha: 0.15),
+                checkmarkColor: _primaryDark,
+                backgroundColor: Colors.grey.shade100,
+                side: BorderSide(
+                  color: selected
+                      ? _primary.withValues(alpha: 0.5)
+                      : Colors.grey.shade300,
+                ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              );
+            }).toList(),
+          ),
+
+          const SizedBox(height: 16),
+          Text(
+            'Preferred Locations',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 8),
+          if (_preferredLocations.isNotEmpty) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: _preferredLocations
+                  .map((loc) => Chip(
+                        label: Text(loc,
+                            style: const TextStyle(fontSize: 12)),
+                        deleteIcon: const Icon(Icons.close, size: 14),
+                        onDeleted: () =>
+                            setState(() => _preferredLocations.remove(loc)),
+                        backgroundColor: _primary.withValues(alpha: 0.1),
+                        side: BorderSide(
+                            color: _primary.withValues(alpha: 0.3)),
+                        materialTapTargetSize:
+                            MaterialTapTargetSize.shrinkWrap,
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 4),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _locationInputCtrl,
+                  decoration: _inputDec('Add location, press Enter'),
+                  onSubmitted: _addLocation,
+                  textInputAction: TextInputAction.done,
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => _addLocation(_locationInputCtrl.text),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _sectionLabel(String text) => Text(
+      text,
+      style: const TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: _primaryDark,
+      ),
+    );
+
+// ── Blinking AI Icon ─────────────────────────────────────────────────────────
+
+class _BlinkingAIIcon extends StatefulWidget {
+  final double size;
+  const _BlinkingAIIcon({this.size = 80});
+
+  @override
+  State<_BlinkingAIIcon> createState() => _BlinkingAIIconState();
+}
+
+class _BlinkingAIIconState extends State<_BlinkingAIIcon>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _glow;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1400))
+      ..repeat(reverse: true);
+    _glow = Tween<double>(begin: 0.4, end: 1.0).animate(
+        CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _glow,
+      builder: (context, child) {
+        final g = _glow.value;
+        return Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.25),
+                const Color(0xFF00C98B).withValues(alpha: 0.10 + g * 0.20),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color:
+                    const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.40),
+                blurRadius: 8 + g * 16,
+                spreadRadius: g * 3,
+              ),
+            ],
+          ),
+          child: Icon(
+            Icons.psychology_rounded,
+            color:
+                const Color(0xFF00E5A0).withValues(alpha: 0.5 + g * 0.5),
+            size: widget.size * 0.52,
+          ),
+        );
+      },
+    );
+  }
 }

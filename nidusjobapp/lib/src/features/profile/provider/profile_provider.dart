@@ -30,6 +30,76 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
       },
     );
   }
+
+  Future<String?> updatePersonalInfo({
+    String? fullName,
+    String? phoneNumber,
+    String? professionalHeadline,
+    String? currentJobTitle,
+    String? currentCompany,
+    int? yearsOfExperience,
+    String? currentSalary,
+    String? expectedSalary,
+    String? dateOfBirth,
+    String? gender,
+    String? address,
+    String? city,
+    String? stateProvince,
+    String? zipCode,
+    String? linkedinUrl,
+    String? githubUrl,
+    String? portfolioUrl,
+    List<String>? preferredJobTypes,
+    List<String>? preferredLocations,
+    String? profileImagePath,
+  }) async {
+    final result = await _repo.updatePersonalInfo(
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+      professionalHeadline: professionalHeadline,
+      currentJobTitle: currentJobTitle,
+      currentCompany: currentCompany,
+      yearsOfExperience: yearsOfExperience,
+      currentSalary: currentSalary,
+      expectedSalary: expectedSalary,
+      dateOfBirth: dateOfBirth,
+      gender: gender,
+      address: address,
+      city: city,
+      state: stateProvince,
+      zipCode: zipCode,
+      linkedinUrl: linkedinUrl,
+      githubUrl: githubUrl,
+      portfolioUrl: portfolioUrl,
+      preferredJobTypes: preferredJobTypes,
+      preferredLocations: preferredLocations,
+      profileImagePath: profileImagePath,
+    );
+    String? err;
+    result.fold<void>(
+      (f) { err = f.message; },
+      (p) { state = AsyncData<ProfileModel?>(p); },
+    );
+    return err;
+  }
+
+  Future<String?> parseCvAndCreateProfile(String filePath) async {
+    final result = await _repo.parseCvAndCreateProfile(filePath: filePath);
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        // Backend created all profile entries — force refetch of every section
+        ref.invalidate(workExperienceProvider);
+        ref.invalidate(educationProvider);
+        ref.invalidate(skillProvider);
+        ref.invalidate(projectProvider);
+        ref.invalidate(certificationProvider);
+        // Refetch profile so oneClickProfileCreationDone flips to true
+        ref.invalidateSelf();
+        return null;
+      },
+    );
+  }
 }
 
 final profileProvider = AsyncNotifierProvider<ProfileNotifier, ProfileModel?>(

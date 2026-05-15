@@ -480,4 +480,120 @@ class ProfileRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // ── Personal Info ─────────────────────────────────────────────────────────────
+
+  FutureEither<ProfileModel> updatePersonalInfo({
+    String? fullName,
+    String? phoneNumber,
+    String? professionalHeadline,
+    String? currentJobTitle,
+    String? currentCompany,
+    int? yearsOfExperience,
+    String? currentSalary,
+    String? expectedSalary,
+    String? dateOfBirth,
+    String? gender,
+    String? address,
+    String? city,
+    String? state,
+    String? zipCode,
+    String? linkedinUrl,
+    String? githubUrl,
+    String? portfolioUrl,
+    List<String>? preferredJobTypes,
+    List<String>? preferredLocations,
+    String? profileImagePath,
+  }) async {
+    try {
+      final profileUrls = [
+        linkedinUrl ?? '',
+        githubUrl ?? '',
+        portfolioUrl ?? '',
+      ];
+      final jobTypes = preferredJobTypes ?? [];
+      final locations = preferredLocations ?? [];
+
+      dynamic data;
+      if (profileImagePath != null) {
+        final fileName = profileImagePath.split(RegExp(r'[/\\]')).last;
+        data = FormData.fromMap({
+          if (fullName != null) 'full_name': fullName,
+          if (phoneNumber != null) 'phone_number': phoneNumber,
+          if (professionalHeadline != null)
+            'professional_headline': professionalHeadline,
+          if (currentJobTitle != null) 'current_job_title': currentJobTitle,
+          if (currentCompany != null) 'current_company': currentCompany,
+          if (yearsOfExperience != null)
+            'years_of_experience': yearsOfExperience.toString(),
+          if (currentSalary != null) 'current_salary': currentSalary,
+          if (expectedSalary != null) 'expected_salary': expectedSalary,
+          if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
+          if (gender != null) 'gender': gender,
+          if (address != null) 'address': address,
+          if (city != null) 'city': city,
+          if (state != null) 'state': state,
+          if (zipCode != null) 'zip_code': zipCode,
+          'profile_urls': profileUrls,
+          'preferred_job_types': jobTypes,
+          'preferred_locations': locations,
+          'profile_image':
+              await MultipartFile.fromFile(profileImagePath, filename: fileName),
+        });
+      } else {
+        data = <String, dynamic>{
+          if (fullName != null) 'full_name': fullName,
+          if (phoneNumber != null) 'phone_number': phoneNumber,
+          if (professionalHeadline != null)
+            'professional_headline': professionalHeadline,
+          if (currentJobTitle != null) 'current_job_title': currentJobTitle,
+          if (currentCompany != null) 'current_company': currentCompany,
+          'years_of_experience': yearsOfExperience,
+          'current_salary': currentSalary,
+          'expected_salary': expectedSalary,
+          if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
+          if (gender != null) 'gender': gender,
+          'address': address ?? '',
+          'city': city ?? '',
+          'state': state ?? '',
+          'zip_code': zipCode ?? '',
+          'profile_urls': profileUrls,
+          'preferred_job_types': jobTypes,
+          'preferred_locations': locations,
+        };
+      }
+
+      final res = await _dio.patch(ProfileEndpoints.profile, data: data);
+      final responseData =
+          (res.data['data'] ?? res.data) as Map<String, dynamic>;
+      return right(ProfileModel.fromJson(responseData));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // ── AI CV Parser ─────────────────────────────────────────────────────────────
+
+  FutureEither<Map<String, dynamic>> parseCvAndCreateProfile({
+    required String filePath,
+  }) async {
+    try {
+      final fileName = filePath.split(RegExp(r'[/\\]')).last;
+      final formData = FormData.fromMap({
+        'cv_file': await MultipartFile.fromFile(filePath, filename: fileName),
+      });
+      final res = await _dio.post(
+        ProfileEndpoints.cvParserOneClick,
+        data: formData,
+      );
+      final data = (res.data['data'] ?? res.data) as Map<String, dynamic>;
+      return right(data);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

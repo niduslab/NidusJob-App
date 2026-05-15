@@ -10,4 +10,6 @@ class ProfileEndpoints {
   static String projectById(int id) => '/auth/profile/projects/$id/';
   static const certifications = '/auth/profile/certifications/';
   static String certificationById(int id) => '/auth/profile/certifications/$id/';
+  static const cvParserOneClick =
+      '/ai/cv-parser/one-click-profile-creation/parse/';
 }

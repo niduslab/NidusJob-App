@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
@@ -51,6 +52,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ProfileView.routePath,
         builder: (ctx, _) => const ProfileView(),
+      ),
+      GoRoute(
+        path: SettingsView.routePath,
+        builder: (ctx, _) => const SettingsView(),
       ),
       GoRoute(
         path: TermsView.routePath,
