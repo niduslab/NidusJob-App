@@ -79,7 +79,7 @@ class ProfileRepository {
         'employment_type': employmentType,
         'is_current': isCurrent,
         'start_date': startDate,
-        if (endDate != null) 'end_date': endDate,
+        'end_date': ?endDate,
         if (description != null && description.isNotEmpty)
           'description': description,
       };
@@ -111,7 +111,7 @@ class ProfileRepository {
         'is_current': isCurrent,
         'start_date': startDate,
         'end_date': isCurrent ? null : endDate,
-        if (description != null) 'description': description,
+        'description': ?description,
       };
       final res = await _dio.patch(
         ProfileEndpoints.workExperienceById(id),
@@ -172,7 +172,7 @@ class ProfileRepository {
         'field_of_study': major,
         'is_current': isCurrent,
         'start_date': startDate,
-        if (endDate != null) 'end_date': endDate,
+        'end_date': ?endDate,
         if (grade != null && grade.isNotEmpty) 'grade': grade,
         if (description != null && description.isNotEmpty)
           'description': description,
@@ -208,7 +208,7 @@ class ProfileRepository {
         'start_date': startDate,
         'end_date': isCurrent ? null : endDate,
         'grade': grade ?? '',
-        if (description != null) 'description': description,
+        'description': ?description,
       };
       final res = await _dio.patch(
         ProfileEndpoints.educationById(id),
@@ -257,8 +257,8 @@ class ProfileRepository {
     try {
       final body = <String, dynamic>{
         'skill_name': skillName,
-        if (proficiencyLevel != null) 'proficiency_level': proficiencyLevel,
-        if (yearsOfExperience != null) 'years_of_experience': yearsOfExperience,
+        'proficiency_level': ?proficiencyLevel,
+        'years_of_experience': ?yearsOfExperience,
         if (skillsCategory != null && skillsCategory.isNotEmpty)
           'skills_category': skillsCategory,
       };
@@ -518,22 +518,21 @@ class ProfileRepository {
       if (profileImagePath != null) {
         final fileName = profileImagePath.split(RegExp(r'[/\\]')).last;
         data = FormData.fromMap({
-          if (fullName != null) 'full_name': fullName,
-          if (phoneNumber != null) 'phone_number': phoneNumber,
-          if (professionalHeadline != null)
-            'professional_headline': professionalHeadline,
-          if (currentJobTitle != null) 'current_job_title': currentJobTitle,
-          if (currentCompany != null) 'current_company': currentCompany,
+          'full_name': ?fullName,
+          'phone_number': ?phoneNumber,
+          'professional_headline': ?professionalHeadline,
+          'current_job_title': ?currentJobTitle,
+          'current_company': ?currentCompany,
           if (yearsOfExperience != null)
             'years_of_experience': yearsOfExperience.toString(),
-          if (currentSalary != null) 'current_salary': currentSalary,
-          if (expectedSalary != null) 'expected_salary': expectedSalary,
-          if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
-          if (gender != null) 'gender': gender,
-          if (address != null) 'address': address,
-          if (city != null) 'city': city,
-          if (state != null) 'state': state,
-          if (zipCode != null) 'zip_code': zipCode,
+          'current_salary': ?currentSalary,
+          'expected_salary': ?expectedSalary,
+          'date_of_birth': ?dateOfBirth,
+          'gender': ?gender,
+          'address': ?address,
+          'city': ?city,
+          'state': ?state,
+          'zip_code': ?zipCode,
           'profile_urls': profileUrls,
           'preferred_job_types': jobTypes,
           'preferred_locations': locations,
@@ -542,17 +541,16 @@ class ProfileRepository {
         });
       } else {
         data = <String, dynamic>{
-          if (fullName != null) 'full_name': fullName,
-          if (phoneNumber != null) 'phone_number': phoneNumber,
-          if (professionalHeadline != null)
-            'professional_headline': professionalHeadline,
-          if (currentJobTitle != null) 'current_job_title': currentJobTitle,
-          if (currentCompany != null) 'current_company': currentCompany,
+          'full_name': ?fullName,
+          'phone_number': ?phoneNumber,
+          'professional_headline': ?professionalHeadline,
+          'current_job_title': ?currentJobTitle,
+          'current_company': ?currentCompany,
           'years_of_experience': yearsOfExperience,
           'current_salary': currentSalary,
           'expected_salary': expectedSalary,
-          if (dateOfBirth != null) 'date_of_birth': dateOfBirth,
-          if (gender != null) 'gender': gender,
+          'date_of_birth': ?dateOfBirth,
+          'gender': ?gender,
           'address': address ?? '',
           'city': city ?? '',
           'state': state ?? '',

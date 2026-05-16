@@ -10,10 +10,13 @@ import 'package:nidusjob_mobile/src/features/profile/model/education_model.dart'
 import 'package:nidusjob_mobile/src/features/profile/model/project_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/skill_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/work_experience_model.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -34,6 +37,7 @@ class ProfileView extends ConsumerWidget {
     final skills = ref.watch(skillProvider);
     final projects = ref.watch(projectProvider);
     final certifications = ref.watch(certificationProvider);
+    final resumes = ref.watch(resumeProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -56,6 +60,7 @@ class ProfileView extends ConsumerWidget {
           ref.invalidate(skillProvider);
           ref.invalidate(projectProvider);
           ref.invalidate(certificationProvider);
+          ref.invalidate(resumeProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -65,7 +70,7 @@ class ProfileView extends ConsumerWidget {
               // ── User Info Card ──
               Container(
                 margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
@@ -147,18 +152,15 @@ class ProfileView extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: Icon(Icons.edit_outlined,
-                            size: 20, color: Colors.grey.shade400),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: 'Edit personal information',
-                        onPressed: () => Navigator.push(
+                      GestureDetector(
+                        onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) => _EditPersonalInfoPage(profile: p, user: user),
                           ),
                         ),
+                        child: Icon(Icons.edit_outlined,
+                            size: 18, color: Colors.grey.shade400),
                       ),
                     ],
                   ),
@@ -223,6 +225,14 @@ class ProfileView extends ConsumerWidget {
               _CertificationsSection(
                 items: certifications.asData?.value ?? [],
                 isLoading: certifications.isLoading,
+              ),
+
+              const SizedBox(height: 8),
+
+              // ── Resumes Section ──
+              _ResumesTile(
+                count: resumes.asData?.value.length ?? 0,
+                onTap: () => context.push(ResumeView.routePath),
               ),
 
               const SizedBox(height: 120),
@@ -3249,6 +3259,79 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
           ),
         );
       },
+    );
+  }
+}
+
+// ── Resumes Tile ──────────────────────────────────────────────────────────────
+
+class _ResumesTile extends StatelessWidget {
+  final int count;
+  final VoidCallback onTap;
+
+  const _ResumesTile({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: _primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.description_rounded,
+                  color: _primaryDark, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Resumes',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    count == 0
+                        ? 'No resumes uploaded yet'
+                        : '$count resume${count == 1 ? '' : 's'} uploaded',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded,
+                color: Colors.grey.shade400, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }

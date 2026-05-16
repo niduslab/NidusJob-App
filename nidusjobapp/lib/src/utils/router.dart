@@ -11,6 +11,10 @@ import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -47,15 +51,33 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: FeedView.routePath,
-        builder: (ctx, _) => const FeedView(),
+        pageBuilder: (ctx, state) =>
+            const NoTransitionPage(child: FeedView()),
       ),
       GoRoute(
         path: ProfileView.routePath,
-        builder: (ctx, _) => const ProfileView(),
+        pageBuilder: (ctx, state) =>
+            const NoTransitionPage(child: ProfileView()),
+      ),
+      GoRoute(
+        path: ResumeView.routePath,
+        builder: (ctx, _) => const ResumeView(),
+      ),
+      GoRoute(
+        path: JobDetailView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! JobModel ? FeedView.routePath : null,
+        builder: (ctx, state) =>
+            JobDetailView(job: state.extra as JobModel),
+      ),
+      GoRoute(
+        path: RecommendedJobsView.routePath,
+        builder: (ctx, _) => const RecommendedJobsView(),
       ),
       GoRoute(
         path: SettingsView.routePath,
-        builder: (ctx, _) => const SettingsView(),
+        pageBuilder: (ctx, state) =>
+            const NoTransitionPage(child: SettingsView()),
       ),
       GoRoute(
         path: TermsView.routePath,

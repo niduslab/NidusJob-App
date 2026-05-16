@@ -6,6 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
@@ -119,6 +123,7 @@ class FeedView extends ConsumerWidget {
                                 _ProfileRingMenu(
                                   progress: completionFraction,
                                   initial: initial,
+                                  photoUrl: profileData?.profileImage,
                                   onTap: () =>
                                       context.go(ProfileView.routePath),
                                 ),
@@ -158,7 +163,7 @@ class FeedView extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // AI Resume promotional banner
+                        // ── AI Resume promotional banner ──
                         GestureDetector(
                           onTap: () =>
                               context.go(ProfileView.routePath),
@@ -257,6 +262,9 @@ class FeedView extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        // ── Recommended for You section ──
+                        const SizedBox(height: 32),
+                        _RecommendedSection(),
                       ],
                     ),
                   ),
@@ -280,11 +288,13 @@ class FeedView extends ConsumerWidget {
 class _ProfileRingMenu extends StatefulWidget {
   final double progress;
   final String initial;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   const _ProfileRingMenu({
     required this.progress,
     required this.initial,
+    this.photoUrl,
     required this.onTap,
   });
 
@@ -300,6 +310,14 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
   late Animation<double> _expandAnim;
 
   bool get _isComplete => widget.progress >= 1.0;
+
+  Widget get _fallbackChild => _isComplete
+      ? const Icon(Icons.check_rounded, color: AppColors.primary, size: 20)
+      : Text(widget.initial,
+          style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryDark));
 
   @override
   void initState() {
@@ -418,19 +436,17 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
                           color: Colors.white,
                           shape: BoxShape.circle,
                         ),
-                        child: Center(
-                          child: _isComplete
-                              ? Icon(Icons.check_rounded,
-                                  color: AppColors.primary, size: 20)
-                              : Text(
-                                  widget.initial,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryDark,
-                                  ),
+                        child: widget.photoUrl != null
+                            ? ClipOval(
+                                child: Image.network(
+                                  widget.photoUrl!,
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => _fallbackChild,
                                 ),
-                        ),
+                              )
+                            : Center(child: _fallbackChild),
                       ),
                     ),
                   ),
@@ -485,5 +501,241 @@ class _RingProgressPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingProgressPainter old) =>
       progress != old.progress || ringColor != old.ringColor;
+}
+
+// ── Recommended for You section ───────────────────────────────────────────────
+
+class _RecommendedSection extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final jobsAsync = ref.watch(recommendedJobsProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Recommended for You',
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87)),
+            GestureDetector(
+              onTap: () =>
+                  context.push(RecommendedJobsView.routePath),
+              child: Text('See All',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.grey.shade500)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Builder(builder: (ctx) {
+          final size = MediaQuery.sizeOf(ctx);
+          // 68% of screen width, capped so cards don't get too narrow or wide
+          final cardW = (size.width * 0.68).clamp(200.0, 270.0);
+          // Tall enough for 2-line title + match bar on any phone
+          final cardH = (size.height * 0.28).clamp(100.0, 245.0);
+          return jobsAsync.when(
+            loading: () => SizedBox(
+              height: cardH,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => const SizedBox.shrink(),
+            data: (jobs) => SizedBox(
+              height: cardH,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                itemCount: jobs.length,
+                itemBuilder: (ctx, i) => _FeedJobCard(
+                  job: jobs[i],
+                  ref: ref,
+                  cardWidth: cardW,
+                  cardHeight: cardH,
+                  onTap: () => context.push(
+                    JobDetailView.routePath,
+                    extra: jobs[i],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+// ── Horizontal job card (feed) ────────────────────────────────────────────────
+
+class _FeedJobCard extends StatelessWidget {
+  final JobModel job;
+  final WidgetRef ref;
+  final VoidCallback onTap;
+  final double cardWidth;
+  final double cardHeight;
+
+  const _FeedJobCard({
+    required this.job,
+    required this.ref,
+    required this.onTap,
+    required this.cardWidth,
+    required this.cardHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: cardWidth,
+        height: cardHeight,
+        margin: const EdgeInsets.only(right: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(
+                    child: job.companyLogoUrl != null
+                        ? Image.network(
+                            job.companyLogoUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                _fallback(job.company),
+                          )
+                        : _fallback(job.company),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(job.company,
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.bold),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(Icons.location_on_outlined,
+                              size: 13, color: Colors.grey.shade500),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(job.location,
+                                style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => ref
+                      .read(recommendedJobsProvider.notifier)
+                      .toggleSave(job.id),
+                  child: Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: job.isSaved
+                          ? AppColors.background
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      job.isSaved
+                          ? Icons.bookmark
+                          : Icons.bookmark_border,
+                      color: job.isSaved
+                          ? AppColors.primaryDark
+                          : Colors.grey.shade500,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(job.title,
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            Text(job.jobType,
+                style:
+                    TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            if (job.matchPercent != null) ...[
+              const Spacer(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('AI Match',
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey.shade500,
+                          fontWeight: FontWeight.w600)),
+                  Text('${job.matchPercent}%',
+                      style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: job.matchPercent! / 100,
+                  minHeight: 5,
+                  backgroundColor: Colors.grey.shade100,
+                  valueColor:
+                      const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fallback(String company) => Center(
+        child: Text(
+            company.isNotEmpty ? company[0].toUpperCase() : '?',
+            style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: AppColors.primaryDark)),
+      );
 }
 
