@@ -93,6 +93,53 @@ All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a larg
 
 ## Current State
 - Auth system fully implemented: register, OTP verify, login, logout, forgot password, reset password, change password
-- Feed screen is a placeholder — needs real content
+- Feed screen has: AI resume banner + "Recommended for You" horizontal job card strip (live API)
+- Resume management implemented: 3-slot upload, set-primary, delete (live API at `/auth/profile/resumes/`)
+- Jobs feature fully live — no mock data anywhere (see Jobs Feature section below)
 - `NetworkRepository` in `network.dart` is an unimplemented skeleton — leave it
 - No tests written yet
+
+## Jobs Feature
+
+### Overview
+Recommended jobs list + single job detail page. Both endpoints are live and all mock data has been removed.
+
+- Recommendations: `POST /api/v1/ai/jobs/recommend-for-profile/` (no body, cookie auth)
+- Job detail: `GET /api/v1/jobs/posts/{slug}/` where slug = `slugify(title)-slugify(city)-id`
+  - Slug mirrors Django slugify: lowercase, spaces→hyphens, remove `[^a-z0-9-]`
+  - Example: "Full-Stack Developer (Laravel/PHP)" in Dhaka with id 149 → `full-stack-developer-laravelphp-dhaka-149`
+- Media base URL: strip `/api/v1` from `_dio.options.baseUrl` → `https://backend.nidusjob.com`
+- Salary is returned as `"0.00"` strings — treat 0.0 as null (not disclosed)
+
+### Files
+| File | Purpose |
+|---|---|
+| `features/jobs/model/job_model.dart` | `JobModel` — all fields; `fromRecommendation`, `fromDetail`, `fromJson` factories; `salaryDisplay`, `postedTimeAgo` getters |
+| `features/jobs/repository/endpoints.dart` | `recommendForProfile`, `jobDetail(slug)` |
+| `features/jobs/repository/job_repository.dart` | `getRecommendedJobs()`, `getJobDetail(slug)` — both live Dio calls |
+| `features/jobs/provider/job_provider.dart` | `RecommendedJobsNotifier` + `recommendedJobsProvider`, `toggleSave(jobId)` |
+| `features/jobs/view/job_detail_view.dart` | `ConsumerStatefulWidget` — fetches detail on init, shows recommendation data immediately; category chip, deadline, positions, Match Insight, skills (max 8 + See more), education, full description; apply bar respects `isApplied`/`isAcceptingApplications` |
+| `features/jobs/view/recommended_jobs_view.dart` | "See all" vertical list with badge + save toggle |
+
+### Routes
+| Route | Extra | Widget |
+|---|---|---|
+| `/jobs/detail` | `JobModel` (required via `extra:`) | `JobDetailView` |
+| `/jobs/recommended` | — | `RecommendedJobsView` |
+
+Navigation to detail: `context.push(JobDetailView.routePath, extra: job)`. Router redirects to `/` if `extra` is not a `JobModel`.
+
+### Null safety rules (section visibility)
+| Section | Visible when | Hidden when |
+|---|---|---|
+| Category chip | `categoryName != null` | absent in recommendation data |
+| Job Description | `description.isNotEmpty` | `special_instructions`/`job_description` null or empty |
+| Salary+applicant row | `salaryMin != null` OR `salaryMax != null` OR `applicantCount > 0` | all null/zero |
+| Deadline row | `applicationDeadline != null` | only in detail API response |
+| Positions row | `numberOfPositions != null` | only in detail API response |
+| Match Insight card | `matchPercent != null` | no `match_score` from recommendation |
+| Skills section | `skills.isNotEmpty` | `required_skills` empty |
+| Education section | `educationFields.isNotEmpty` | empty list |
+
+### AppColors additions
+`accentLight`, `cardBorder`, `textMuted` added to `lib/src/const/app_colors.dart` to match the UI reference palette.
