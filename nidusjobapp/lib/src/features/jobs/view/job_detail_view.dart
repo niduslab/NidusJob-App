@@ -7,6 +7,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
 class JobDetailView extends ConsumerStatefulWidget {
@@ -170,12 +171,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             child: _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
-              onApply: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Apply feature coming soon — stay tuned!'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              ),
+              onApply: () => JobApplySheet.show(context, j),
             ),
           ),
         ],
@@ -724,8 +720,8 @@ class _HtmlDescriptionWidget extends StatelessWidget {
 
   static const _bodyStyle = TextStyle(
     fontSize: 15,
-    height: 1.65,
-    color: Color(0xFF4B5563),
+    height: 1.7,
+    color: Color(0xFF374151),
   );
 
   // These sections duplicate the skills chips / meta row — skip them.
@@ -760,7 +756,7 @@ class _HtmlDescriptionWidget extends StatelessWidget {
     if (block is _HeadingBlock) {
       return Text(block.text,
           style: const TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: Colors.black87,
               height: 1.3));
@@ -871,8 +867,7 @@ class _RichText extends StatelessWidget {
         return Text(s.text ?? '', style: style);
       }
     }
-    return RichText(
-        text: TextSpan(style: style, children: spans));
+    return Text.rich(TextSpan(style: style, children: spans));
   }
 
   static List<InlineSpan> _buildSpans(String html, TextStyle base) {

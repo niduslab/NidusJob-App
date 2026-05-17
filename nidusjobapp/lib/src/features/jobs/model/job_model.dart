@@ -268,6 +268,58 @@ class JobModel {
     );
   }
 
+  // ── fromSearch ─────────────────────────────────────────────────────────────
+  // Parses the shape returned by POST /ai/search/jobs/
+  factory JobModel.fromSearch(Map<String, dynamic> json) {
+    final rawLogo = json['company_logo'] as String?;
+    final logoUrl =
+        (rawLogo != null && rawLogo.isNotEmpty) ? rawLogo : null;
+
+    final rawSkills = json['required_skills'] as List<dynamic>?;
+    final skills = rawSkills
+            ?.map((s) => (s as String).trim())
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        [];
+
+    final rawEdu = json['education_fields'] as List<dynamic>?;
+    final educationFields = rawEdu
+            ?.map((s) => (s as String).trim())
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        [];
+
+    final rawInstructions = json['special_instructions'] as String?;
+    final description =
+        rawInstructions != null ? _stripHtml(rawInstructions) : '';
+
+    final postedDate =
+        DateTime.tryParse(json['posted_date'] as String? ?? '') ??
+            DateTime.now();
+    final daysAgo = DateTime.now().difference(postedDate).inDays;
+    final isBoosted = json['is_boosted'] as bool? ?? false;
+    final badgeText = isBoosted ? 'Boosted' : daysAgo <= 3 ? 'New' : null;
+
+    return JobModel(
+      id: json['job_id'].toString(),
+      jobSlug: json['job_slug'] as String?,
+      title: json['job_title'] as String? ?? '',
+      company: json['company_name'] as String? ?? '',
+      companyLogoUrl: logoUrl,
+      location: '',
+      jobType: 'Full-time',
+      description: description,
+      skills: skills,
+      educationFields: educationFields,
+      postedAt: postedDate,
+      badgeText: badgeText,
+      isSaved: json['is_saved'] as bool? ?? false,
+      isApplied: json['is_applied'] as bool? ?? false,
+      isAcceptingApplications:
+          (json['application_method'] as String?) != 'closed',
+    );
+  }
+
   // Legacy factory kept for any future generic job endpoints
   factory JobModel.fromJson(Map<String, dynamic> json) {
     final company = json['company'] as Map<String, dynamic>? ?? {};

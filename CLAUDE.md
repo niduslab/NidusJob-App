@@ -120,6 +120,7 @@ Recommended jobs list + single job detail page. Both endpoints are live and all 
 | `features/jobs/provider/job_provider.dart` | `RecommendedJobsNotifier` + `recommendedJobsProvider`, `toggleSave(jobId)` |
 | `features/jobs/view/job_detail_view.dart` | `ConsumerStatefulWidget` — fetches detail on init, shows recommendation data immediately; category chip, deadline, positions, Match Insight, skills (max 8 + See more), education, full description; apply bar respects `isApplied`/`isAcceptingApplications` |
 | `features/jobs/view/recommended_jobs_view.dart` | "See all" vertical list with badge + save toggle |
+| `features/jobs/view/job_apply_sheet.dart` | 3-step modal bottom sheet: Resume → Cover Letter → Review + Submit (UI complete, API pending approval) |
 
 ### Routes
 | Route | Extra | Widget |
@@ -143,3 +144,31 @@ Navigation to detail: `context.push(JobDetailView.routePath, extra: job)`. Route
 
 ### AppColors additions
 `accentLight`, `cardBorder`, `textMuted` added to `lib/src/const/app_colors.dart` to match the UI reference palette.
+
+## Job Application Feature (API Integration — PENDING APPROVAL)
+
+### Endpoints needed (verify with backend before implementing)
+| Action | Expected endpoint | Method | Auth |
+|---|---|---|---|
+| Submit application | `POST /api/v1/jobs/posts/{slug}/apply/` | POST | cookie |
+| Generate AI tailored resume | `POST /api/v1/ai/resume/tailor/` (TBD) | POST | cookie |
+| Generate AI cover letter | `POST /api/v1/ai/cover-letter/generate/` (TBD) | POST | cookie |
+
+### Request body for submit application (expected shape — confirm with backend)
+```json
+{
+  "resume_id": 3,          // int, null if AI-generated or not provided
+  "cover_letter_text": "", // string, null if skipped
+  "cover_letter_type": "manual" | "ai" | "skip"
+}
+```
+
+### Response on success
+- `201 Created` → parse `is_applied: true` back into the `JobModel` to update the apply button state
+
+### Integration plan (once approved)
+1. Add `applyToJob(slug, body)` to `JobRepository`
+2. Add `applyToJob` method on `RecommendedJobsNotifier` (or a new `JobApplicationNotifier`)
+3. Wire `_submit()` in `_JobApplySheetState` to call the repository and handle errors
+4. On success: invalidate the job detail so `isApplied` refreshes to `true`
+5. AI generation endpoints are separate flows — implement those only after submit works

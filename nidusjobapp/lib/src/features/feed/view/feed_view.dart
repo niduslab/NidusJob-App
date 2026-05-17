@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dar
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 class FeedView extends ConsumerWidget {
@@ -163,6 +164,14 @@ class FeedView extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // ── Search bar ──
+                        RotatingSearchBar(
+                          onTap: () => SearchSheet.show(context),
+                        ),
+                        const SizedBox(height: 24),
+                        // ── Quick actions ──
+                        const _QuickActionsSection(),
+                        const SizedBox(height: 24),
                         // ── AI Resume promotional banner ──
                         GestureDetector(
                           onTap: () =>
@@ -503,6 +512,101 @@ class _RingProgressPainter extends CustomPainter {
       progress != old.progress || ringColor != old.ringColor;
 }
 
+// ── Quick actions section ─────────────────────────────────────────────────────
+
+class _QuickActionsSection extends StatelessWidget {
+  const _QuickActionsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Quick Actions',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF0A1F24),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ActionItem(
+              icon: Icons.star_outline_rounded,
+              label: 'Suggest\nJobs',
+              onTap: () => context.push(RecommendedJobsView.routePath),
+            ),
+            _ActionItem(
+              icon: Icons.bookmark_border_rounded,
+              label: 'Saved\nJobs',
+              onTap: () {},
+            ),
+            _ActionItem(
+              icon: Icons.assignment_turned_in_outlined,
+              label: 'Applied\nJobs',
+              onTap: () {},
+            ),
+            _ActionItem(
+              icon: Icons.open_in_new_rounded,
+              label: 'External\nJobs',
+              onTap: () {},
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ActionItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F8F7),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: AppColors.primary, size: 28),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF6B7280),
+                fontWeight: FontWeight.w500,
+                height: 1.2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ── Recommended for You section ───────────────────────────────────────────────
 
 class _RecommendedSection extends ConsumerWidget {
@@ -510,62 +614,58 @@ class _RecommendedSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final jobsAsync = ref.watch(recommendedJobsProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('Recommended for You',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87)),
-            GestureDetector(
-              onTap: () =>
-                  context.push(RecommendedJobsView.routePath),
-              child: Text('See All',
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.grey.shade500)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Builder(builder: (ctx) {
+    return jobsAsync.maybeWhen(
+      orElse: () => const SizedBox.shrink(),
+      data: (jobs) {
+        if (jobs.isEmpty) return const SizedBox.shrink();
+        return Builder(builder: (ctx) {
           final size = MediaQuery.sizeOf(ctx);
-          // 68% of screen width, capped so cards don't get too narrow or wide
           final cardW = (size.width * 0.68).clamp(200.0, 270.0);
-          // Tall enough for 2-line title + match bar on any phone
           final cardH = (size.height * 0.28).clamp(100.0, 245.0);
-          return jobsAsync.when(
-            loading: () => SizedBox(
-              height: cardH,
-              child: const Center(child: CircularProgressIndicator()),
-            ),
-            error: (_, _) => const SizedBox.shrink(),
-            data: (jobs) => SizedBox(
-              height: cardH,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                itemCount: jobs.length,
-                itemBuilder: (ctx, i) => _FeedJobCard(
-                  job: jobs[i],
-                  ref: ref,
-                  cardWidth: cardW,
-                  cardHeight: cardH,
-                  onTap: () => context.push(
-                    JobDetailView.routePath,
-                    extra: jobs[i],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Recommended for You',
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87)),
+                  GestureDetector(
+                    onTap: () => context.push(RecommendedJobsView.routePath),
+                    child: Text('See All',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.grey.shade500)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: cardH,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  itemCount: jobs.length,
+                  itemBuilder: (ctx, i) => _FeedJobCard(
+                    job: jobs[i],
+                    ref: ref,
+                    cardWidth: cardW,
+                    cardHeight: cardH,
+                    onTap: () => context.push(
+                      JobDetailView.routePath,
+                      extra: jobs[i],
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           );
-        }),
-      ],
+        });
+      },
     );
   }
 }

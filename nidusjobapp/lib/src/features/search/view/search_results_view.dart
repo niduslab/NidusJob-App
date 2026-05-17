@@ -1,0 +1,476 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
+
+class SearchResultsView extends ConsumerStatefulWidget {
+  const SearchResultsView({super.key});
+
+  static const routePath = '/search/results';
+
+  @override
+  ConsumerState<SearchResultsView> createState() => _SearchResultsViewState();
+}
+
+class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
+  final _scrollCtrl = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollCtrl.position.pixels >=
+        _scrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(searchProvider.notifier).loadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(searchProvider);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 20, color: Colors.black87),
+          onPressed: () => context.pop(),
+        ),
+        title: GestureDetector(
+          onTap: () => SearchSheet.show(context),
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.search,
+                    color: AppColors.primary, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    state.query.isEmpty ? 'Search jobs…' : state.query,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: state.query.isEmpty
+                          ? Colors.grey.shade400
+                          : Colors.black87,
+                      fontWeight: state.query.isEmpty
+                          ? FontWeight.normal
+                          : FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (state.filters.activeCount > 0)
+                  Container(
+                    margin: const EdgeInsets.only(left: 6),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${state.filters.activeCount}',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        titleSpacing: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.tune_rounded, color: Colors.black87, size: 22),
+            onPressed: () => SearchSheet.show(context),
+          ),
+        ],
+      ),
+      body: _buildBody(state),
+    );
+  }
+
+  Widget _buildBody(SearchState state) {
+    if (state.isSearching) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (!state.hasSearched) {
+      return const _EmptyPrompt();
+    }
+
+    if (state.results.isEmpty) {
+      return _NoResults(query: state.query);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Result count banner
+        Container(
+          color: Colors.white,
+          padding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${state.totalResults} result${state.totalResults == 1 ? '' : 's'} for "${state.query}"',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      color: Colors.black54,
+                      fontWeight: FontWeight.w500),
+                ),
+              ),
+              if (state.filters.activeCount > 0)
+                Text(
+                  '${state.filters.activeCount} filter${state.filters.activeCount == 1 ? '' : 's'}',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+            itemCount: state.results.length + (state.isLoadingMore ? 1 : 0),
+            itemBuilder: (ctx, i) {
+              if (i == state.results.length) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final job = state.results[i];
+              return _JobCard(
+                job: job,
+                onTap: () =>
+                    context.push(JobDetailView.routePath, extra: job),
+                onSave: () => ref
+                    .read(searchProvider.notifier)
+                    .toggleSave(job.id),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Job card ──────────────────────────────────────────────────────────────────
+
+class _JobCard extends StatelessWidget {
+  final JobModel job;
+  final VoidCallback onTap;
+  final VoidCallback onSave;
+
+  const _JobCard({
+    required this.job,
+    required this.onTap,
+    required this.onSave,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Row 1: logo + title/company + bookmark
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CompanyLogo(url: job.companyLogoUrl, name: job.company),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              job.title,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (job.badgeText != null) ...[
+                            const SizedBox(width: 6),
+                            _Badge(text: job.badgeText!),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        job.company,
+                        style: TextStyle(
+                            fontSize: 13, color: Colors.grey.shade600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: onSave,
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: job.isSaved
+                          ? AppColors.background
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      job.isSaved ? Icons.bookmark : Icons.bookmark_border,
+                      color: job.isSaved
+                          ? AppColors.primaryDark
+                          : Colors.grey.shade400,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // Row 2: time posted + skills
+            Row(
+              children: [
+                Icon(Icons.access_time_rounded,
+                    size: 13, color: Colors.grey.shade400),
+                const SizedBox(width: 4),
+                Text(
+                  job.postedTimeAgo,
+                  style: TextStyle(
+                      fontSize: 12, color: Colors.grey.shade500),
+                ),
+              ],
+            ),
+            if (job.skills.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    ...job.skills.take(4).map((s) => Container(
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(s,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.grey.shade700)),
+                        )),
+                    if (job.skills.length > 4)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '+${job.skills.length - 4}',
+                          style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyLogo extends StatelessWidget {
+  final String? url;
+  final String name;
+
+  const _CompanyLogo({required this.url, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: url != null
+            ? Image.network(
+                url!,
+                fit: BoxFit.cover,
+                errorBuilder: (ctx, err, stack) => _fallback(),
+              )
+            : _fallback(),
+      ),
+    );
+  }
+
+  Widget _fallback() => Center(
+        child: Text(
+          name.isNotEmpty ? name[0].toUpperCase() : '?',
+          style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryDark),
+        ),
+      );
+}
+
+class _Badge extends StatelessWidget {
+  final String text;
+  const _Badge({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final isBoosted = text == 'Boosted';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: isBoosted
+            ? const Color(0xFFFFF3E0)
+            : const Color(0xFFE8F7EE),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: isBoosted
+              ? const Color(0xFFE65100)
+              : AppColors.primaryDark,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Empty states ──────────────────────────────────────────────────────────────
+
+class _EmptyPrompt extends StatelessWidget {
+  const _EmptyPrompt();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search, size: 64, color: Colors.grey.shade200),
+          const SizedBox(height: 16),
+          Text('Search for jobs',
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey.shade400)),
+          const SizedBox(height: 8),
+          Text('Type a title, skill, or company name',
+              style: TextStyle(fontSize: 14, color: Colors.grey.shade400)),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoResults extends StatelessWidget {
+  final String query;
+  const _NoResults({required this.query});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded,
+                size: 64, color: Colors.grey.shade200),
+            const SizedBox(height: 16),
+            Text('No results for "$query"',
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black54),
+                textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text('Try a different keyword or remove some filters',
+                style:
+                    TextStyle(fontSize: 13, color: Colors.grey.shade400),
+                textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -2416,8 +2417,8 @@ class _ProfileCompletionCard extends StatefulWidget {
 
 class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
     with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _anim;
+  late final AnimationController _ctrl;
+  late final Animation<double> _anim;
 
   static const _sectionIcons = <String, IconData>{
     'basic_info': Icons.person_outline,
@@ -2437,6 +2438,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
     );
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
 
+    // Auto-expand after 600ms, stay open 4s, then auto-collapse
     Future.delayed(const Duration(milliseconds: 600), () async {
       if (!mounted) return;
       await _ctrl.forward();
@@ -2459,13 +2461,14 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
 
   @override
   Widget build(BuildContext context) {
+    final pct = widget.profile?.profileCompleted ?? 0;
     final breakdown = widget.profile?.completionBreakdown;
-    if (breakdown == null) return const SizedBox.shrink();
-    final pct = breakdown.totalCompletion;
     final isComplete = pct >= 100;
+    final ringColor = isComplete ? _primary : const Color(0xFFFFB84D);
+    final hasBreakdown = breakdown != null && breakdown.sections.isNotEmpty;
 
     return GestureDetector(
-      onTap: isComplete ? null : _toggle,
+      onTap: (!isComplete && hasBreakdown) ? _toggle : null,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16),
         padding: const EdgeInsets.all(16),
@@ -2487,43 +2490,68 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Header — always visible ──
+                // ── Header: title + chevron + circular ring ──
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Text(
-                      'Profile Completion',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          '$pct%',
-                          style: TextStyle(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Profile Completion',
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: isComplete ? _primary : _primary),
-                        ),
-                        if (!isComplete) ...[
-                          const SizedBox(width: 4),
-                          Transform.rotate(
-                            angle: _anim.value * 3.14159,
-                            child: Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 20,
-                              color: Colors.grey.shade400,
+                              color: Colors.black87,
                             ),
                           ),
+                          const SizedBox(height: 3),
+                          Text(
+                            isComplete
+                                ? 'Your profile is complete!'
+                                : 'Complete your profile to get noticed',
+                            style: TextStyle(
+                                fontSize: 12, color: Colors.grey.shade500),
+                          ),
                         ],
-                      ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (hasBreakdown && !isComplete)
+                      Transform.rotate(
+                        angle: _anim.value * 3.14159,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: Colors.grey.shade400,
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 52,
+                      height: 52,
+                      child: CustomPaint(
+                        painter: _CompletionRingPainter(
+                          progress: pct / 100.0,
+                          ringColor: ringColor,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '$pct%',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: ringColor,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                // ── Progress bar — always visible ──
-                const SizedBox(height: 10),
+                // ── Overall progress bar ──
+                const SizedBox(height: 12),
                 Stack(
                   children: [
                     Container(
@@ -2537,8 +2565,8 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                     _AnimatedProgressFill(progress: pct / 100.0),
                   ],
                 ),
-                // ── Tap hint — only when collapsed and not complete ──
-                if (!isComplete && collapsed) ...[
+                // ── Tap hint (collapsed + not complete + has breakdown) ──
+                if (hasBreakdown && !isComplete && collapsed) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -2554,83 +2582,114 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                   ),
                 ],
                 // ── Expandable section rows ──
-                ClipRect(
-                  child: Align(
-                    heightFactor: _anim.value,
-                    child: child,
+                if (hasBreakdown)
+                  ClipRect(
+                    child: Align(
+                      heightFactor: _anim.value,
+                      child: child,
+                    ),
                   ),
-                ),
               ],
             );
           },
-          // Static subtree — built once, only clipped by animation
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              ...breakdown.sections.map((s) {
-                final icon = _sectionIcons[s.key] ?? Icons.circle_outlined;
-                final barColor = s.isComplete ? _primary : Colors.orange.shade400;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(icon,
-                          size: 16,
-                          color: s.isComplete ? _primary : Colors.grey.shade400),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+          // Static subtree — only clipped by the animation
+          child: breakdown != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
+                    ...breakdown.sections.map((s) {
+                      final icon =
+                          _sectionIcons[s.key] ?? Icons.circle_outlined;
+                      final sectionColor = s.isComplete
+                          ? _primary
+                          : s.percentage > 0
+                              ? const Color(0xFFFFB84D)
+                              : Colors.grey.shade400;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  s.label,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.black87),
-                                ),
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${s.score}/${s.max}',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.grey.shade500),
-                                    ),
-                                    if (s.isComplete) ...[
-                                      const SizedBox(width: 4),
-                                      Icon(Icons.check_circle,
-                                          size: 13, color: _primary),
-                                    ],
-                                  ],
-                                ),
-                              ],
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: s.isComplete
+                                    ? _primary.withValues(alpha: 0.1)
+                                    : Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(icon, size: 15, color: sectionColor),
                             ),
-                            const SizedBox(height: 5),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: s.percentage / 100.0,
-                                minHeight: 5,
-                                backgroundColor: Colors.grey.shade100,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(barColor),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          s.label,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      ),
+                                      if (s.isComplete)
+                                        const Icon(Icons.check_circle,
+                                            size: 14, color: _primary)
+                                      else
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: s.percentage > 0
+                                                ? const Color(0xFFFFF3E0)
+                                                : Colors.grey.shade100,
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            '${s.percentage}%',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: s.percentage > 0
+                                                  ? const Color(0xFFE65100)
+                                                  : Colors.grey.shade500,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: LinearProgressIndicator(
+                                      value: s.percentage / 100.0,
+                                      minHeight: 4,
+                                      backgroundColor: Colors.grey.shade100,
+                                      valueColor:
+                                          AlwaysStoppedAnimation<Color>(
+                                              sectionColor),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
+                      );
+                    }),
+                  ],
+                )
+              : const SizedBox.shrink(),
         ),
       ),
     );
@@ -2693,6 +2752,47 @@ class _AnimatedProgressFillState extends State<_AnimatedProgressFill>
       },
     );
   }
+}
+
+class _CompletionRingPainter extends CustomPainter {
+  final double progress;
+  final Color ringColor;
+
+  _CompletionRingPainter({required this.progress, required this.ringColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 3;
+    const strokeW = 3.5;
+
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFEEEEEE)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW,
+    );
+
+    if (progress <= 0) return;
+
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeW
+        ..strokeCap = StrokeCap.round
+        ..color = ringColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CompletionRingPainter old) =>
+      progress != old.progress || ringColor != old.ringColor;
 }
 
 // ── Edit Personal Info Page ───────────────────────────────────────────────────
