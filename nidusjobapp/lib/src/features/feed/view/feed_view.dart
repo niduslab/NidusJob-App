@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -535,7 +536,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
                           const Text(
                             'Complete profile',
                             style: TextStyle(
-                              color: Colors.black87,
+                              color: AppColors.black87,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               height: 1.1,
@@ -548,7 +549,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
                           Text(
                             '$percent% — get better matches',
                             style: TextStyle(
-                              color: Colors.grey.shade600,
+                              color: AppColors.grey600,
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                               height: 1.1,
@@ -666,6 +667,7 @@ class SpinnerOrbit extends StatefulWidget {
 class SpinnerOrbitState extends State<SpinnerOrbit>
     with SingleTickerProviderStateMixin {
   late AnimationController _rotCtrl;
+  bool _userDragging = false;
 
   static const _selectedSlotAngle = math.pi;
 
@@ -685,6 +687,7 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
   }
 
   void resumeSpinFromOutside() {
+    if (_userDragging) return;
     if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
   }
 
@@ -695,6 +698,32 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
     return (i / n) * 2 * math.pi - _totalAngle();
   }
 
+  void _onDragStart(DragStartDetails _) {
+    _userDragging = true;
+    _rotCtrl.stop();
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    // Map vertical pixel drag onto arc length at the chip's circle:
+    //   deltaAngle = dy / orbitRadius  (radians)
+    // then convert radians to controller units (1.0 == full rotation).
+    final orbitRadius = widget.size * 0.7;
+    final delta = (d.delta.dy / orbitRadius) / (2 * math.pi);
+    double next = _rotCtrl.value + delta;
+    next = next - next.floorToDouble();
+    _rotCtrl.value = next;
+  }
+
+  void _onDragEnd(DragEndDetails _) {
+    _userDragging = false;
+    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
+  }
+
+  void _onDragCancel() {
+    _userDragging = false;
+    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
+  }
+
   @override
   Widget build(BuildContext context) {
     final orbitSize = widget.size + 280;
@@ -703,9 +732,15 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
     return SizedBox(
       width: orbitSize,
       height: orbitSize,
-      child: AnimatedBuilder(
-        animation: _rotCtrl,
-        builder: (_, _) {
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: _onDragStart,
+        onVerticalDragUpdate: _onDragUpdate,
+        onVerticalDragEnd: _onDragEnd,
+        onVerticalDragCancel: _onDragCancel,
+        child: AnimatedBuilder(
+          animation: _rotCtrl,
+          builder: (_, _) {
             final n = widget.categories.length;
             return Stack(
               alignment: Alignment.center,
@@ -739,17 +774,24 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
                       final scale = 0.6 + visibility * 0.4;
                       final opacity =
                           (0.15 + visibility * 0.85).clamp(0.0, 1.0);
+                      // GestureDetector lives OUTSIDE Transform.scale so the
+                      // tap target doesn't shrink with the chip's visual scale.
                       return Transform.translate(
                         offset: Offset(dx, dy),
-                        child: Opacity(
-                          opacity: opacity,
-                          child: Transform.scale(
-                            scale: scale,
-                            child: GestureDetector(
-                              onTap: () => widget.onCategorySelected(
-                                  widget.categories[i]),
-                              child:
-                                  _CategoryChip(label: widget.categories[i]),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => widget.onCategorySelected(
+                              widget.categories[i]),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
+                            child: Opacity(
+                              opacity: opacity,
+                              child: Transform.scale(
+                                scale: scale,
+                                child: _CategoryChip(
+                                    label: widget.categories[i]),
+                              ),
                             ),
                           ),
                         ),
@@ -761,6 +803,7 @@ class SpinnerOrbitState extends State<SpinnerOrbit>
             );
           },
         ),
+      ),
     );
   }
 }
@@ -996,17 +1039,14 @@ class _RecommendedSection extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text('Recommended for You',
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87)),
+                      style: AppTextStyles.heading2),
                   GestureDetector(
                     onTap: () => context.push(RecommendedJobsView.routePath),
                     child: Text('See All',
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
-                            color: Colors.grey.shade500)),
+                            color: AppColors.grey500)),
                   ),
                 ],
               ),
@@ -1066,7 +1106,7 @@ class _FeedJobCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+          border: Border.all(color: AppColors.grey200, width: 1.5),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1079,7 +1119,7 @@ class _FeedJobCard extends StatelessWidget {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: AppColors.grey100,
                     shape: BoxShape.circle,
                   ),
                   child: ClipOval(
@@ -1107,13 +1147,11 @@ class _FeedJobCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(Icons.location_on_outlined,
-                              size: 13, color: Colors.grey.shade500),
+                              size: 13, color: AppColors.grey500),
                           const SizedBox(width: 3),
                           Expanded(
                             child: Text(job.location,
-                                style: TextStyle(
-                                    color: Colors.grey.shade500,
-                                    fontSize: 12),
+                                style: AppTextStyles.captionSmall,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis),
                           ),
@@ -1131,7 +1169,7 @@ class _FeedJobCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: job.isSaved
                           ? AppColors.background
-                          : Colors.grey.shade100,
+                          : AppColors.grey100,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -1140,7 +1178,7 @@ class _FeedJobCard extends StatelessWidget {
                           : Icons.bookmark_border,
                       color: job.isSaved
                           ? AppColors.primaryDark
-                          : Colors.grey.shade500,
+                          : AppColors.grey500,
                       size: 18,
                     ),
                   ),
@@ -1152,13 +1190,12 @@ class _FeedJobCard extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87),
+                    color: AppColors.black87),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
             Text(job.jobType,
-                style:
-                    TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                style: AppTextStyles.captionSmall,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
             if (job.matchPercent != null) ...[
@@ -1169,7 +1206,7 @@ class _FeedJobCard extends StatelessWidget {
                   Text('AI Match',
                       style: TextStyle(
                           fontSize: 10,
-                          color: Colors.grey.shade500,
+                          color: AppColors.grey500,
                           fontWeight: FontWeight.w600)),
                   Text('${job.matchPercent}%',
                       style: const TextStyle(
@@ -1184,7 +1221,7 @@ class _FeedJobCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: job.matchPercent! / 100,
                   minHeight: 5,
-                  backgroundColor: Colors.grey.shade100,
+                  backgroundColor: AppColors.grey100,
                   valueColor:
                       const AlwaysStoppedAnimation<Color>(AppColors.primary),
                 ),
@@ -1220,11 +1257,7 @@ class _MyActivitySection extends ConsumerWidget {
       children: [
         const Text(
           'My Activity',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
+          style: AppTextStyles.heading2,
         ),
         const SizedBox(height: 12),
         async.when(
@@ -1285,7 +1318,7 @@ class _StatCard extends StatelessWidget {
         item.trend == 'down' ||
         (item.trend == 'neutral' && item.percentageChange < 0);
     final trendColor =
-        isDown ? const Color(0xFFEF4444) : const Color(0xFF22C55E);
+        isDown ? AppColors.error : AppColors.success;
     final pct = item.percentageChange.abs();
     final trendText =
         '${isDown ? '-' : '+'}${pct.toStringAsFixed(pct == pct.roundToDouble() ? 0 : 1)}%';
@@ -1310,7 +1343,7 @@ class _StatCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
-                    color: Colors.black87,
+                    color: AppColors.black87,
                     height: 1.0,
                     letterSpacing: -0.5,
                   ),
@@ -1342,11 +1375,7 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.grey.shade500,
-                fontWeight: FontWeight.w500,
-              ),
+              style: AppTextStyles.caption,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1387,7 +1416,7 @@ class _SkeletonCard extends StatelessWidget {
       child: Container(
         height: 72,
         decoration: BoxDecoration(
-          color: Colors.grey.shade100,
+          color: AppColors.grey100,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
         ),

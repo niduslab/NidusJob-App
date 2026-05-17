@@ -22,13 +22,13 @@ class ExternalJobsView extends ConsumerWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: Colors.black87),
+              size: 20, color: AppColors.black87),
           onPressed: () => context.pop(),
         ),
         title: const Text(
           'External Jobs',
           style: TextStyle(
-              color: Colors.black87,
+              color: AppColors.black87,
               fontSize: 18,
               fontWeight: FontWeight.bold),
         ),
@@ -38,7 +38,7 @@ class ExternalJobsView extends ConsumerWidget {
             const Center(child: CircularProgressIndicator(color: AppColors.primary)),
         error: (_, _) => Center(
           child: Text('Something went wrong',
-              style: TextStyle(color: Colors.grey.shade600)),
+              style: TextStyle(color: AppColors.grey600)),
         ),
         data: (jobs) => jobs.isEmpty
             ? const _EmptyState()
@@ -90,7 +90,7 @@ class _ExternalJobCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+          border: Border.all(color: AppColors.grey200, width: 1.5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -126,13 +126,13 @@ class _ExternalJobCard extends StatelessWidget {
                     children: [
                       if (job.parsedLocation != null) ...[
                         Icon(Icons.location_on_outlined,
-                            size: 12, color: Colors.grey.shade400),
+                            size: 12, color: AppColors.grey400),
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
                             job.parsedLocation!,
                             style: TextStyle(
-                                fontSize: 12, color: Colors.grey.shade500),
+                                fontSize: 12, color: AppColors.grey500),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -153,13 +153,13 @@ class _ExternalJobCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              color: AppColors.grey100,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(s,
                                 style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.grey.shade700)),
+                                    color: AppColors.grey700)),
                           );
                         }).toList(),
                       ),
@@ -170,7 +170,7 @@ class _ExternalJobCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Icon(Icons.open_in_new_rounded,
-                size: 20, color: Colors.grey.shade400),
+                size: 20, color: AppColors.grey400),
           ],
         ),
       ),
@@ -243,20 +243,20 @@ class _EmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.open_in_new_rounded,
-              size: 72, color: Colors.grey.shade200),
+              size: 72, color: AppColors.grey200),
           const SizedBox(height: 16),
           Text(
             'No external jobs saved',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.grey.shade400,
+              color: AppColors.grey400,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'External jobs you save will appear here',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade400),
+            style: TextStyle(fontSize: 14, color: AppColors.grey400),
             textAlign: TextAlign.center,
           ),
         ],

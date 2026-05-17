@@ -22,13 +22,13 @@ class SavedJobsView extends ConsumerWidget {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: Colors.black87),
+              size: 20, color: AppColors.black87),
           onPressed: () => context.pop(),
         ),
         title: const Text(
           'Saved Jobs',
           style: TextStyle(
-              color: Colors.black87,
+              color: AppColors.black87,
               fontSize: 18,
               fontWeight: FontWeight.bold),
         ),
@@ -84,7 +84,7 @@ class _SavedJobCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+          border: Border.all(color: AppColors.grey200, width: 1.5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -120,7 +120,7 @@ class _SavedJobCard extends StatelessWidget {
                     _meta,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade500,
+                      color: AppColors.grey500,
                       fontWeight: FontWeight.w500,
                     ),
                     maxLines: 1,
@@ -144,14 +144,14 @@ class _SavedJobCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: job.isSaved
                           ? AppColors.background
-                          : Colors.grey.shade100,
+                          : AppColors.grey100,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       job.isSaved ? Icons.bookmark : Icons.bookmark_border,
                       color: job.isSaved
                           ? AppColors.primaryDark
-                          : Colors.grey.shade500,
+                          : AppColors.grey500,
                       size: 20,
                     ),
                   ),
@@ -185,7 +185,7 @@ class _CompanyLogo extends StatelessWidget {
       width: 50,
       height: 50,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.grey100,
         borderRadius: BorderRadius.circular(12),
       ),
       child: ClipRRect(
@@ -254,20 +254,20 @@ class _EmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.bookmark_border_rounded,
-              size: 72, color: Colors.grey.shade200),
+              size: 72, color: AppColors.grey200),
           const SizedBox(height: 16),
           Text(
             'No saved jobs yet',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.grey.shade400,
+              color: AppColors.grey400,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'Bookmark jobs you like to find them here',
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade400),
+            style: TextStyle(fontSize: 14, color: AppColors.grey400),
             textAlign: TextAlign.center,
           ),
         ],
@@ -284,7 +284,7 @@ class _ErrorState extends StatelessWidget {
     return Center(
       child: Text(
         'Something went wrong',
-        style: TextStyle(color: Colors.grey.shade600),
+        style: TextStyle(color: AppColors.grey600),
       ),
     );
   }

@@ -113,7 +113,7 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+          border: Border.all(color: AppColors.grey300, width: 1.5),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -124,7 +124,7 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
         ),
         child: Row(
           children: [
-            Icon(Icons.search, color: Colors.grey.shade600, size: 24),
+            Icon(Icons.search, color: AppColors.grey600, size: 24),
             const SizedBox(width: 12),
             Expanded(
               child: AnimatedSwitcher(
@@ -139,13 +139,13 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
                 child: Text(
                   _placeholders[_index],
                   key: ValueKey(_index),
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 15),
+                  style: TextStyle(color: AppColors.grey500, fontSize: 15),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            Icon(Icons.tune_rounded, color: Colors.grey.shade500, size: 20),
+            Icon(Icons.tune_rounded, color: AppColors.grey500, size: 20),
           ],
         ),
       ),
@@ -320,7 +320,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: AppColors.grey300,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -350,7 +350,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                                 style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.black87)),
+                                    color: AppColors.black87)),
                             Text('Find your perfect role',
                                 style:
                                     TextStyle(color: Colors.grey, fontSize: 13)),
@@ -359,7 +359,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                       ),
                       IconButton(
                         icon:
-                            const Icon(Icons.close, color: Colors.black54),
+                            const Icon(Icons.close, color: AppColors.black54),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -372,7 +372,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: AppColors.grey50,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: AppColors.primary.withValues(alpha: 0.4),
@@ -403,7 +403,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                           GestureDetector(
                             onTap: () => _searchCtrl.clear(),
                             child: Icon(Icons.cancel,
-                                color: Colors.grey.shade400, size: 20),
+                                color: AppColors.grey400, size: 20),
                           ),
                       ],
                     ),
@@ -416,15 +416,15 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: AppColors.grey50,
                       borderRadius: BorderRadius.circular(12),
                       border:
-                          Border.all(color: Colors.grey.shade200, width: 1.5),
+                          Border.all(color: AppColors.grey200, width: 1.5),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.location_on_outlined,
-                            color: Colors.grey.shade500, size: 22),
+                            color: AppColors.grey500, size: 22),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
@@ -462,12 +462,12 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                           decoration: BoxDecoration(
                             color: _filtersOpen
                                 ? AppColors.primaryDark
-                                : Colors.grey.shade100,
+                                : AppColors.grey100,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: _filtersOpen
                                   ? AppColors.primaryDark
-                                  : Colors.grey.shade300,
+                                  : AppColors.grey300,
                               width: 1.2,
                             ),
                           ),
@@ -478,7 +478,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                                   size: 15,
                                   color: _filtersOpen
                                       ? Colors.white
-                                      : Colors.black87),
+                                      : AppColors.black87),
                               const SizedBox(width: 6),
                               Text('Filters',
                                   style: TextStyle(
@@ -486,7 +486,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                                     fontWeight: FontWeight.w600,
                                     color: _filtersOpen
                                         ? Colors.white
-                                        : Colors.black87,
+                                        : AppColors.black87,
                                   )),
                               if (_activeFilterCount > 0) ...[
                                 const SizedBox(width: 6),
@@ -522,7 +522,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                                     size: 16,
                                     color: _filtersOpen
                                         ? Colors.white
-                                        : Colors.black54),
+                                        : AppColors.black54),
                               ),
                             ],
                           ),
@@ -596,9 +596,9 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       margin: const EdgeInsets.fromLTRB(24, 10, 24, 0),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200, width: 1.2),
+        border: Border.all(color: AppColors.grey200, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -621,7 +621,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87)),
+                  color: AppColors.black87)),
           const SizedBox(height: 4),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -644,7 +644,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             max: 250,
             divisions: 24,
             activeColor: AppColors.primary,
-            inactiveColor: Colors.grey.shade200,
+            inactiveColor: AppColors.grey200,
             onChanged: (v) =>
                 setState(() {
                   _payRange = v;
@@ -690,7 +690,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87)),
+                color: AppColors.black87)),
         const SizedBox(height: 7),
         Wrap(
           spacing: 6,
@@ -708,13 +708,13 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color:
-                        sel ? AppColors.primary : Colors.grey.shade300,
+                        sel ? AppColors.primary : AppColors.grey300,
                     width: 1.2,
                   ),
                 ),
                 child: Text(opt,
                     style: TextStyle(
-                        color: sel ? Colors.white : Colors.black87,
+                        color: sel ? Colors.white : AppColors.black87,
                         fontWeight:
                             sel ? FontWeight.w600 : FontWeight.w500,
                         fontSize: 12)),
@@ -735,15 +735,15 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
           child: Column(
             children: [
               Icon(Icons.search_off_rounded,
-                  size: 38, color: Colors.grey.shade300),
+                  size: 38, color: AppColors.grey300),
               const SizedBox(height: 10),
               Text('No suggestions for "$_query"',
                   style:
-                      TextStyle(color: Colors.grey.shade400, fontSize: 13)),
+                      TextStyle(color: AppColors.grey400, fontSize: 13)),
               const SizedBox(height: 4),
               Text('Press Show Jobs to search anyway',
                   style:
-                      TextStyle(color: Colors.grey.shade400, fontSize: 12)),
+                      TextStyle(color: AppColors.grey400, fontSize: 12)),
             ],
           ),
         ),
@@ -757,7 +757,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Colors.grey.shade500,
+                color: AppColors.grey500,
                 letterSpacing: 0.6)),
         const SizedBox(height: 10),
         ..._autocomplete.map((term) => _AutocompleteRow(
@@ -782,14 +782,14 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Colors.grey.shade500,
+                      color: AppColors.grey500,
                       letterSpacing: 0.6)),
               GestureDetector(
                 onTap: () => setState(() => _recents.clear()),
                 child: Text('Clear',
                     style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade400,
+                        color: AppColors.grey400,
                         fontWeight: FontWeight.w500)),
               ),
             ],
@@ -807,7 +807,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: Colors.grey.shade500,
+                color: AppColors.grey500,
                 letterSpacing: 0.6)),
         const SizedBox(height: 10),
         Wrap(
@@ -848,18 +848,18 @@ class _RecentRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           border:
-              Border(bottom: BorderSide(color: Colors.grey.shade100)),
+              Border(bottom: BorderSide(color: AppColors.grey100)),
         ),
         child: Row(
           children: [
             Icon(Icons.history_rounded,
-                size: 17, color: Colors.grey.shade400),
+                size: 17, color: AppColors.grey400),
             const SizedBox(width: 12),
             Expanded(
               child: Text(term,
                   style: const TextStyle(
                       fontSize: 15,
-                      color: Colors.black87,
+                      color: AppColors.black87,
                       fontWeight: FontWeight.w500)),
             ),
             GestureDetector(
@@ -868,14 +868,14 @@ class _RecentRow extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(right: 10, left: 8),
                 child: Icon(Icons.north_west_rounded,
-                    size: 15, color: Colors.grey.shade400),
+                    size: 15, color: AppColors.grey400),
               ),
             ),
             GestureDetector(
               onTap: onDelete,
               behavior: HitTestBehavior.opaque,
               child: Icon(Icons.close_rounded,
-                  size: 17, color: Colors.grey.shade400),
+                  size: 17, color: AppColors.grey400),
             ),
           ],
         ),
@@ -936,22 +936,22 @@ class _AutocompleteRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           border:
-              Border(bottom: BorderSide(color: Colors.grey.shade100)),
+              Border(bottom: BorderSide(color: AppColors.grey100)),
         ),
         child: Row(
           children: [
-            Icon(Icons.search, size: 17, color: Colors.grey.shade400),
+            Icon(Icons.search, size: 17, color: AppColors.grey400),
             const SizedBox(width: 12),
             Expanded(
               child: idx < 0
                   ? Text(term,
-                      style: const TextStyle(fontSize: 15, color: Colors.black87))
+                      style: const TextStyle(fontSize: 15, color: AppColors.black87))
                   : Text.rich(TextSpan(children: [
                       if (idx > 0)
                         TextSpan(
                             text: term.substring(0, idx),
                             style: const TextStyle(
-                                fontSize: 15, color: Colors.black87)),
+                                fontSize: 15, color: AppColors.black87)),
                       TextSpan(
                           text: term.substring(idx, idx + query.length),
                           style: const TextStyle(
@@ -961,7 +961,7 @@ class _AutocompleteRow extends StatelessWidget {
                       TextSpan(
                           text: term.substring(idx + query.length),
                           style: const TextStyle(
-                              fontSize: 15, color: Colors.black87)),
+                              fontSize: 15, color: AppColors.black87)),
                     ])),
             ),
             GestureDetector(
@@ -970,7 +970,7 @@ class _AutocompleteRow extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(left: 8),
                 child: Icon(Icons.north_west_rounded,
-                    size: 15, color: Colors.grey.shade400),
+                    size: 15, color: AppColors.grey400),
               ),
             ),
           ],
@@ -1008,7 +1008,7 @@ class _FilterPill extends StatelessWidget {
           GestureDetector(
             onTap: onRemove,
             child:
-                Icon(Icons.close_rounded, size: 14, color: Colors.grey.shade500),
+                Icon(Icons.close_rounded, size: 14, color: AppColors.grey500),
           ),
         ],
       ),

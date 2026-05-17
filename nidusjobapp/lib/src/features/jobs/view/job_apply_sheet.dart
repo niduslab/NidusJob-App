@@ -206,7 +206,7 @@ class _SheetHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A2B4A),
+                    color: AppColors.textDark,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -223,7 +223,7 @@ class _SheetHeader extends StatelessWidget {
                   child: Icon(
                     Icons.close,
                     size: 16,
-                    color: Colors.grey.shade500,
+                    color: AppColors.grey500,
                   ),
                 ),
               ),
@@ -232,7 +232,7 @@ class _SheetHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${job.title} · ${job.company}',
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            style: TextStyle(fontSize: 12, color: AppColors.grey500),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -360,13 +360,13 @@ class _ResumeStep extends StatelessWidget {
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF1A2B4A),
+            color: AppColors.textDark,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           'Attach a resume to strengthen your application',
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+          style: TextStyle(fontSize: 13, color: AppColors.grey500),
         ),
         const SizedBox(height: 20),
         _OptionCard(
@@ -445,7 +445,7 @@ class _SavedResumeCard extends StatelessWidget {
                         size: 20,
                         color: _selected
                             ? AppColors.primary
-                            : Colors.grey.shade400,
+                            : AppColors.grey400,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -458,7 +458,7 @@ class _SavedResumeCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1A2B4A),
+                              color: AppColors.textDark,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -496,7 +496,7 @@ class _SavedResumeCard extends StatelessWidget {
                         child: Text(
                           'No resumes found. Upload one from your Profile.',
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600),
+                              fontSize: 12, color: AppColors.grey600),
                         ),
                       ),
                     ],
@@ -540,7 +540,7 @@ class _ResumeListItem extends StatelessWidget {
             Icon(
               Icons.insert_drive_file_outlined,
               size: 18,
-              color: isSelected ? AppColors.primary : Colors.grey.shade400,
+              color: isSelected ? AppColors.primary : AppColors.grey400,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -613,13 +613,13 @@ class _CoverLetterStep extends StatelessWidget {
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF1A2B4A),
+            color: AppColors.textDark,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           'Optional — cover letters increase your interview chances',
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+          style: TextStyle(fontSize: 13, color: AppColors.grey500),
         ),
         const SizedBox(height: 20),
         _OptionCard(
@@ -631,7 +631,7 @@ class _CoverLetterStep extends StatelessWidget {
           leadingIcon: Icons.remove_circle_outline,
           leadingIconColor: coverChoice == _CoverChoice.skip
               ? AppColors.primary
-              : Colors.grey.shade400,
+              : AppColors.grey400,
           title: 'Skip for now',
           subtitle: 'Submit without a cover letter',
         ),
@@ -703,7 +703,7 @@ class _ManualCoverCard extends StatelessWidget {
                         Icons.edit_outlined,
                         size: 20,
                         color:
-                            selected ? AppColors.primary : Colors.grey.shade400,
+                            selected ? AppColors.primary : AppColors.grey400,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -716,7 +716,7 @@ class _ManualCoverCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1A2B4A),
+                              color: AppColors.textDark,
                             ),
                           ),
                           SizedBox(height: 2),
@@ -746,7 +746,7 @@ class _ManualCoverCard extends StatelessWidget {
                   minLines: 4,
                   style: const TextStyle(
                     fontSize: 13,
-                    color: Color(0xFF1A2B4A),
+                    color: AppColors.textDark,
                     height: 1.5,
                   ),
                   decoration: InputDecoration(
@@ -754,7 +754,7 @@ class _ManualCoverCard extends StatelessWidget {
                         'Dear Hiring Manager,\n\nI am excited to apply for...',
                     hintStyle: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey.shade400,
+                      color: AppColors.grey400,
                       height: 1.5,
                     ),
                     border: OutlineInputBorder(
@@ -831,13 +831,13 @@ class _ReviewStep extends StatelessWidget {
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF1A2B4A),
+            color: AppColors.textDark,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           'Check the details before submitting',
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+          style: TextStyle(fontSize: 13, color: AppColors.grey500),
         ),
         const SizedBox(height: 20),
         Container(
@@ -873,7 +873,7 @@ class _ReviewStep extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1A2B4A),
+                        color: AppColors.textDark,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -882,7 +882,7 @@ class _ReviewStep extends StatelessWidget {
                     Text(
                       '${job.company} · ${job.location}',
                       style: TextStyle(
-                          fontSize: 12, color: Colors.grey.shade500),
+                          fontSize: 12, color: AppColors.grey500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1018,7 +1018,7 @@ class _ReviewRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1A2B4A),
+                    color: AppColors.textDark,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1075,14 +1075,14 @@ class _BottomBar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.arrow_back_ios_rounded,
-                        size: 13, color: Colors.grey.shade500),
+                        size: 13, color: AppColors.grey500),
                     const SizedBox(width: 4),
                     Text(
                       'Back',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: Colors.grey.shade600,
+                        color: AppColors.grey600,
                       ),
                     ),
                   ],
@@ -1121,7 +1121,7 @@ class _BottomBar extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: canProceed
                               ? Colors.white
-                              : Colors.grey.shade400,
+                              : AppColors.grey400,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1130,7 +1130,7 @@ class _BottomBar extends StatelessWidget {
                         size: 15,
                         color: canProceed
                             ? Colors.white
-                            : Colors.grey.shade400,
+                            : AppColors.grey400,
                       ),
                     ],
                   ),
@@ -1236,7 +1236,7 @@ class _OptionCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A2B4A),
+                        color: AppColors.textDark,
                       ),
                     ),
                     const SizedBox(height: 2),

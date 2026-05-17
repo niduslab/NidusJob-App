@@ -48,14 +48,14 @@ class _PasswordRule extends StatelessWidget {
         Icon(
           met ? Icons.check_circle : Icons.radio_button_unchecked,
           size: 14,
-          color: met ? AppColors.primary : Colors.grey.shade400,
+          color: met ? AppColors.primary : AppColors.grey400,
         ),
         const SizedBox(width: 6),
         Text(
           label,
           style: TextStyle(
             fontSize: 12,
-            color: met ? AppColors.primary : Colors.grey.shade500,
+            color: met ? AppColors.primary : AppColors.grey500,
             fontWeight: met ? FontWeight.w600 : FontWeight.normal,
           ),
         ),

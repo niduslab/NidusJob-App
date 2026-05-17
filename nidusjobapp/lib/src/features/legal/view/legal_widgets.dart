@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 
 class LegalHeader extends StatelessWidget {
   final String title;
@@ -25,7 +26,7 @@ class LegalHeader extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           intro,
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.6),
+          style: AppTextStyles.body,
         ),
         const SizedBox(height: 20),
       ],
@@ -77,7 +78,7 @@ class LegalContact extends StatelessWidget {
                 SizedBox(height: 2),
                 Text(
                   'info@nidusjob.com  •  +880 1750-575661',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: AppColors.black54),
                 ),
               ],
             ),
@@ -136,7 +137,7 @@ class LegalSection extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             body,
-            style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.6),
+            style: AppTextStyles.body,
           ),
           if (bullets.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -160,7 +161,7 @@ class LegalSection extends StatelessWidget {
                         b,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: Colors.grey.shade700,
+                          color: AppColors.grey700,
                           height: 1.55,
                         ),
                       ),
@@ -174,7 +175,7 @@ class LegalSection extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               footer!,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.6),
+              style: AppTextStyles.body,
             ),
           ],
         ],

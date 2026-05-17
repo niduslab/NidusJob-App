@@ -18,6 +18,8 @@ import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -49,7 +51,7 @@ class ProfileView extends ConsumerWidget {
         elevation: 0,
         title: const Text(
           'My Profile',
-          style: TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.bold),
+          style: TextStyle(color: AppColors.black87, fontSize: 18, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),
@@ -123,16 +125,12 @@ class ProfileView extends ConsumerWidget {
                           children: [
                             Text(
                               p?.fullName ?? user?.name ?? '',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
+                              style: AppTextStyles.heading2,
                             ),
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(Icons.mail_outline, size: 16, color: Colors.grey.shade500),
+                                Icon(Icons.mail_outline, size: 16, color: AppColors.grey500),
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
@@ -147,7 +145,7 @@ class ProfileView extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 p!.professionalHeadline!,
-                                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                                style: TextStyle(fontSize: 13, color: AppColors.grey600),
                               ),
                             ],
                           ],
@@ -161,7 +159,7 @@ class ProfileView extends ConsumerWidget {
                           ),
                         ),
                         child: Icon(Icons.edit_outlined,
-                            size: 18, color: Colors.grey.shade400),
+                            size: 18, color: AppColors.grey400),
                       ),
                     ],
                   ),
@@ -263,7 +261,7 @@ class _AboutSection extends ConsumerWidget {
                 icon: Icons.person_outline,
                 content: Text(
                   summary!,
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade700, height: 1.5),
+                  style: TextStyle(fontSize: 14, color: AppColors.grey700, height: 1.5),
                 ),
                 onEdit: () => _showAboutPage(context, existing: summary),
                 onDelete: () => ref.read(profileProvider.notifier).updateAbout(''),
@@ -362,11 +360,11 @@ class _WorkExperienceSection extends ConsumerWidget {
                   children: [
                     Text(e.jobTitle,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
                     const SizedBox(height: 2),
                     Text(
                       '${e.companyName} • ${WorkExperienceModel.labelFor(e.employmentType)}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -378,7 +376,7 @@ class _WorkExperienceSection extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(e.description!,
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
                   ],
                 ),
@@ -595,13 +593,13 @@ class _EducationSection extends ConsumerWidget {
                     Text(
                       '${EducationModel.labelFor(e.degree)} in ${e.major}',
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+                          fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       e.institutionName +
                           (e.grade != null && e.grade!.isNotEmpty ? ' • Grade: ${e.grade}' : ''),
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -613,7 +611,7 @@ class _EducationSection extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(e.description!,
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
                   ],
                 ),
@@ -880,7 +878,7 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: hasItems ? _primary : Colors.grey.shade300,
+                            color: hasItems ? _primary : AppColors.grey300,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -890,7 +888,7 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black87,
+                            color: AppColors.black87,
                           ),
                         ),
                         if (hasItems && widget.title != 'About') ...[
@@ -917,7 +915,7 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                       _expanded
                           ? Icons.keyboard_arrow_up_rounded
                           : Icons.keyboard_arrow_down_rounded,
-                      color: Colors.grey.shade400,
+                      color: AppColors.grey400,
                     ),
                   ],
                 ),
@@ -925,7 +923,7 @@ class _ExpandableCardState extends State<_ExpandableCard> {
             ),
           ),
           if (_expanded) ...[
-            Divider(color: Colors.grey.shade100, height: 1, thickness: 1),
+            Divider(color: AppColors.grey100, height: 1, thickness: 1),
             if (widget.isLoading)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -985,7 +983,7 @@ class _ItemRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade100, width: 1)),
+        border: Border(bottom: BorderSide(color: AppColors.grey100, width: 1)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1009,10 +1007,10 @@ class _ItemRow extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: AppColors.grey100,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.edit_outlined, size: 20, color: Colors.grey.shade500),
+                  child: Icon(Icons.edit_outlined, size: 20, color: AppColors.grey500),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1062,7 +1060,7 @@ class _FormPage extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 1,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black87),
+          icon: const Icon(Icons.close, color: AppColors.black87),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
@@ -1070,7 +1068,7 @@ class _FormPage extends StatelessWidget {
           style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: Colors.black87),
+              color: AppColors.black87),
         ),
         actions: [
           Padding(
@@ -1158,13 +1156,13 @@ class _DropdownField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey600)),
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: AppColors.grey300),
           ),
           child: Column(
             children: [
@@ -1179,14 +1177,14 @@ class _DropdownField extends StatelessWidget {
                       Text(
                         value ?? 'Select $label',
                         style: TextStyle(
-                          color: value == null ? Colors.grey.shade400 : Colors.black87,
+                          color: value == null ? AppColors.grey400 : AppColors.black87,
                           fontSize: 14,
                         ),
                       ),
                       AnimatedRotation(
                         turns: isExpanded ? 0.5 : 0,
                         duration: const Duration(milliseconds: 200),
-                        child: Icon(Icons.keyboard_arrow_down, color: Colors.grey.shade400),
+                        child: Icon(Icons.keyboard_arrow_down, color: AppColors.grey400),
                       ),
                     ],
                   ),
@@ -1198,7 +1196,7 @@ class _DropdownField extends StatelessWidget {
                 child: isExpanded
                     ? Container(
                         decoration:
-                            BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade100))),
+                            BoxDecoration(border: Border(top: BorderSide(color: AppColors.grey100))),
                         child: Column(
                           children: options.map((opt) {
                             final isSelected = opt == value;
@@ -1220,7 +1218,7 @@ class _DropdownField extends StatelessWidget {
                                           fontWeight: isSelected
                                               ? FontWeight.w600
                                               : FontWeight.normal,
-                                          color: isSelected ? _primaryDark : Colors.black87,
+                                          color: isSelected ? _primaryDark : AppColors.black87,
                                         )),
                                     if (isSelected)
                                       const Icon(Icons.check, size: 16, color: _primaryDark),
@@ -1257,29 +1255,29 @@ class _DateField extends StatelessWidget {
         isEmpty: !hasDate,
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+          labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
           floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
           filled: true,
           fillColor: Colors.white,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade300),
+            borderSide: BorderSide(color: AppColors.grey300),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: Colors.grey.shade300),
+            borderSide: BorderSide(color: AppColors.grey300),
           ),
           suffixIcon: Icon(
             Icons.calendar_today_outlined,
             size: 18,
-            color: Colors.grey.shade400,
+            color: AppColors.grey400,
           ),
         ),
         child: hasDate
             ? Text(
                 DateFormat('MMM yyyy').format(date!),
-                style: const TextStyle(fontSize: 14, color: Colors.black87),
+                style: const TextStyle(fontSize: 14, color: AppColors.black87),
               )
             : const SizedBox.shrink(),
       ),
@@ -1289,18 +1287,18 @@ class _DateField extends StatelessWidget {
 
 InputDecoration _inputDec(String label) => InputDecoration(
       labelText: label,
-      labelStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+      labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
       floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: AppColors.grey300),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: AppColors.grey300),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -1330,14 +1328,14 @@ class _SkillsSection extends ConsumerWidget {
                   children: [
                     Text(e.skillName,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
                     if (e.proficiencyLevel != null || e.skillsCategory != null)
                       Text(
                         [
                           if (e.proficiencyLevel != null) _capitalize(e.proficiencyLevel!),
                           SkillModel.categoryLabelFromValue(e.skillsCategory),
                         ].whereType<String>().join(' • '),
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        style: TextStyle(fontSize: 12, color: AppColors.grey600),
                       ),
                     if (e.yearsOfExperience != null)
                       Text(
@@ -1497,7 +1495,7 @@ class _ProjectsSection extends ConsumerWidget {
                   children: [
                     Text(e.projectName,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
                     const SizedBox(height: 2),
                     Text(
                       _dateRange(e.startDate, e.endDate, e.isOngoing),
@@ -1509,13 +1507,13 @@ class _ProjectsSection extends ConsumerWidget {
                       Text(e.technologiesUsed.join(', '),
                           style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade600,
+                              color: AppColors.grey600,
                               fontStyle: FontStyle.italic)),
                     ],
                     const SizedBox(height: 4),
                     Text(e.projectDescription,
                         style: TextStyle(
-                            fontSize: 12, color: Colors.grey.shade700, height: 1.4)),
+                            fontSize: 12, color: AppColors.grey700, height: 1.4)),
                   ],
                 ),
                 onEdit: () => _showPage(context, existing: e),
@@ -1676,7 +1674,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
           const SizedBox(height: 12),
           // Tech tag input
           Text('Technologies Used *',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey600)),
           const SizedBox(height: 6),
           if (_tags.isNotEmpty) ...[
             Wrap(
@@ -1769,10 +1767,10 @@ class _CertificationsSection extends ConsumerWidget {
                   children: [
                     Text(e.certificationName,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
+                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
                     const SizedBox(height: 2),
                     Text(e.issuingOrganization,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                        style: TextStyle(fontSize: 12, color: AppColors.grey600)),
                     const SizedBox(height: 2),
                     Text(
                       e.doesNotExpire
@@ -1963,7 +1961,7 @@ class _QuillField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final editorDecoration = BoxDecoration(
-      border: Border.all(color: Colors.grey.shade300),
+      border: Border.all(color: AppColors.grey300),
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
       color: Colors.white,
     );
@@ -1980,11 +1978,11 @@ class _QuillField extends StatelessWidget {
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600)),
+                color: AppColors.grey600)),
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: AppColors.grey300),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             color: Colors.white,
           ),
@@ -2221,9 +2219,9 @@ class _AIResumeBannerSectionState
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.grey200),
       ),
       child: Row(
         children: [
@@ -2239,12 +2237,12 @@ class _AIResumeBannerSectionState
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: AppColors.black87,
                   ),
                 ),
                 Text(
                   'Your profile was already created via AI. Edit sections manually to update.',
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: AppColors.black54),
                 ),
               ],
             ),
@@ -2299,12 +2297,12 @@ class _AIResumeBannerSectionState
               decoration: BoxDecoration(
                 color: _selectedFilePath != null
                     ? _primary.withValues(alpha: 0.04)
-                    : Colors.grey.shade50,
+                    : AppColors.grey50,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _selectedFilePath != null
                       ? _primary.withValues(alpha: 0.4)
-                      : Colors.grey.shade300,
+                      : AppColors.grey300,
                   width: 1.5,
                 ),
               ),
@@ -2317,7 +2315,7 @@ class _AIResumeBannerSectionState
                     size: 34,
                     color: _selectedFilePath != null
                         ? _primaryDark
-                        : Colors.grey.shade400,
+                        : AppColors.grey400,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -2329,15 +2327,14 @@ class _AIResumeBannerSectionState
                       fontWeight: FontWeight.w600,
                       color: _selectedFilePath != null
                           ? _primaryDark
-                          : Colors.black87,
+                          : AppColors.black87,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Supports PDF, DOC, DOCX',
-                    style:
-                        TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                    style: AppTextStyles.captionSmall,
                   ),
                 ],
               ),
@@ -2352,7 +2349,7 @@ class _AIResumeBannerSectionState
               height: 48,
               decoration: BoxDecoration(
                 color: (_selectedFilePath == null || _parsing)
-                    ? Colors.grey.shade300
+                    ? AppColors.grey300
                     : _primaryDark,
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -2411,13 +2408,13 @@ class _AIResumeBannerSectionState
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: Colors.black87,
+                      color: AppColors.black87,
                     )),
                 const SizedBox(height: 2),
                 Text(description,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: AppColors.grey600,
                       height: 1.4,
                     )),
               ],
@@ -2527,7 +2524,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: Colors.black87,
+                              color: AppColors.black87,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -2535,8 +2532,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                             isComplete
                                 ? 'Your profile is complete!'
                                 : 'Complete your profile to get noticed',
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.grey.shade500),
+                            style: AppTextStyles.captionSmall,
                           ),
                         ],
                       ),
@@ -2548,7 +2544,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                         child: Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 20,
-                          color: Colors.grey.shade400,
+                          color: AppColors.grey400,
                         ),
                       ),
                     const SizedBox(width: 8),
@@ -2582,7 +2578,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                       height: 7,
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
+                        color: AppColors.grey200,
                         borderRadius: BorderRadius.circular(7),
                       ),
                     ),
@@ -2595,12 +2591,12 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                   Row(
                     children: [
                       Icon(Icons.touch_app_outlined,
-                          size: 13, color: Colors.grey.shade400),
+                          size: 13, color: AppColors.grey400),
                       const SizedBox(width: 4),
                       Text(
                         'Tap to see what\'s left',
                         style: TextStyle(
-                            fontSize: 11, color: Colors.grey.shade400),
+                            fontSize: 11, color: AppColors.grey400),
                       ),
                     ],
                   ),
@@ -2631,7 +2627,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                           ? _primary
                           : s.percentage > 0
                               ? const Color(0xFFFFB84D)
-                              : Colors.grey.shade400;
+                              : AppColors.grey400;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Row(
@@ -2643,7 +2639,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                               decoration: BoxDecoration(
                                 color: s.isComplete
                                     ? _primary.withValues(alpha: 0.1)
-                                    : Colors.grey.shade100,
+                                    : AppColors.grey100,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Icon(icon, size: 15, color: sectionColor),
@@ -2661,7 +2657,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                           style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
-                                            color: Colors.black87,
+                                            color: AppColors.black87,
                                           ),
                                         ),
                                       ),
@@ -2675,7 +2671,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                           decoration: BoxDecoration(
                                             color: s.percentage > 0
                                                 ? const Color(0xFFFFF3E0)
-                                                : Colors.grey.shade100,
+                                                : AppColors.grey100,
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
@@ -2686,7 +2682,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                               fontWeight: FontWeight.w700,
                                               color: s.percentage > 0
                                                   ? const Color(0xFFE65100)
-                                                  : Colors.grey.shade500,
+                                                  : AppColors.grey500,
                                             ),
                                           ),
                                         ),
@@ -2698,7 +2694,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                     child: LinearProgressIndicator(
                                       value: s.percentage / 100.0,
                                       minHeight: 4,
-                                      backgroundColor: Colors.grey.shade100,
+                                      backgroundColor: AppColors.grey100,
                                       valueColor:
                                           AlwaysStoppedAnimation<Color>(
                                               sectionColor),
@@ -3073,7 +3069,7 @@ class _EditPersonalInfoPageState
           Center(
             child: Text(
               'Tap to change photo',
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+              style: AppTextStyles.captionSmall,
             ),
           ),
           const SizedBox(height: 20),
@@ -3208,7 +3204,7 @@ class _EditPersonalInfoPageState
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600),
+                color: AppColors.grey600),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -3221,7 +3217,7 @@ class _EditPersonalInfoPageState
                   type,
                   style: TextStyle(
                     fontSize: 12,
-                    color: selected ? _primaryDark : Colors.black87,
+                    color: selected ? _primaryDark : AppColors.black87,
                   ),
                 ),
                 selected: selected,
@@ -3234,11 +3230,11 @@ class _EditPersonalInfoPageState
                 }),
                 selectedColor: _primary.withValues(alpha: 0.15),
                 checkmarkColor: _primaryDark,
-                backgroundColor: Colors.grey.shade100,
+                backgroundColor: AppColors.grey100,
                 side: BorderSide(
                   color: selected
                       ? _primary.withValues(alpha: 0.5)
-                      : Colors.grey.shade300,
+                      : AppColors.grey300,
                 ),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               );
@@ -3251,7 +3247,7 @@ class _EditPersonalInfoPageState
             style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600),
+                color: AppColors.grey600),
           ),
           const SizedBox(height: 8),
           if (_preferredLocations.isNotEmpty) ...[
@@ -3435,7 +3431,7 @@ class _ResumesTile extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black87,
+                      color: AppColors.black87,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -3443,16 +3439,13 @@ class _ResumesTile extends StatelessWidget {
                     count == 0
                         ? 'No resumes uploaded yet'
                         : '$count resume${count == 1 ? '' : 's'} uploaded',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                    ),
+                    style: AppTextStyles.captionSmall,
                   ),
                 ],
               ),
             ),
             Icon(Icons.chevron_right_rounded,
-                color: Colors.grey.shade400, size: 20),
+                color: AppColors.grey400, size: 20),
           ],
         ),
       ),

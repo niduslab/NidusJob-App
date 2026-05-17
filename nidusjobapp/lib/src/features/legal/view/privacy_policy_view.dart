@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/legal_widgets.dart';
 
 class PrivacyPolicyView extends StatelessWidget {
@@ -15,13 +16,13 @@ class PrivacyPolicyView extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: AppColors.black87),
           onPressed: () => context.pop(),
         ),
         title: const Text(
           'Privacy Policy',
           style: TextStyle(
-            color: Colors.black87,
+            color: AppColors.black87,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),

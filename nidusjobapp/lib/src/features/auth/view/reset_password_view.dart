@@ -125,12 +125,12 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: AppColors.grey100,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.arrow_back,
-                    color: Colors.black87,
+                    color: AppColors.black87,
                     size: 20,
                   ),
                 ),
@@ -164,7 +164,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -173,7 +173,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 'Your new password must be different from previously used passwords.',
                 style: TextStyle(
                   fontSize: 15,
-                  color: Colors.grey.shade600,
+                  color: AppColors.grey600,
                   height: 1.5,
                 ),
               ),
@@ -184,7 +184,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                 ),
               ),
               const SizedBox(height: 8),
@@ -211,7 +211,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                 ),
               ),
               const SizedBox(height: 8),
@@ -236,7 +236,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                   decoration: BoxDecoration(
                     color: _canSubmit
                         ? AppColors.primaryDark
-                        : Colors.grey.shade300,
+                        : AppColors.grey300,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
@@ -280,10 +280,10 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: focused ? AppColors.primary : Colors.grey.shade200,
+          color: focused ? AppColors.primary : AppColors.grey200,
           width: focused ? 2.0 : 1.5,
         ),
         boxShadow: focused
@@ -300,7 +300,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
         children: [
           Icon(
             Icons.lock_outline,
-            color: focused ? AppColors.primary : Colors.grey.shade500,
+            color: focused ? AppColors.primary : AppColors.grey500,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -324,7 +324,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
             onTap: onToggle,
             child: Icon(
               visible ? Icons.visibility_off : Icons.visibility,
-              color: focused ? AppColors.primary : Colors.grey.shade500,
+              color: focused ? AppColors.primary : AppColors.grey500,
               size: 22,
             ),
           ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 class ResumeView extends ConsumerWidget {
@@ -49,7 +50,7 @@ class ResumeView extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Colors.grey.shade500,
+                          color: AppColors.grey500,
                           letterSpacing: 0.8,
                         ),
                       ),
@@ -136,7 +137,7 @@ class ResumeView extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: Colors.grey.shade600)),
+            child: Text('Cancel', style: TextStyle(color: AppColors.grey600)),
           ),
           TextButton(
             onPressed: () async {
@@ -313,7 +314,7 @@ class _ResumeCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: resume.isPrimary
             ? Border.all(color: AppColors.primary, width: 1.5)
-            : Border.all(color: Colors.grey.shade100, width: 1),
+            : Border.all(color: AppColors.grey100, width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -366,12 +367,7 @@ class _ResumeCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               resume.displayName,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87,
-                                height: 1.2,
-                              ),
+                              style: AppTextStyles.label.copyWith(height: 1.2),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -412,7 +408,7 @@ class _ResumeCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
+                              color: AppColors.grey100,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -420,17 +416,14 @@ class _ResumeCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.grey.shade600,
+                                color: AppColors.grey600,
                               ),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             dateStr,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade500,
-                            ),
+                            style: AppTextStyles.captionSmall,
                           ),
                         ],
                       ),
@@ -442,7 +435,7 @@ class _ResumeCard extends StatelessWidget {
           ),
 
           // ── Divider ──
-          Divider(height: 1, thickness: 1, color: Colors.grey.shade100),
+          Divider(height: 1, thickness: 1, color: AppColors.grey100),
 
           // ── Action row ──
           Padding(
@@ -569,13 +562,13 @@ class _EmptySlot extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black54,
+                      color: AppColors.black54,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Tap to upload  ·  PDF, DOC, DOCX',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade400),
+                    style: TextStyle(fontSize: 12, color: AppColors.grey400),
                   ),
                 ],
               ),

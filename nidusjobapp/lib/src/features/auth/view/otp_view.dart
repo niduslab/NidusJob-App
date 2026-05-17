@@ -200,12 +200,12 @@ class _OtpViewState extends ConsumerState<OtpView> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: AppColors.grey100,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.arrow_back,
-                    color: Colors.black87,
+                    color: AppColors.black87,
                     size: 20,
                   ),
                 ),
@@ -239,7 +239,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -248,7 +248,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                 'Enter the 6-digit code sent to ${widget.args.email}',
                 style: TextStyle(
                   fontSize: 15,
-                  color: Colors.grey.shade600,
+                  color: AppColors.grey600,
                   height: 1.5,
                 ),
               ),
@@ -263,12 +263,12 @@ class _OtpViewState extends ConsumerState<OtpView> {
                     width: 45,
                     height: 55,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: AppColors.grey50,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: focused
                             ? AppColors.primary
-                            : Colors.grey.shade200,
+                            : AppColors.grey200,
                         width: focused ? 2.0 : 1.5,
                       ),
                       boxShadow: focused
@@ -315,7 +315,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                     style: TextStyle(
                       fontSize: 14,
                       color: _remainingSeconds > 0
-                          ? Colors.grey.shade600
+                          ? AppColors.grey600
                           : Colors.red,
                     ),
                   ),

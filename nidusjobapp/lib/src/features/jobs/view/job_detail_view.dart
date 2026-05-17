@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
@@ -100,7 +101,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                               fontSize: 26,
                               fontWeight: FontWeight.w600,
                               height: 1.2,
-                              color: Colors.black87)),
+                              color: AppColors.black87)),
                       const SizedBox(height: 16),
                       _buildCompanyRow(j, logoUrl),
                       const SizedBox(height: 16),
@@ -195,21 +196,21 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           onTap: () => context.pop(),
           child: const Row(
             children: [
-              Icon(Icons.arrow_back, size: 20, color: Colors.black87),
+              Icon(Icons.arrow_back, size: 20, color: AppColors.black87),
               SizedBox(width: 8),
               Text('Detail Job',
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w400,
-                      color: Colors.black87)),
+                      color: AppColors.black87)),
             ],
           ),
         ),
         Row(
           children: [
-            const Icon(Icons.flag_outlined, size: 22, color: Colors.black87),
+            const Icon(Icons.flag_outlined, size: 22, color: AppColors.black87),
             const SizedBox(width: 16),
-            const Icon(Icons.share_outlined, size: 22, color: Colors.black87),
+            const Icon(Icons.share_outlined, size: 22, color: AppColors.black87),
             const SizedBox(width: 16),
             GestureDetector(
               onTap: () => setState(() => _isFollowed = !_isFollowed),
@@ -218,7 +219,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                     ? Icons.notifications_rounded
                     : Icons.notifications_none_rounded,
                 size: 22,
-                color: _isFollowed ? AppColors.primary : Colors.black87,
+                color: _isFollowed ? AppColors.primary : AppColors.black87,
               ),
             ),
             const SizedBox(width: 16),
@@ -229,7 +230,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               child: Icon(
                 isSaved ? Icons.bookmark : Icons.bookmark_border,
                 size: 22,
-                color: isSaved ? AppColors.primaryDark : Colors.black87,
+                color: isSaved ? AppColors.primaryDark : AppColors.black87,
               ),
             ),
           ],
@@ -245,7 +246,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-              color: Colors.grey.shade100, shape: BoxShape.circle),
+              color: AppColors.grey100, shape: BoxShape.circle),
           child: ClipOval(
             child: logoUrl != null
                 ? Image.network(logoUrl,
@@ -267,7 +268,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               const SizedBox(height: 2),
               Text(j.location,
                   style: TextStyle(
-                      fontSize: 14, color: Colors.grey.shade600)),
+                      fontSize: 14, color: AppColors.grey600)),
             ],
           ],
         ),
@@ -292,12 +293,12 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           .expand((p) => [
                 Text(p,
                     style: TextStyle(
-                        fontSize: 14, color: Colors.grey.shade600)),
+                        fontSize: 14, color: AppColors.grey600)),
                 if (p != parts.last)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Icon(Icons.circle,
-                        size: 4, color: Colors.grey.shade400),
+                        size: 4, color: AppColors.grey400),
                   ),
               ])
           .toList(),
@@ -314,7 +315,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             size: 16, color: Colors.orange.shade600),
         const SizedBox(width: 6),
         Text('Deadline: $dateStr',
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+            style: TextStyle(fontSize: 13, color: AppColors.grey700)),
         if (j.daysUntilDeadline != null) ...[
           const SizedBox(width: 8),
           Container(
@@ -339,10 +340,10 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     final n = j.numberOfPositions!;
     return Row(
       children: [
-        Icon(Icons.work_outline, size: 16, color: Colors.grey.shade600),
+        Icon(Icons.work_outline, size: 16, color: AppColors.grey600),
         const SizedBox(width: 6),
         Text('$n open position${n > 1 ? 's' : ''}',
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade700)),
+            style: TextStyle(fontSize: 13, color: AppColors.grey700)),
       ],
     );
   }
@@ -356,20 +357,16 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           : MainAxisAlignment.start,
       children: [
         if (hasSalary)
-          Text(j.salaryDisplay,
-              style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87)),
+          Text(j.salaryDisplay, style: AppTextStyles.subtitle),
         if (hasCount)
           Row(
             children: [
               Icon(Icons.people_outline,
-                  size: 16, color: Colors.grey.shade500),
+                  size: 16, color: AppColors.grey500),
               const SizedBox(width: 4),
               Text('${j.applicantCount} Applicants',
                   style:
-                      TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+                      TextStyle(fontSize: 13, color: AppColors.grey600)),
             ],
           ),
       ],
@@ -459,15 +456,15 @@ class _EduChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.grey100,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: AppColors.grey300),
       ),
       child: Text(field,
           style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Colors.grey.shade700)),
+              color: AppColors.grey700)),
     );
   }
 }
@@ -496,7 +493,7 @@ class _ApplyButton extends StatelessWidget {
       icon = Icons.check_rounded;
       label = 'Applied';
     } else if (!isAccepting) {
-      bg = Colors.grey.shade400;
+      bg = AppColors.grey400;
       icon = Icons.block_outlined;
       label = 'Closed';
     } else {
@@ -574,7 +571,7 @@ class _MatchInsightCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.grey200),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,7 +597,7 @@ class _MatchInsightCard extends StatelessWidget {
                         Text(label,
                             style: TextStyle(
                                 fontSize: 8,
-                                color: Colors.grey.shade600)),
+                                color: AppColors.grey600)),
                       ],
                     ),
                   ),
@@ -631,11 +628,11 @@ class _MatchInsightCard extends StatelessWidget {
           Expanded(
             child: Text(label,
                 style:
-                    TextStyle(fontSize: 13, color: Colors.grey.shade600)),
+                    TextStyle(fontSize: 13, color: AppColors.grey600)),
           ),
           Text(value,
               style: const TextStyle(
-                  fontSize: 13, color: Colors.black87)),
+                  fontSize: 13, color: AppColors.black87)),
         ],
       );
 }
@@ -652,7 +649,7 @@ class _MatchScorePainter extends CustomPainter {
         center,
         radius,
         Paint()
-          ..color = Colors.grey.shade200
+          ..color = AppColors.grey200
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0);
     canvas.drawArc(
@@ -661,7 +658,7 @@ class _MatchScorePainter extends CustomPainter {
         2 * math.pi * percentage,
         false,
         Paint()
-          ..color = Colors.black87
+          ..color = AppColors.black87
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4.0
           ..strokeCap = StrokeCap.round);
@@ -769,7 +766,7 @@ class _HtmlDescriptionWidget extends StatelessWidget {
           style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Colors.black87,
+              color: AppColors.black87,
               height: 1.3));
     }
     if (block is _BulletBlock) {
@@ -904,7 +901,7 @@ class _RichText extends StatelessWidget {
             text: t,
             style: base.copyWith(
                 fontWeight: FontWeight.w700,
-                color: Colors.black87)));
+                color: AppColors.black87)));
       }
       last = m.end;
     }

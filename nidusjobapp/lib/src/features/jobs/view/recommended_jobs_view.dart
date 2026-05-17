@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
@@ -28,7 +29,7 @@ class RecommendedJobsView extends ConsumerWidget {
                 error: (e, _) => Center(
                   child: Text(
                     'Something went wrong',
-                    style: TextStyle(color: Colors.grey.shade600),
+                    style: TextStyle(color: AppColors.grey600),
                   ),
                 ),
                 data: (jobs) => RefreshIndicator(
@@ -87,7 +88,7 @@ class _Header extends StatelessWidget {
               child: const Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 16,
-                color: Color(0xFF1A2B4A),
+                color: AppColors.textDark,
               ),
             ),
           ),
@@ -98,19 +99,14 @@ class _Header extends StatelessWidget {
               children: [
                 const Text(
                   'Recommended Jobs',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A2B4A),
-                    letterSpacing: -0.3,
-                  ),
+                  style: AppTextStyles.heading3,
                 ),
                 if (count != null)
                   Text(
                     '$count jobs matched for you',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade500,
+                      color: AppColors.grey500,
                     ),
                   ),
               ],
@@ -189,7 +185,7 @@ class _JobCardState extends State<_JobCard> {
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1A2B4A),
+                          color: AppColors.textDark,
                           height: 1.3,
                         ),
                         maxLines: 2,
@@ -253,7 +249,7 @@ class _JobCardState extends State<_JobCard> {
                               size: 18,
                               color: _isFollowed
                                   ? AppColors.primaryDark
-                                  : Colors.grey.shade400,
+                                  : AppColors.grey400,
                             ),
                           ),
                         ),
@@ -275,7 +271,7 @@ class _JobCardState extends State<_JobCard> {
                               size: 18,
                               color: widget.job.isSaved
                                   ? AppColors.primaryDark
-                                  : Colors.grey.shade400,
+                                  : AppColors.grey400,
                             ),
                           ),
                         ),
@@ -305,25 +301,25 @@ class _JobCardState extends State<_JobCard> {
             Row(
               children: [
                 Icon(Icons.location_on_outlined,
-                    size: 14, color: Colors.grey.shade400),
+                    size: 14, color: AppColors.grey400),
                 const SizedBox(width: 3),
                 Expanded(
                   child: Text(
                     widget.job.location,
                     style:
-                        TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        TextStyle(fontSize: 12, color: AppColors.grey600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Icon(Icons.access_time_rounded,
-                    size: 13, color: Colors.grey.shade400),
+                    size: 13, color: AppColors.grey400),
                 const SizedBox(width: 3),
                 Text(
                   widget.job.postedTimeAgo,
                   style:
-                      TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                      TextStyle(fontSize: 12, color: AppColors.grey500),
                 ),
               ],
             ),
@@ -361,12 +357,12 @@ class _JobCardState extends State<_JobCard> {
                 if (widget.job.applicantCount != null &&
                     widget.job.applicantCount! > 0) ...[
                   Icon(Icons.people_outline_rounded,
-                      size: 14, color: Colors.grey.shade400),
+                      size: 14, color: AppColors.grey400),
                   const SizedBox(width: 4),
                   Text(
                     '${widget.job.applicantCount} applied',
                     style: TextStyle(
-                        fontSize: 12, color: Colors.grey.shade500),
+                        fontSize: 12, color: AppColors.grey500),
                   ),
                 ],
               ],
@@ -507,7 +503,7 @@ class _SkillChip extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w500,
           color: isOverflow
-              ? Colors.grey.shade500
+              ? AppColors.grey500
               : AppColors.primaryDark,
         ),
       ),
@@ -574,21 +570,21 @@ class _EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.work_outline_rounded,
-                size: 64, color: Colors.grey.shade300),
+                size: 64, color: AppColors.grey300),
             const SizedBox(height: 16),
             Text(
               'No recommendations yet',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey.shade600,
+                color: AppColors.grey600,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Complete your profile to get personalised job matches.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+              style: TextStyle(fontSize: 13, color: AppColors.grey400),
             ),
           ],
         ),

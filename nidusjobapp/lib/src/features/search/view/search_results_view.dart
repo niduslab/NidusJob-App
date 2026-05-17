@@ -49,7 +49,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: Colors.black87),
+              size: 20, color: AppColors.black87),
           onPressed: () => context.pop(),
         ),
         title: GestureDetector(
@@ -58,7 +58,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
             padding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
-              color: Colors.grey.shade100,
+              color: AppColors.grey100,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -72,8 +72,8 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
                     style: TextStyle(
                       fontSize: 14,
                       color: state.query.isEmpty
-                          ? Colors.grey.shade400
-                          : Colors.black87,
+                          ? AppColors.grey400
+                          : AppColors.black87,
                       fontWeight: state.query.isEmpty
                           ? FontWeight.normal
                           : FontWeight.w600,
@@ -106,7 +106,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
         titleSpacing: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.tune_rounded, color: Colors.black87, size: 22),
+            icon: const Icon(Icons.tune_rounded, color: AppColors.black87, size: 22),
             onPressed: () => SearchSheet.show(context),
           ),
         ],
@@ -143,7 +143,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
                   '${state.totalResults} result${state.totalResults == 1 ? '' : 's'} for "${state.query}"',
                   style: const TextStyle(
                       fontSize: 13,
-                      color: Colors.black54,
+                      color: AppColors.black54,
                       fontWeight: FontWeight.w500),
                 ),
               ),
@@ -211,7 +211,7 @@ class _JobCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: AppColors.grey200),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
@@ -241,7 +241,7 @@ class _JobCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.black87,
+                                color: AppColors.black87,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -257,7 +257,7 @@ class _JobCard extends StatelessWidget {
                       Text(
                         job.company,
                         style: TextStyle(
-                            fontSize: 13, color: Colors.grey.shade600),
+                            fontSize: 13, color: AppColors.grey600),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -272,14 +272,14 @@ class _JobCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: job.isSaved
                           ? AppColors.background
-                          : Colors.grey.shade100,
+                          : AppColors.grey100,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       job.isSaved ? Icons.bookmark : Icons.bookmark_border,
                       color: job.isSaved
                           ? AppColors.primaryDark
-                          : Colors.grey.shade400,
+                          : AppColors.grey400,
                       size: 18,
                     ),
                   ),
@@ -291,12 +291,12 @@ class _JobCard extends StatelessWidget {
             Row(
               children: [
                 Icon(Icons.access_time_rounded,
-                    size: 13, color: Colors.grey.shade400),
+                    size: 13, color: AppColors.grey400),
                 const SizedBox(width: 4),
                 Text(
                   job.postedTimeAgo,
                   style: TextStyle(
-                      fontSize: 12, color: Colors.grey.shade500),
+                      fontSize: 12, color: AppColors.grey500),
                 ),
               ],
             ),
@@ -311,13 +311,13 @@ class _JobCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
+                            color: AppColors.grey100,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(s,
                               style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey.shade700)),
+                                  color: AppColors.grey700)),
                         )),
                     if (job.skills.length > 4)
                       Container(
@@ -358,9 +358,9 @@ class _CompanyLogo extends StatelessWidget {
       width: 46,
       height: 46,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.grey100,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.grey200),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(10),
@@ -426,16 +426,16 @@ class _EmptyPrompt extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.search, size: 64, color: Colors.grey.shade200),
+          Icon(Icons.search, size: 64, color: AppColors.grey200),
           const SizedBox(height: 16),
           Text('Search for jobs',
               style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade400)),
+                  color: AppColors.grey400)),
           const SizedBox(height: 8),
           Text('Type a title, skill, or company name',
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade400)),
+              style: TextStyle(fontSize: 14, color: AppColors.grey400)),
         ],
       ),
     );
@@ -455,18 +455,18 @@ class _NoResults extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.search_off_rounded,
-                size: 64, color: Colors.grey.shade200),
+                size: 64, color: AppColors.grey200),
             const SizedBox(height: 16),
             Text('No results for "$query"',
                 style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black54),
+                    color: AppColors.black54),
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text('Try a different keyword or remove some filters',
                 style:
-                    TextStyle(fontSize: 13, color: Colors.grey.shade400),
+                    TextStyle(fontSize: 13, color: AppColors.grey400),
                 textAlign: TextAlign.center),
           ],
         ),

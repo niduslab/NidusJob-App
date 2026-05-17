@@ -132,7 +132,7 @@ class SettingsView extends ConsumerWidget {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text('Cancel',
-                style: TextStyle(color: Colors.grey.shade600)),
+                style: TextStyle(color: AppColors.grey600)),
           ),
           TextButton(
             onPressed: () async {
@@ -164,7 +164,7 @@ class _SectionLabel extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: Colors.grey.shade500,
+          color: AppColors.grey500,
           letterSpacing: 0.8,
         ),
       ),
@@ -212,11 +212,11 @@ class _SettingsTile extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
-            color: labelColor ?? Colors.black87,
+            color: labelColor ?? AppColors.black87,
           ),
         ),
         trailing: Icon(Icons.chevron_right_rounded,
-            size: 20, color: Colors.grey.shade400),
+            size: 20, color: AppColors.grey400),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
