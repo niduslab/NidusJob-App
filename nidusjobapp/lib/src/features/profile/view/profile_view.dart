@@ -330,10 +330,11 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
       loading: _loading,
       error: _error,
       onSave: _save,
+      scrollable: false,
       child: _QuillField(
         controller: _ctrl,
         label: 'Professional summary',
-        height: 220,
+        expand: true,
       ),
     );
   }
@@ -1041,6 +1042,7 @@ class _FormPage extends StatelessWidget {
   final String? error;
   final VoidCallback onSave;
   final Widget child;
+  final bool scrollable;
 
   const _FormPage({
     required this.title,
@@ -1048,6 +1050,7 @@ class _FormPage extends StatelessWidget {
     this.error,
     required this.onSave,
     required this.child,
+    this.scrollable = true,
   });
 
   @override
@@ -1116,10 +1119,15 @@ class _FormPage extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: child,
-            ),
+            child: scrollable
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: child,
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: child,
+                  ),
           ),
         ],
       ),
@@ -1944,12 +1952,27 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
 class _QuillField extends StatelessWidget {
   final quill.QuillController controller;
   final String label;
-  final double height;
+  final bool expand;
 
-  const _QuillField({required this.controller, required this.label, this.height = 120});
+  const _QuillField({
+    required this.controller,
+    required this.label,
+    this.expand = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final editorDecoration = BoxDecoration(
+      border: Border.all(color: Colors.grey.shade300),
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+      color: Colors.white,
+    );
+
+    final editorChild = quill.QuillEditor.basic(
+      controller: controller,
+      config: const quill.QuillEditorConfig(padding: EdgeInsets.zero),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1983,20 +2006,21 @@ class _QuillField extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          height: height,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300),
-            borderRadius:
-                const BorderRadius.vertical(bottom: Radius.circular(8)),
-            color: Colors.white,
+        if (expand)
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: editorDecoration,
+              child: editorChild,
+            ),
+          )
+        else
+          Container(
+            height: 120,
+            padding: const EdgeInsets.all(12),
+            decoration: editorDecoration,
+            child: editorChild,
           ),
-          child: quill.QuillEditor.basic(
-            controller: controller,
-            config: const quill.QuillEditorConfig(padding: EdgeInsets.zero),
-          ),
-        ),
       ],
     );
   }

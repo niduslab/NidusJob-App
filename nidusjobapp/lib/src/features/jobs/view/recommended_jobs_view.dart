@@ -124,7 +124,7 @@ class _Header extends StatelessWidget {
 
 // ── Job Card ───────────────────────────────────────────────────────────────────
 
-class _JobCard extends StatelessWidget {
+class _JobCard extends StatefulWidget {
   final JobModel job;
   final VoidCallback onTap;
   final VoidCallback onSave;
@@ -136,8 +136,15 @@ class _JobCard extends StatelessWidget {
   });
 
   @override
+  State<_JobCard> createState() => _JobCardState();
+}
+
+class _JobCardState extends State<_JobCard> {
+  bool _isFollowed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final isHot = job.badgeText?.toLowerCase() == 'hot';
+    final isHot = widget.job.badgeText?.toLowerCase() == 'hot';
     final badgeBg = isHot
         ? const Color(0xFFFFF0F0)
         : const Color(0xFFE8F7EE);
@@ -146,7 +153,7 @@ class _JobCard extends StatelessWidget {
         : AppColors.primaryDark;
 
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
@@ -165,18 +172,20 @@ class _JobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Row 1: Logo + Title + Badge + Bookmark ───────────────
+            // ── Row 1: Logo + Title + Badge + Follow + Bookmark ──────
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CompanyLogo(url: job.companyLogoUrl, name: job.company),
+                _CompanyLogo(
+                    url: widget.job.companyLogoUrl,
+                    name: widget.job.company),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        job.title,
+                        widget.job.title,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -188,7 +197,7 @@ class _JobCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        job.company,
+                        widget.job.company,
                         style: const TextStyle(
                           fontSize: 13,
                           color: Color(0xFF6B7280),
@@ -204,7 +213,7 @@ class _JobCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (job.badgeText != null)
+                    if (widget.job.badgeText != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
@@ -213,7 +222,7 @@ class _JobCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          job.badgeText!,
+                          widget.job.badgeText!,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -222,26 +231,55 @@ class _JobCard extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 6),
-                    GestureDetector(
-                      onTap: onSave,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: job.isSaved
-                              ? AppColors.accentLight
-                              : const Color(0xFFF5F7FA),
-                          borderRadius: BorderRadius.circular(8),
+                    // Follow + Save button pair
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GestureDetector(
+                          onTap: () =>
+                              setState(() => _isFollowed = !_isFollowed),
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: _isFollowed
+                                  ? const Color(0xFFE8F7EE)
+                                  : const Color(0xFFF5F7FA),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              _isFollowed
+                                  ? Icons.notifications_rounded
+                                  : Icons.notifications_none_rounded,
+                              size: 18,
+                              color: _isFollowed
+                                  ? AppColors.primaryDark
+                                  : Colors.grey.shade400,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          job.isSaved
-                              ? Icons.bookmark
-                              : Icons.bookmark_border,
-                          size: 18,
-                          color: job.isSaved
-                              ? AppColors.primaryDark
-                              : Colors.grey.shade400,
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: widget.onSave,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: widget.job.isSaved
+                                  ? AppColors.accentLight
+                                  : const Color(0xFFF5F7FA),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              widget.job.isSaved
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_border,
+                              size: 18,
+                              color: widget.job.isSaved
+                                  ? AppColors.primaryDark
+                                  : Colors.grey.shade400,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -254,11 +292,11 @@ class _JobCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                if (job.workType != null)
-                  _TypeChip.workType(job.workType!),
-                _TypeChip.jobType(job.jobType),
-                if (job.experienceLevel != null)
-                  _TypeChip.neutral(job.experienceLevel!),
+                if (widget.job.workType != null)
+                  _TypeChip.workType(widget.job.workType!),
+                _TypeChip.jobType(widget.job.jobType),
+                if (widget.job.experienceLevel != null)
+                  _TypeChip.neutral(widget.job.experienceLevel!),
               ],
             ),
 
@@ -271,9 +309,9 @@ class _JobCard extends StatelessWidget {
                 const SizedBox(width: 3),
                 Expanded(
                   child: Text(
-                    job.location,
-                    style: TextStyle(
-                        fontSize: 12, color: Colors.grey.shade600),
+                    widget.job.location,
+                    style:
+                        TextStyle(fontSize: 12, color: Colors.grey.shade600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -283,27 +321,27 @@ class _JobCard extends StatelessWidget {
                     size: 13, color: Colors.grey.shade400),
                 const SizedBox(width: 3),
                 Text(
-                  job.postedTimeAgo,
-                  style: TextStyle(
-                      fontSize: 12, color: Colors.grey.shade500),
+                  widget.job.postedTimeAgo,
+                  style:
+                      TextStyle(fontSize: 12, color: Colors.grey.shade500),
                 ),
               ],
             ),
 
             // ── Row 4: Skills ────────────────────────────────────────
-            if (job.skills.isNotEmpty) ...[
+            if (widget.job.skills.isNotEmpty) ...[
               const SizedBox(height: 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [
-                    ...job.skills.take(4).map(
+                    ...widget.job.skills.take(4).map(
                           (s) => _SkillChip(label: s),
                         ),
-                    if (job.skills.length > 4)
+                    if (widget.job.skills.length > 4)
                       _SkillChip(
-                        label: '+${job.skills.length - 4}',
+                        label: '+${widget.job.skills.length - 4}',
                         isOverflow: true,
                       ),
                   ],
@@ -313,22 +351,20 @@ class _JobCard extends StatelessWidget {
 
             // ── Row 5: Footer ────────────────────────────────────────
             const SizedBox(height: 12),
-            Container(
-              height: 1,
-              color: const Color(0xFFF0F3F8),
-            ),
+            Container(height: 1, color: const Color(0xFFF0F3F8)),
             const SizedBox(height: 10),
             Row(
               children: [
-                if (job.matchPercent != null)
-                  _MatchBadge(percent: job.matchPercent!),
+                if (widget.job.matchPercent != null)
+                  _MatchBadge(percent: widget.job.matchPercent!),
                 const Spacer(),
-                if (job.applicantCount != null && job.applicantCount! > 0) ...[
+                if (widget.job.applicantCount != null &&
+                    widget.job.applicantCount! > 0) ...[
                   Icon(Icons.people_outline_rounded,
                       size: 14, color: Colors.grey.shade400),
                   const SizedBox(width: 4),
                   Text(
-                    '${job.applicantCount} applied',
+                    '${widget.job.applicantCount} applied',
                     style: TextStyle(
                         fontSize: 12, color: Colors.grey.shade500),
                   ),

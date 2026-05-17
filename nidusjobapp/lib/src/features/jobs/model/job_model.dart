@@ -320,6 +320,81 @@ class JobModel {
     );
   }
 
+  // ── fromSavedJob ───────────────────────────────────────────────────────────
+  // Parses the shape returned by GET /auth/profile/saved-jobs/
+  // Note: this endpoint does not return company_logo, so companyLogoUrl is null.
+  factory JobModel.fromSavedJob(Map<String, dynamic> json) {
+    final city = json['city'] as String? ?? '';
+    final country = json['country'] as String? ?? '';
+    final displayLocation =
+        [city, country].where((s) => s.isNotEmpty).join(', ');
+    final contractType = json['contract_type'] as String? ?? '';
+    final jobType = _mapContractType(contractType);
+    final rawWorkType = json['location'] as String? ?? '';
+    final workType = _mapWorkType(rawWorkType);
+    final salaryMinRaw =
+        double.tryParse(json['salary_min']?.toString() ?? '0') ?? 0;
+    final salaryMaxRaw =
+        double.tryParse(json['salary_max']?.toString() ?? '0') ?? 0;
+    final salaryMin = salaryMinRaw > 0 ? salaryMinRaw.round() : null;
+    final salaryMax = salaryMaxRaw > 0 ? salaryMaxRaw.round() : null;
+    final rawSkills = json['required_skills'] as List<dynamic>?;
+    final skills = rawSkills
+            ?.map((s) => (s as String).trim())
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        [];
+    final rawEdu = json['education_fields'] as List<dynamic>?;
+    final educationFields = rawEdu
+            ?.map((s) => (s as String).trim())
+            .where((s) => s.isNotEmpty)
+            .toList() ??
+        [];
+    final rawDesc = json['job_description'] as String?;
+    final description = rawDesc != null ? _stripHtml(rawDesc) : '';
+    final postedDate =
+        DateTime.tryParse(json['posted_date'] as String? ?? '') ??
+            DateTime.now();
+    final rawDeadline = json['application_deadline'] as String?;
+    final applicationDeadline =
+        rawDeadline != null ? DateTime.tryParse(rawDeadline) : null;
+    final isBoosted = json['is_boosted'] as bool? ?? false;
+    final daysAgo = DateTime.now().difference(postedDate).inDays;
+    final badgeText =
+        isBoosted ? 'Boosted' : daysAgo <= 3 ? 'New' : null;
+
+    return JobModel(
+      id: json['id'].toString(),
+      jobSlug: json['job_slug'] as String?,
+      title: json['job_title'] as String? ?? '',
+      company: json['company_name'] as String? ?? '',
+      companyLogoUrl: null,
+      location: displayLocation,
+      workType: workType,
+      jobType: jobType,
+      description: description,
+      rawDescription: rawDesc,
+      skills: skills,
+      educationFields: educationFields,
+      categoryName: json['category_name'] as String?,
+      postedAt: postedDate,
+      applicantCount: json['total_applications'] as int?,
+      numberOfPositions: json['number_of_positions'] as int?,
+      applicationDeadline: applicationDeadline,
+      daysUntilDeadline: json['days_until_deadline'] as int?,
+      salaryMin: salaryMin,
+      salaryMax: salaryMax,
+      salaryCurrency: salaryMin != null || salaryMax != null
+          ? (json['salary_currency'] as String?)
+          : null,
+      badgeText: badgeText,
+      isSaved: json['is_saved'] as bool? ?? true,
+      isApplied: json['is_applied'] as bool? ?? false,
+      isAcceptingApplications:
+          json['is_accepting_applications'] as bool? ?? true,
+    );
+  }
+
   // Legacy factory kept for any future generic job endpoints
   factory JobModel.fromJson(Map<String, dynamic> json) {
     final company = json['company'] as Map<String, dynamic>? ?? {};

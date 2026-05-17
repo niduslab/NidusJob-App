@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
@@ -110,10 +111,13 @@ class SearchState {
 
 class SearchNotifier extends Notifier<SearchState> {
   late SearchRepository _repo;
+  late JobRepository _jobRepo;
 
   @override
   SearchState build() {
-    _repo = SearchRepository(dio: ref.read(dioProvider));
+    final dio = ref.read(dioProvider);
+    _repo = SearchRepository(dio: dio);
+    _jobRepo = JobRepository(dio: dio);
     return const SearchState();
   }
 
@@ -183,14 +187,27 @@ class SearchNotifier extends Notifier<SearchState> {
     );
   }
 
-  void toggleSave(String jobId) {
+  Future<void> toggleSave(String jobId) async {
+    // Optimistic update
     state = state.copyWith(
       results: state.results.map((j) {
-        if (j.id == jobId) {
-          j.isSaved = !j.isSaved;
-        }
+        if (j.id == jobId) j.isSaved = !j.isSaved;
         return j;
       }).toList(),
+    );
+
+    // Persist to backend — revert flag on failure
+    final result = await _jobRepo.toggleSaveJob(jobId);
+    result.fold(
+      (_) {
+        state = state.copyWith(
+          results: state.results.map((j) {
+            if (j.id == jobId) j.isSaved = !j.isSaved;
+            return j;
+          }).toList(),
+        );
+      },
+      (_) {},
     );
   }
 }

@@ -25,6 +25,21 @@ class JobRepository {
     }
   }
 
+  // POST /auth/profile/saved-jobs/toggle/
+  // Returns the new is_saved state for the job.
+  FutureEither<bool> toggleSaveJob(String jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.toggleSave,
+        data: {'job_id': jobId},
+      );
+      final isSaved = resp.data['is_saved'] as bool? ?? false;
+      return right(isSaved);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // POST /ai/jobs/recommend-for-profile/
   // No body required — the backend reads the authenticated user from the cookie.
   FutureEither<List<JobModel>> getRecommendedJobs() async {

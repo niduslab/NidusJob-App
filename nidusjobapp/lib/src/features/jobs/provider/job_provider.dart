@@ -14,12 +14,24 @@ class RecommendedJobsNotifier extends AsyncNotifier<List<JobModel>> {
   }
 
   Future<void> toggleSave(String jobId) async {
+    // Optimistic update
     final list = state.asData?.value ?? [];
-    state = AsyncData(
-      list.map((j) {
-        if (j.id == jobId) j.isSaved = !j.isSaved;
-        return j;
-      }).toList(),
+    state = AsyncData(list.map((j) {
+      if (j.id == jobId) j.isSaved = !j.isSaved;
+      return j;
+    }).toList());
+
+    // Persist to backend — revert flag on failure
+    final result = await _repo.toggleSaveJob(jobId);
+    result.fold(
+      (_) {
+        final current = state.asData?.value ?? [];
+        state = AsyncData(current.map((j) {
+          if (j.id == jobId) j.isSaved = !j.isSaved;
+          return j;
+        }).toList());
+      },
+      (_) {},
     );
   }
 }

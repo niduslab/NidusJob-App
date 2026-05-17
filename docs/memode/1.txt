@@ -1,0 +1,39 @@
+https://backend.nidusjob.com/api/v1/dashboard/jobseeker/
+
+GET 
+{
+    "filter_applied": "30days",
+    "filter_period": "Last 30 Days",
+    "job_seeker_id": 212,
+    "job_seeker_name": "Shahriar Kabir Arnab",
+    "job_seeker_email": "sourdico@gmail.com",
+    "total_applications": {
+        "total": 1,
+        "current_month": 0,
+        "last_month": 0,
+        "percentage_change": 0.0,
+        "trend": "neutral"
+    },
+    "total_interviews": {
+        "total": 0,
+        "current_month": 0,
+        "last_month": 0,
+        "percentage_change": 0.0,
+        "trend": "neutral"
+    },
+    "profile_views": {
+        "total": 0,
+        "current_month": 0,
+        "last_month": 0,
+        "percentage_change": 0.0,
+        "trend": "neutral"
+    },
+    "rejected_applications": {
+        "total": 0,
+        "current_month": 0,
+        "last_month": 0,
+        "percentage_change": 0.0,
+        "trend": "neutral"
+    },
+    "timestamp": "2026-05-17T16:24:59.090684+06:00"
+}

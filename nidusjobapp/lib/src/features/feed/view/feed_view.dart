@@ -13,16 +13,35 @@ import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dar
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
+import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
+import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
-class FeedView extends ConsumerWidget {
+class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
 
   static const routePath = '/';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FeedView> createState() => _FeedViewState();
+}
+
+class _FeedViewState extends ConsumerState<FeedView> {
+  static const _categories = [
+    'AI Engineer', 'Product Designer', 'UI/UX Designer', 'Sales Executive',
+    'Web Developer', 'Designer', 'Project Manager', 'Marketing Intern',
+    'Python Developer', 'Data Scientist', 'DevOps Engineer', 'Mobile Developer',
+    'QA Engineer', 'Content Writer', 'Business Analyst',
+  ];
+
+  final _orbitKey = GlobalKey<SpinnerOrbitState>();
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
     final profile = ref.watch(profileProvider);
     final profileData = profile.asData?.value;
@@ -36,30 +55,98 @@ class FeedView extends ConsumerWidget {
         : 'there';
     final initial = _initial(user, profileData);
 
+    final screenW = MediaQuery.sizeOf(context).width;
+    // Scale orbit so leftmost chip stays at ≥45% of screen width on any device.
+    // Formula derived from: leftChip = screenW + 80 - orbitSize/2 - orbitSize*0.7
+    // and requiring leftChip ≥ screenW*0.45.
+    final orbitSize = (screenW * 0.46 + 68).clamp(140.0, 250.0);
+
     return Scaffold(
       backgroundColor: Colors.white,
       extendBody: true,
       bottomNavigationBar: const SafeArea(child: FloatingNavBar(currentIndex: 0)),
-      body: SingleChildScrollView(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollUpdateNotification) {
+            _orbitKey.currentState?.resumeSpinFromOutside();
+          }
+          return false;
+        },
+        child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Stack(
           children: [
             // ── Dark green header background ──
             Container(
-              height: 270,
+              height: orbitSize + 160 + MediaQuery.paddingOf(context).top,
               width: double.infinity,
               color: AppColors.primaryDark,
             ),
-            // ── Decorative circle ──
+            // ── Decorative ellipse (UI reference: top:-50, right:-100) ──
+            const Positioned(
+              top: -50,
+              right: -100,
+              child: IgnorePointer(
+                child: SizedBox(
+                  width: 400,
+                  height: 400,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.primaryLight,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // ── SpinnerOrbit — rotating category ring ──
             Positioned(
-              top: -60,
-              right: -80,
-              child: Container(
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: 0.12),
+              right: -220,
+              top: MediaQuery.paddingOf(context).top + 24,
+              child: SpinnerOrbit(
+                key: _orbitKey,
+                size: orbitSize,
+                categories: _categories,
+                onCategorySelected: (cat) =>
+                    SearchSheet.show(context, prefill: cat),
+              ),
+            ),
+            // ── Bottom fade so chips dissolve into the white card ──
+            Positioned(
+              left: 0,
+              right: 0,
+              top: orbitSize + 90 + MediaQuery.paddingOf(context).top,
+              height: 70,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.white],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // ── Right-edge fade so chips dissolve naturally ──
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 60,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        AppColors.primaryDark.withValues(alpha: 0),
+                        AppColors.primaryDark,
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -132,18 +219,60 @@ class FeedView extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
-                        const Text(
-                          'Job Hunting?\nLet AI\nHandle it.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            height: 1.18,
-                            letterSpacing: -0.5,
+                        const SizedBox(height: 10),
+                        RichText(
+                          text: TextSpan(
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.bold,
+                              height: 1.18,
+                              letterSpacing: -0.5,
+                            ),
+                            children: [
+                              const TextSpan(text: 'Job Hunting?\nLet '),
+                              TextSpan(
+                                text: 'AI',
+                                style: TextStyle(
+                                  color: const Color(0xFFBDFFDA),
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w600,
+                                  shadows: [
+                                    // white-hot core
+                                    const Shadow(
+                                      color: Colors.white,
+                                      blurRadius: 4,
+                                    ),
+                                    // tight primary glow
+                                    Shadow(
+                                      color: AppColors.primary,
+                                      blurRadius: 8,
+                                    ),
+                                    // mid spread
+                                    Shadow(
+                                      color: AppColors.primary,
+                                      blurRadius: 18,
+                                    ),
+                                    // wide outer halo
+                                    Shadow(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.7),
+                                      blurRadius: 32,
+                                    ),
+                                    // diffuse ambient
+                                    Shadow(
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.35),
+                                      blurRadius: 55,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const TextSpan(text: '\nHandle\nit.'),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 34),
+                        const SizedBox(height: 80),
                       ],
                     ),
                   ),
@@ -168,6 +297,9 @@ class FeedView extends ConsumerWidget {
                         RotatingSearchBar(
                           onTap: () => SearchSheet.show(context),
                         ),
+                        const SizedBox(height: 28),
+                        // ── My Activity ──
+                        const _MyActivitySection(),
                         const SizedBox(height: 24),
                         // ── Quick actions ──
                         const _QuickActionsSection(),
@@ -283,6 +415,7 @@ class FeedView extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -512,6 +645,240 @@ class _RingProgressPainter extends CustomPainter {
       progress != old.progress || ringColor != old.ringColor;
 }
 
+// ── Spinner orbit (rotating category ring) ───────────────────────────────────
+
+class SpinnerOrbit extends StatefulWidget {
+  final double size;
+  final List<String> categories;
+  final ValueChanged<String> onCategorySelected;
+
+  const SpinnerOrbit({
+    super.key,
+    required this.size,
+    required this.categories,
+    required this.onCategorySelected,
+  });
+
+  @override
+  State<SpinnerOrbit> createState() => SpinnerOrbitState();
+}
+
+class SpinnerOrbitState extends State<SpinnerOrbit>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _rotCtrl;
+
+  static const _selectedSlotAngle = math.pi;
+
+  @override
+  void initState() {
+    super.initState();
+    _rotCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 28),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _rotCtrl.dispose();
+    super.dispose();
+  }
+
+  void resumeSpinFromOutside() {
+    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
+  }
+
+  double _totalAngle() => _rotCtrl.value * 2 * math.pi;
+
+  double _currentAngleOf(int i) {
+    final n = widget.categories.length;
+    return (i / n) * 2 * math.pi - _totalAngle();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orbitSize = widget.size + 280;
+    final orbitRadius = widget.size * 0.7;
+
+    return SizedBox(
+      width: orbitSize,
+      height: orbitSize,
+      child: AnimatedBuilder(
+        animation: _rotCtrl,
+        builder: (_, _) {
+            final n = widget.categories.length;
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                // ── AI node vector ──
+                SizedBox(
+                  width: widget.size,
+                  height: widget.size,
+                  child: Transform.rotate(
+                    angle: _totalAngle() * 0.4,
+                    child: CustomPaint(
+                      painter: _AiNodePainter(_rotCtrl.value),
+                    ),
+                  ),
+                ),
+                // ── Category chips ──
+                SizedBox(
+                  width: orbitSize,
+                  height: orbitSize,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: List.generate(n, (i) {
+                      final angle = _currentAngleOf(i);
+                      final dx = math.cos(angle) * orbitRadius;
+                      final dy = math.sin(angle) * orbitRadius;
+                      double alignment =
+                          math.cos(angle - _selectedSlotAngle);
+                      alignment = (alignment + 1) / 2;
+                      final visibility =
+                          math.pow(alignment, 2.5).toDouble();
+                      final scale = 0.6 + visibility * 0.4;
+                      final opacity =
+                          (0.15 + visibility * 0.85).clamp(0.0, 1.0);
+                      return Transform.translate(
+                        offset: Offset(dx, dy),
+                        child: Opacity(
+                          opacity: opacity,
+                          child: Transform.scale(
+                            scale: scale,
+                            child: GestureDetector(
+                              onTap: () => widget.onCategorySelected(
+                                  widget.categories[i]),
+                              child:
+                                  _CategoryChip(label: widget.categories[i]),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String label;
+
+  const _CategoryChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.5),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _AiNodePainter extends CustomPainter {
+  final double progress;
+
+  _AiNodePainter(this.progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxRadius = size.width / 2;
+    const brandAccent = AppColors.accent;
+    final pulseValue = (math.sin(progress * 2 * math.pi * 2) + 1) / 2;
+
+    canvas.drawCircle(
+      center,
+      maxRadius * 0.4 + pulseValue * maxRadius * 0.15,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.15)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20),
+    );
+
+    final ringPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.2)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    const dashCount = 40;
+    const sweepAngle = (2 * math.pi) / (dashCount * 2);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(progress * 2 * math.pi);
+    for (int i = 0; i < dashCount * 2; i++) {
+      if (i % 2 == 0) {
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset.zero, radius: maxRadius * 0.65),
+          i * sweepAngle,
+          sweepAngle,
+          false,
+          ringPaint,
+        );
+      }
+    }
+    canvas.restore();
+
+    final innerPaint = Paint()
+      ..color = brandAccent.withValues(alpha: 0.8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.0
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-progress * 4 * math.pi);
+    for (int i = 0; i < 3; i++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset.zero, radius: maxRadius * 0.45),
+        i * ((2 * math.pi) / 3),
+        math.pi / 2.5,
+        false,
+        innerPaint,
+      );
+    }
+    canvas.restore();
+
+    final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.9);
+    for (int i = 0; i < 4; i++) {
+      final angle = (i * math.pi / 2) + (progress * 2 * math.pi);
+      final r = maxRadius * 0.8 + math.sin(progress * math.pi * 6 + i) * 8;
+      canvas.drawCircle(
+        Offset(center.dx + math.cos(angle) * r,
+            center.dy + math.sin(angle) * r),
+        3.5,
+        dotPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => true;
+}
+
 // ── Quick actions section ─────────────────────────────────────────────────────
 
 class _QuickActionsSection extends StatelessWidget {
@@ -543,17 +910,17 @@ class _QuickActionsSection extends StatelessWidget {
             _ActionItem(
               icon: Icons.bookmark_border_rounded,
               label: 'Saved\nJobs',
-              onTap: () {},
+              onTap: () => context.push(SavedJobsView.routePath),
             ),
             _ActionItem(
               icon: Icons.assignment_turned_in_outlined,
               label: 'Applied\nJobs',
-              onTap: () {},
+              onTap: () => context.push(AppliedJobsView.routePath),
             ),
             _ActionItem(
               icon: Icons.open_in_new_rounded,
               label: 'External\nJobs',
-              onTap: () {},
+              onTap: () => context.push(ExternalJobsView.routePath),
             ),
           ],
         ),
@@ -837,5 +1204,195 @@ class _FeedJobCard extends StatelessWidget {
                 fontSize: 18,
                 color: AppColors.primaryDark)),
       );
+}
+
+// ── My Activity section ────────────────────────────────────────────────────
+
+class _MyActivitySection extends ConsumerWidget {
+  const _MyActivitySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(dashboardProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'My Activity',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 12),
+        async.when(
+          loading: () => const _ActivitySkeleton(),
+          error: (e, _) => const _ActivitySkeleton(),
+          data: (dashboard) => Column(
+            children: [
+              Row(
+                children: [
+                  _StatCard(
+                    label: 'Total Applications',
+                    item: dashboard.totalApplications,
+                  ),
+                  const SizedBox(width: 10),
+                  _StatCard(
+                    label: 'Interviews',
+                    item: dashboard.totalInterviews,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _StatCard(
+                    label: 'Profile Views',
+                    item: dashboard.profileViews,
+                  ),
+                  const SizedBox(width: 10),
+                  _StatCard(
+                    label: 'Rejected',
+                    item: dashboard.rejectedApplications,
+                    forceDown: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String label;
+  final StatItem item;
+  final bool forceDown;
+
+  const _StatCard({
+    required this.label,
+    required this.item,
+    this.forceDown = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDown = forceDown ||
+        item.trend == 'down' ||
+        (item.trend == 'neutral' && item.percentageChange < 0);
+    final trendColor =
+        isDown ? const Color(0xFFEF4444) : const Color(0xFF22C55E);
+    final pct = item.percentageChange.abs();
+    final trendText =
+        '${isDown ? '-' : '+'}${pct.toStringAsFixed(pct == pct.roundToDouble() ? 0 : 1)}%';
+
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  '${item.total}',
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.black87,
+                    height: 1.0,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isDown
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      size: 11,
+                      color: trendColor,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      trendText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: trendColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.grey.shade500,
+                fontWeight: FontWeight.w500,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActivitySkeleton extends StatelessWidget {
+  const _ActivitySkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(children: [
+          _SkeletonCard(),
+          const SizedBox(width: 10),
+          _SkeletonCard(),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          _SkeletonCard(),
+          const SizedBox(width: 10),
+          _SkeletonCard(),
+        ]),
+      ],
+    );
+  }
+}
+
+class _SkeletonCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        height: 72,
+        decoration: BoxDecoration(
+          color: Colors.grey.shade100,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
+        ),
+      ),
+    );
+  }
 }
 

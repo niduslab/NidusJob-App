@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
+import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 
 class Applications extends ConsumerStatefulWidget {
   const Applications({super.key});
@@ -44,6 +46,28 @@ class _ApplicationsState extends ConsumerState<Applications> {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2CB977)),
         useMaterial3: true,
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+      ),
+      // Global chat bubble — visible on screens without the FloatingNavBar.
+      // FloatingNavBar suppresses this and provides the FAB itself at equal spacing.
+      builder: (context, child) => Consumer(
+        builder: (context, ref, _) {
+          final suppress = ref.watch(suppressGlobalChatProvider);
+          // Mirror the same hMargin formula used by FloatingNavBar.
+          final t = (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
+          final hMargin = 40.0 * t;
+          return Stack(
+            children: [
+              child!,
+              if (!suppress)
+                Positioned(
+                  bottom: 24,
+                  right: hMargin,
+                  child: const FloatingChatButton(),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

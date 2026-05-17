@@ -15,6 +15,9 @@ import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 
@@ -78,6 +81,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SearchResultsView.routePath,
         builder: (ctx, _) => const SearchResultsView(),
+      ),
+      GoRoute(
+        path: SavedJobsView.routePath,
+        builder: (ctx, _) => const SavedJobsView(),
+      ),
+      GoRoute(
+        path: AppliedJobsView.routePath,
+        builder: (ctx, _) => const AppliedJobsView(),
+      ),
+      GoRoute(
+        path: ExternalJobsView.routePath,
+        builder: (ctx, _) => const ExternalJobsView(),
       ),
       GoRoute(
         path: SettingsView.routePath,

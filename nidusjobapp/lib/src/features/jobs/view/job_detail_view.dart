@@ -27,6 +27,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   bool _skillsExpanded = false;
 
   static const int _skillsMax = 8;
+  bool _isFollowed = false;
 
   @override
   void initState() {
@@ -211,14 +212,24 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             const Icon(Icons.share_outlined, size: 22, color: Colors.black87),
             const SizedBox(width: 16),
             GestureDetector(
+              onTap: () => setState(() => _isFollowed = !_isFollowed),
+              child: Icon(
+                _isFollowed
+                    ? Icons.notifications_rounded
+                    : Icons.notifications_none_rounded,
+                size: 22,
+                color: _isFollowed ? AppColors.primary : Colors.black87,
+              ),
+            ),
+            const SizedBox(width: 16),
+            GestureDetector(
               onTap: () => ref
                   .read(recommendedJobsProvider.notifier)
                   .toggleSave(liveJob.id),
               child: Icon(
                 isSaved ? Icons.bookmark : Icons.bookmark_border,
                 size: 22,
-                color:
-                    isSaved ? AppColors.primaryDark : Colors.black87,
+                color: isSaved ? AppColors.primaryDark : Colors.black87,
               ),
             ),
           ],
