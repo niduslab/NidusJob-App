@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/legal_widgets.dart';
+import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class PrivacyPolicyView extends StatelessWidget {
   const PrivacyPolicyView({super.key});
@@ -12,22 +11,7 @@ class PrivacyPolicyView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.black87),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Privacy Policy',
-          style: TextStyle(
-            color: AppColors.black87,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      appBar: const AppHeader(title: 'Privacy Policy'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(

@@ -20,7 +20,7 @@ import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dar
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
-import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
+import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 const _primary = Color(0xFF2CB977);
 const _primaryDark = Color(0xFF184840);
@@ -45,16 +45,7 @@ class ProfileView extends ConsumerWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       extendBody: true,
-      bottomNavigationBar: const SafeArea(child: FloatingNavBar(currentIndex: 2)),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'My Profile',
-          style: TextStyle(color: AppColors.black87, fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
+      appBar: const AppHeader(title: 'My Profile', showBackButton: false),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(profileProvider);

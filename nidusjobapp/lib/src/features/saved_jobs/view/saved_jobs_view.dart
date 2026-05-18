@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,57 +7,121 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
-class SavedJobsView extends ConsumerWidget {
+class SavedJobsView extends ConsumerStatefulWidget {
   const SavedJobsView({super.key});
 
   static const routePath = '/jobs/saved';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final jobsAsync = ref.watch(savedJobsProvider);
+  ConsumerState<SavedJobsView> createState() => _SavedJobsViewState();
+}
+
+class _SavedJobsViewState extends ConsumerState<SavedJobsView> {
+  final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _scrollCtrl.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollCtrl.position.pixels >=
+        _scrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(savedJobsProvider.notifier).loadMore();
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      ref.read(savedJobsProvider.notifier).setSearch(value.trim());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(savedJobsProvider);
+    final notifier = ref.read(savedJobsProvider.notifier);
+    final jobs = notifier.displayedItems();
+    final filtered = notifier.filteredItems();
+    final hasMore = notifier.hasMore;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: AppColors.black87),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Saved Jobs',
-          style: TextStyle(
-              color: AppColors.black87,
-              fontSize: 18,
-              fontWeight: FontWeight.bold),
-        ),
+      appBar: SearchAppHeader(
+        title: 'Saved Jobs',
+        hintText: 'Search saved jobs…',
+        controller: _searchCtrl,
+        onChanged: _onSearchChanged,
+        onClear: () {
+          _searchCtrl.clear();
+          ref.read(savedJobsProvider.notifier).setSearch('');
+        },
       ),
-      body: jobsAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (_, _) => const _ErrorState(),
-        data: (jobs) => jobs.isEmpty
-            ? const _EmptyState()
-            : RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () => ref.refresh(savedJobsProvider.future),
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
-                  itemCount: jobs.length,
-                  itemBuilder: (ctx, i) => _SavedJobCard(
-                    job: jobs[i],
-                    onTap: () => context.push(
-                        JobDetailView.routePath,
-                        extra: jobs[i]),
-                    onToggleSave: () => ref
-                        .read(savedJobsProvider.notifier)
-                        .toggleSave(jobs[i].id),
-                  ),
-                ),
+      body: _buildBody(state, notifier, jobs, filtered, hasMore),
+    );
+  }
+
+  Widget _buildBody(
+    PaginatedListState<JobModel> state,
+    SavedJobsNotifier notifier,
+    List<JobModel> jobs,
+    List<JobModel> filtered,
+    bool hasMore,
+  ) {
+    if (state.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+    if (state.error != null && state.allItems.isEmpty) {
+      return _ErrorState(onRetry: notifier.refresh, message: state.error!);
+    }
+    if (state.allItems.isEmpty) {
+      return const _EmptyState();
+    }
+    if (filtered.isEmpty) {
+      return _NoResultsState(query: state.search);
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: notifier.refresh,
+      child: ListView.builder(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        itemCount: jobs.length + (hasMore ? 1 : 0),
+        itemBuilder: (ctx, i) {
+          if (i == jobs.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.primary, strokeWidth: 2),
               ),
+            );
+          }
+          return _SavedJobCard(
+            job: jobs[i],
+            onTap: () =>
+                context.push(JobDetailView.routePath, extra: jobs[i]),
+            onToggleSave: () => notifier.toggleSave(jobs[i].id),
+          );
+        },
       ),
     );
   }
@@ -242,7 +308,7 @@ class _Badge extends StatelessWidget {
   }
 }
 
-// ── Empty / error states ──────────────────────────────────────────────────────
+// ── State widgets ────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
@@ -276,15 +342,65 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _ErrorState extends StatelessWidget {
-  const _ErrorState();
+class _NoResultsState extends StatelessWidget {
+  final String query;
+  const _NoResultsState({required this.query});
 
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Text(
-        'Something went wrong',
-        style: TextStyle(color: AppColors.grey600),
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded,
+                size: 56, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              query.isEmpty ? 'No matches' : 'No results for "$query"',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.grey600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Try a different search term.',
+              style: TextStyle(fontSize: 13, color: AppColors.grey400),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _ErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: AppColors.grey500),
+            ),
+            const SizedBox(height: 20),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

@@ -95,6 +95,7 @@ All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a larg
 - Auth system fully implemented: register, OTP verify, login, logout, forgot password, reset password, change password
 - Feed screen has: AI resume banner + "Recommended for You" horizontal job card strip (live API)
 - Resume management implemented: 3-slot upload, set-primary, delete (live API at `/auth/profile/resumes/`)
+- Resume PDF generation from profile implemented: maps `ProfileModel` + sections (work / education / skills / projects / certifications) to the web's `ResumeData` shape and POSTs to `/ai/resume-builder/generate-pdf/` (returns `application/pdf` bytes). PDF is saved to the OS temp directory and opened via `open_filex`. Entry point: "Build from profile" CTA at the top of `ResumeView`. Provider: `resumePdfProvider` (`AsyncNotifier<void>`). Mapper: `features/resume/repository/resume_pdf_mapper.dart`.
 - Jobs feature fully live — no mock data anywhere (see Jobs Feature section below)
 - `NetworkRepository` in `network.dart` is an unimplemented skeleton — leave it
 - No tests written yet

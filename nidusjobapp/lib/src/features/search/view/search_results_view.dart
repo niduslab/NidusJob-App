@@ -104,11 +104,27 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
           ),
         ),
         titleSpacing: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.tune_rounded, color: AppColors.black87, size: 22),
             onPressed: () => SearchSheet.show(context),
           ),
+          IconButton(
+            icon: const Icon(Icons.notifications_none_rounded,
+                color: AppColors.black87, size: 22),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Notifications coming soon'),
+                backgroundColor: AppColors.primaryDark,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: _buildBody(state),

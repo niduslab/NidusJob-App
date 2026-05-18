@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
@@ -20,6 +21,7 @@ import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_vi
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
+import 'package:nidusjob_mobile/src/widgets/main_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
@@ -53,16 +55,41 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (ctx, state) =>
             ResetPasswordView(args: state.extra as ResetPasswordArgs),
       ),
-      GoRoute(
-        path: FeedView.routePath,
-        pageBuilder: (ctx, state) =>
-            const NoTransitionPage(child: FeedView()),
+      // ── Persistent shell for the 4 main tabs ────────────────────────
+      StatefulShellRoute.indexedStack(
+        builder: (ctx, state, shell) => MainShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: FeedView.routePath,
+              pageBuilder: (ctx, state) =>
+                  const NoTransitionPage(child: FeedView()),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AllJobsView.routePath,
+              pageBuilder: (ctx, state) =>
+                  const NoTransitionPage(child: AllJobsView()),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: ProfileView.routePath,
+              pageBuilder: (ctx, state) =>
+                  const NoTransitionPage(child: ProfileView()),
+            ),
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: SettingsView.routePath,
+              pageBuilder: (ctx, state) =>
+                  const NoTransitionPage(child: SettingsView()),
+            ),
+          ]),
+        ],
       ),
-      GoRoute(
-        path: ProfileView.routePath,
-        pageBuilder: (ctx, state) =>
-            const NoTransitionPage(child: ProfileView()),
-      ),
+      // ── Other routes (no shell) ────────────────────────────────────
       GoRoute(
         path: ResumeView.routePath,
         builder: (ctx, _) => const ResumeView(),
@@ -93,11 +120,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ExternalJobsView.routePath,
         builder: (ctx, _) => const ExternalJobsView(),
-      ),
-      GoRoute(
-        path: SettingsView.routePath,
-        pageBuilder: (ctx, state) =>
-            const NoTransitionPage(child: SettingsView()),
       ),
       GoRoute(
         path: TermsView.routePath,

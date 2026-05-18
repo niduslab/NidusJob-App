@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
+import 'package:nidusjob_mobile/src/utils/api_error.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 
 import 'endpoints.dart';
@@ -40,22 +41,71 @@ class JobRepository {
     }
   }
 
-  // POST /ai/jobs/recommend-for-profile/
-  // No body required — the backend reads the authenticated user from the cookie.
-  FutureEither<List<JobModel>> getRecommendedJobs() async {
+  // GET /jobs/posts/?search=&page=
+  Future<Either<Failure, ({List<JobModel> jobs, bool hasMore})>> getAllJobs({
+    String? search,
+    int page = 1,
+  }) async {
     try {
-      final resp = await _dio.post(JobEndpoints.recommendForProfile);
+      final params = <String, dynamic>{'page': page};
+      if (search != null && search.isNotEmpty) params['search'] = search;
+      final resp = await _dio.get(JobEndpoints.allJobs, queryParameters: params);
+
+      final body = resp.data;
+      final List<dynamic> results;
+      bool hasMore = false;
+
+      if (body is Map<String, dynamic>) {
+        results = (body['results'] ?? body['data'] ?? []) as List<dynamic>;
+        hasMore = body['next'] != null;
+      } else if (body is List) {
+        results = body;
+      } else {
+        results = [];
+      }
+
+      final jobs = results
+          .cast<Map<String, dynamic>>()
+          .map((j) => JobModel.fromSavedJob({...j, 'is_saved': j['is_saved'] ?? false}))
+          .toList();
+
+      return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/jobs/recommend-for-profile/?search=&page=
+  // No body required — the backend reads the authenticated user from the cookie.
+  // Supports search + page query params; response wraps a DRF pagination
+  // envelope (next/count) with the recommendations under `data.recommendations`.
+  Future<Either<Failure, ({List<JobModel> jobs, bool hasMore})>>
+      getRecommendedJobs({String? search, int page = 1}) async {
+    try {
+      final params = <String, dynamic>{'page': page};
+      if (search != null && search.isNotEmpty) params['search'] = search;
+      final resp = await _dio.post(
+        JobEndpoints.recommendForProfile,
+        queryParameters: params,
+      );
       final mediaBase =
           _dio.options.baseUrl.replaceAll(RegExp(r'/api/v\d+/?$'), '');
-      final recs =
-          resp.data['data']['recommendations'] as List<dynamic>;
+
+      final body = resp.data as Map<String, dynamic>;
+      final hasMore = body['next'] != null;
+      final data = body['data'] as Map<String, dynamic>? ?? {};
+      final recs = (data['recommendations'] as List<dynamic>?) ?? const [];
       final jobs = recs
           .map((j) => JobModel.fromRecommendation(
                 j as Map<String, dynamic>,
                 mediaBaseUrl: mediaBase,
               ))
           .toList();
-      return right(jobs);
+      return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

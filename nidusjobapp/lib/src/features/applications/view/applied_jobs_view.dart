@@ -1,197 +1,273 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
-import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
-class AppliedJobsView extends ConsumerWidget {
+class AppliedJobsView extends ConsumerStatefulWidget {
   const AppliedJobsView({super.key});
 
   static const routePath = '/jobs/applied';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pageAsync = ref.watch(applicationsProvider);
+  ConsumerState<AppliedJobsView> createState() => _AppliedJobsViewState();
+}
+
+class _AppliedJobsViewState extends ConsumerState<AppliedJobsView> {
+  final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _scrollCtrl.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollCtrl.position.pixels >=
+        _scrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(applicationsProvider.notifier).loadMore();
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      ref.read(applicationsProvider.notifier).setSearch(value.trim());
+    });
+  }
+
+  Future<void> _openDetail(ApplicationModel app) async {
+    final slug = app.jobSlug;
+    if (slug == null || slug.isEmpty) return;
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.getJobDetail(slug);
+    if (!mounted) return;
+    result.fold(
+      (_) {},
+      (job) => context.push(JobDetailView.routePath, extra: job),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(applicationsProvider);
+    final notifier = ref.read(applicationsProvider.notifier);
+    final counts = notifier.statusCounts();
+    final totalAll = counts['all'] ?? 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: AppColors.black87),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Applied Jobs',
-          style: TextStyle(
-              color: AppColors.black87,
-              fontSize: 18,
-              fontWeight: FontWeight.bold),
-        ),
+      appBar: SearchAppHeader(
+        title: 'Applied Jobs',
+        hintText: 'Search applications…',
+        controller: _searchCtrl,
+        onChanged: _onSearchChanged,
+        onClear: () {
+          _searchCtrl.clear();
+          ref.read(applicationsProvider.notifier).setSearch('');
+        },
       ),
-      body: pageAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (_, _) => Center(
-          child: Text('Something went wrong',
-              style: TextStyle(color: AppColors.grey600)),
-        ),
-        data: (page) => page.applications.isEmpty
-            ? const _EmptyState()
-            : RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () =>
-                    ref.refresh(applicationsProvider.future),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: _MetaBar(meta: page.meta),
-                    ),
-                    SliverPadding(
-                      padding:
-                          const EdgeInsets.fromLTRB(16, 12, 16, 40),
-                      sliver: SliverList.builder(
-                        itemCount: page.applications.length,
-                        itemBuilder: (ctx, i) => _AppCard(
-                          app: page.applications[i],
-                          onTap: () => _openDetail(
-                              context, ref, page.applications[i]),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      body: Column(
+        children: [
+          // Filter tabs only useful if the user has any applications at all.
+          if (totalAll > 0)
+            _FilterTabs(
+              activeFilter: state.filter,
+              counts: counts,
+              onSelect: (f) =>
+                  ref.read(applicationsProvider.notifier).setFilter(f),
+            ),
+          Expanded(child: _buildBody(state, notifier, totalAll)),
+        ],
       ),
     );
   }
 
-  Future<void> _openDetail(
-      BuildContext context, WidgetRef ref, ApplicationModel app) async {
-    final slug = app.jobSlug;
-    if (slug == null || slug.isEmpty) return;
+  Widget _buildBody(
+    BackendPaginatedState<ApplicationModel> state,
+    ApplicationsNotifier notifier,
+    int totalAll,
+  ) {
+    if (state.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+    if (state.error != null && state.items.isEmpty) {
+      return _ErrorState(
+        onRetry: () => notifier.refresh(),
+        message: state.error!,
+      );
+    }
+    if (totalAll == 0) {
+      return const _EmptyState();
+    }
+    if (state.items.isEmpty) {
+      return _NoResultsState(
+        query: state.search,
+        filter: state.filter,
+      );
+    }
 
-    // Fetch the full job detail to pass as extra to the detail view
-    final repo = JobRepository(dio: ref.read(dioProvider));
-    final result = await repo.getJobDetail(slug);
-    result.fold(
-      (_) {},
-      (job) {
-        if (context.mounted) {
-          context.push(JobDetailView.routePath, extra: job);
-        }
-      },
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => notifier.refresh(),
+      child: ListView.builder(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
+        itemBuilder: (ctx, i) {
+          if (i == state.items.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.primary, strokeWidth: 2),
+              ),
+            );
+          }
+          return _AppCard(
+            app: state.items[i],
+            onTap: () => _openDetail(state.items[i]),
+          );
+        },
+      ),
     );
   }
 }
 
-// ── Summary bar ───────────────────────────────────────────────────────────────
+// ── Filter tabs ──────────────────────────────────────────────────────────────
 
-class _MetaBar extends StatelessWidget {
-  final ApplicationsMeta meta;
-  const _MetaBar({required this.meta});
+class _FilterTabs extends StatelessWidget {
+  final String? activeFilter;
+  final Map<String, int> counts;
+  final ValueChanged<String?> onSelect;
+
+  const _FilterTabs({
+    required this.activeFilter,
+    required this.counts,
+    required this.onSelect,
+  });
+
+  static const _tabs = <(String?, String, String)>[
+    // (filter value sent to backend, label, count key)
+    (null, 'All', 'all'),
+    ('submitted', 'Submitted', 'submitted'),
+    ('under_review', 'In Review', 'under_review'),
+    ('shortlisted', 'Shortlisted', 'shortlisted'),
+    ('accepted', 'Accepted', 'accepted'),
+    ('rejected', 'Rejected', 'rejected'),
+    ('withdrawn', 'Withdrawn', 'withdrawn'),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${meta.total} application${meta.total == 1 ? '' : 's'} total',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.black54,
-            ),
-          ),
-          const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                if (meta.submitted > 0)
-                  _StatChip(
-                      label: 'Submitted',
-                      count: meta.submitted,
-                      color: const Color(0xFF4CAF50)),
-                if (meta.underReview > 0)
-                  _StatChip(
-                      label: 'In Review',
-                      count: meta.underReview,
-                      color: const Color(0xFFFF9800)),
-                if (meta.shortlisted > 0)
-                  _StatChip(
-                      label: 'Shortlisted',
-                      count: meta.shortlisted,
-                      color: const Color(0xFF2196F3)),
-                if (meta.accepted > 0)
-                  _StatChip(
-                      label: 'Accepted',
-                      count: meta.accepted,
-                      color: const Color(0xFF43A047)),
-                if (meta.rejected > 0)
-                  _StatChip(
-                      label: 'Rejected',
-                      count: meta.rejected,
-                      color: const Color(0xFFF44336)),
-              ],
-            ),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: _tabs.map((tab) {
+            final (value, label, countKey) = tab;
+            final isActive = activeFilter == value ||
+                (value == null && activeFilter == null);
+            final count = counts[countKey] ?? 0;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _Tab(
+                label: label,
+                count: count,
+                isActive: isActive,
+                onTap: () => onSelect(value),
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
+class _Tab extends StatelessWidget {
   final String label;
   final int count;
-  final Color color;
+  final bool isActive;
+  final VoidCallback onTap;
 
-  const _StatChip({
+  const _Tab({
     required this.label,
     required this.count,
-    required this.color,
+    required this.isActive,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isActive ? AppColors.primary : const Color(0xFFF4F6F9),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isActive ? AppColors.primary : AppColors.grey200,
+            width: 1,
           ),
-          const SizedBox(width: 6),
-          Text(
-            '$label $count',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: color,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isActive ? Colors.white : AppColors.black87,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isActive
+                    ? Colors.white.withValues(alpha: 0.25)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isActive ? Colors.white : AppColors.grey600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -251,9 +327,7 @@ class _AppCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _StatusChip(
-                          label: app.statusLabel,
-                          color: statusColor),
+                      _StatusChip(label: app.statusLabel, color: statusColor),
                       const SizedBox(width: 8),
                       Text(
                         app.appliedTimeAgo,
@@ -267,8 +341,7 @@ class _AppCard extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right,
-                color: AppColors.grey400, size: 24),
+            Icon(Icons.chevron_right, color: AppColors.grey400, size: 24),
           ],
         ),
       ),
@@ -281,6 +354,7 @@ class _AppCard extends StatelessWidget {
         'shortlisted' || 'silver_candidate' => const Color(0xFF2196F3),
         'accepted' => const Color(0xFF43A047),
         'rejected' => const Color(0xFFF44336),
+        'withdrawn' => const Color(0xFF9E9E9E),
         _ => Colors.grey,
       };
 }
@@ -358,7 +432,7 @@ class _CompanyLogo extends StatelessWidget {
       );
 }
 
-// ── Empty state ───────────────────────────────────────────────────────────────
+// ── State widgets ────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
@@ -387,6 +461,80 @@ class _EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NoResultsState extends StatelessWidget {
+  final String query;
+  final String? filter;
+  const _NoResultsState({required this.query, required this.filter});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSearch = query.isNotEmpty;
+    final hasFilter = filter != null && filter!.isNotEmpty;
+    final msg = hasSearch
+        ? 'No results for "$query"'
+        : hasFilter
+            ? 'No applications match this filter'
+            : 'No matches';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded,
+                size: 56, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              msg,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.grey600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasSearch
+                  ? 'Try a different search term.'
+                  : 'Try a different filter or clear it.',
+              style: TextStyle(fontSize: 13, color: AppColors.grey400),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _ErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: AppColors.grey500),
+            ),
+            const SizedBox(height: 20),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

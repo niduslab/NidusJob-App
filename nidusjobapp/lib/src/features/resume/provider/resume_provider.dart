@@ -17,38 +17,25 @@ class ResumeNotifier extends AsyncNotifier<List<ResumeModel>> {
 
   Future<String?> upload(String filePath) async {
     final result = await _repo.uploadResume(filePath);
-    return result.fold(
-      (f) => f.message,
-      (resume) {
-        final list = [..._current.where((r) => r.slot != resume.slot), resume];
-        list.sort((a, b) => a.slot.compareTo(b.slot));
-        state = AsyncData(list);
-        return null;
-      },
-    );
+    final err = result.fold((f) => f.message, (_) => null);
+    if (err != null) return err;
+    await _refetch();
+    return null;
   }
 
   Future<String?> setPrimary(int resumeId) async {
     final result = await _repo.setPrimary(resumeId);
-    return result.fold(
-      (f) => f.message,
-      (updated) {
-        final list = _current
-            .map((r) => r.id == updated.id
-                ? updated
-                : ResumeModel(
-                    id: r.id,
-                    slot: r.slot,
-                    resumeFile: r.resumeFile,
-                    originalFilename: r.originalFilename,
-                    isPrimary: false,
-                    createdAt: r.createdAt,
-                    updatedAt: r.updatedAt,
-                  ))
-            .toList();
-        state = AsyncData(list);
-        return null;
-      },
+    final err = result.fold((f) => f.message, (_) => null);
+    if (err != null) return err;
+    await _refetch();
+    return null;
+  }
+
+  Future<void> _refetch() async {
+    final result = await _repo.getResumes();
+    result.fold(
+      (_) {}, // action succeeded; ignore refetch errors
+      (list) => state = AsyncData(list),
     );
   }
 

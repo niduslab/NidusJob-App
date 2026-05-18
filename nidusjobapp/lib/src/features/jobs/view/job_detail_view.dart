@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -10,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class JobDetailView extends ConsumerStatefulWidget {
   static const routePath = '/jobs/detail';
@@ -55,12 +55,11 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   @override
   Widget build(BuildContext context) {
     // Track live save state from the shared recommendations list
-    final jobsAsync = ref.watch(recommendedJobsProvider);
-    final liveFromList = jobsAsync.asData?.value.firstWhere(
-          (j) => j.id == widget.job.id,
-          orElse: () => widget.job,
-        ) ??
-        widget.job;
+    final state = ref.watch(recommendedJobsProvider);
+    final liveFromList = state.items.firstWhere(
+      (j) => j.id == widget.job.id,
+      orElse: () => widget.job,
+    );
 
     final j = _detailJob ?? widget.job;
     // Detail API does not include company_logo — fall back to recommendation's logo
@@ -72,7 +71,44 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
+      appBar: AppHeader(
+        title: 'Job Detail',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.flag_outlined,
+                size: 22, color: AppColors.black87),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: const Icon(Icons.share_outlined,
+                size: 22, color: AppColors.black87),
+            onPressed: () {},
+          ),
+          IconButton(
+            icon: Icon(
+              _isFollowed
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              size: 22,
+              color: _isFollowed ? AppColors.primary : AppColors.black87,
+            ),
+            onPressed: () => setState(() => _isFollowed = !_isFollowed),
+          ),
+          IconButton(
+            icon: Icon(
+              isSaved ? Icons.bookmark : Icons.bookmark_border,
+              size: 22,
+              color: isSaved ? AppColors.primaryDark : AppColors.black87,
+            ),
+            onPressed: () => ref
+                .read(recommendedJobsProvider.notifier)
+                .toggleSave(liveFromList.id),
+          ),
+        ],
+        showBell: false,
+      ),
       body: SafeArea(
+        top: false,
         child: Stack(
           children: [
             Column(
@@ -86,12 +122,10 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                 Expanded(
                   child: SingleChildScrollView(
                     // Extra bottom padding so content clears the floating button
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 100),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildTopBar(context, liveFromList, isSaved),
-                      const SizedBox(height: 24),
                       if (j.categoryName != null) ...[
                         _CategoryChip(category: j.categoryName!),
                         const SizedBox(height: 12),
@@ -186,58 +220,6 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       j.salaryMin != null ||
       j.salaryMax != null ||
       (j.applicantCount != null && j.applicantCount! > 0);
-
-  Widget _buildTopBar(
-      BuildContext context, JobModel liveJob, bool isSaved) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        GestureDetector(
-          onTap: () => context.pop(),
-          child: const Row(
-            children: [
-              Icon(Icons.arrow_back, size: 20, color: AppColors.black87),
-              SizedBox(width: 8),
-              Text('Detail Job',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w400,
-                      color: AppColors.black87)),
-            ],
-          ),
-        ),
-        Row(
-          children: [
-            const Icon(Icons.flag_outlined, size: 22, color: AppColors.black87),
-            const SizedBox(width: 16),
-            const Icon(Icons.share_outlined, size: 22, color: AppColors.black87),
-            const SizedBox(width: 16),
-            GestureDetector(
-              onTap: () => setState(() => _isFollowed = !_isFollowed),
-              child: Icon(
-                _isFollowed
-                    ? Icons.notifications_rounded
-                    : Icons.notifications_none_rounded,
-                size: 22,
-                color: _isFollowed ? AppColors.primary : AppColors.black87,
-              ),
-            ),
-            const SizedBox(width: 16),
-            GestureDetector(
-              onTap: () => ref
-                  .read(recommendedJobsProvider.notifier)
-                  .toggleSave(liveJob.id),
-              child: Icon(
-                isSaved ? Icons.bookmark : Icons.bookmark_border,
-                size: 22,
-                color: isSaved ? AppColors.primaryDark : AppColors.black87,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
   Widget _buildCompanyRow(JobModel j, String? logoUrl) {
     return Row(

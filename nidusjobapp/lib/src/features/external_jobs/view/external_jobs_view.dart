@@ -1,74 +1,130 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class ExternalJobsView extends ConsumerWidget {
+class ExternalJobsView extends ConsumerStatefulWidget {
   const ExternalJobsView({super.key});
 
   static const routePath = '/jobs/external';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final jobsAsync = ref.watch(externalJobsProvider);
+  ConsumerState<ExternalJobsView> createState() => _ExternalJobsViewState();
+}
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: AppColors.black87),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'External Jobs',
-          style: TextStyle(
-              color: AppColors.black87,
-              fontSize: 18,
-              fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: jobsAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (_, _) => Center(
-          child: Text('Something went wrong',
-              style: TextStyle(color: AppColors.grey600)),
-        ),
-        data: (jobs) => jobs.isEmpty
-            ? const _EmptyState()
-            : RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () =>
-                    ref.refresh(externalJobsProvider.future),
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
-                  itemCount: jobs.length,
-                  itemBuilder: (ctx, i) => _ExternalJobCard(
-                    job: jobs[i],
-                    onTap: () => _openUrl(context, jobs[i].originalJobUrl),
-                  ),
-                ),
-              ),
-      ),
-    );
+class _ExternalJobsViewState extends ConsumerState<ExternalJobsView> {
+  final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollCtrl.addListener(_onScroll);
   }
 
-  Future<void> _openUrl(BuildContext context, String url) async {
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _scrollCtrl.dispose();
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollCtrl.position.pixels >=
+        _scrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(externalJobsProvider.notifier).loadMore();
+    }
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      ref.read(externalJobsProvider.notifier).setSearch(value.trim());
+    });
+  }
+
+  Future<void> _openUrl(String url) async {
     final uri = Uri.tryParse(url);
     if (uri == null) return;
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (context.mounted) {
+    } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not open the link')),
       );
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(externalJobsProvider);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
+      appBar: SearchAppHeader(
+        title: 'External Jobs',
+        hintText: 'Search external jobs…',
+        controller: _searchCtrl,
+        onChanged: _onSearchChanged,
+        onClear: () {
+          _searchCtrl.clear();
+          ref.read(externalJobsProvider.notifier).setSearch('');
+        },
+      ),
+      body: _buildBody(state),
+    );
+  }
+
+  Widget _buildBody(BackendPaginatedState<ExternalJobModel> state) {
+    if (state.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+    if (state.error != null && state.items.isEmpty) {
+      return _ErrorState(
+        message: state.error!,
+        onRetry: () => ref.read(externalJobsProvider.notifier).refresh(),
+      );
+    }
+    if (state.items.isEmpty) {
+      return state.search.isEmpty
+          ? const _EmptyState()
+          : _NoResultsState(query: state.search);
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => ref.read(externalJobsProvider.notifier).refresh(),
+      child: ListView.builder(
+        controller: _scrollCtrl,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
+        itemBuilder: (ctx, i) {
+          if (i == state.items.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.primary, strokeWidth: 2),
+              ),
+            );
+          }
+          return _ExternalJobCard(
+            job: state.items[i],
+            onTap: () => _openUrl(state.items[i].originalJobUrl),
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -231,7 +287,7 @@ class _ExternalBadge extends StatelessWidget {
   }
 }
 
-// ── Empty state ───────────────────────────────────────────────────────────────
+// ── State widgets ────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
@@ -260,6 +316,70 @@ class _EmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NoResultsState extends StatelessWidget {
+  final String query;
+  const _NoResultsState({required this.query});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off_rounded,
+                size: 56, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              'No results for "$query"',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.grey600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Try a different search term.',
+              style: TextStyle(fontSize: 13, color: AppColors.grey400),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _ErrorState({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: AppColors.grey500),
+            ),
+            const SizedBox(height: 20),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

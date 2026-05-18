@@ -2,41 +2,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 
-class RecommendedJobsNotifier extends AsyncNotifier<List<JobModel>> {
+class RecommendedJobsNotifier extends BackendPaginatedNotifier<JobModel> {
   late JobRepository _repo;
 
   @override
-  Future<List<JobModel>> build() async {
+  void init() {
     _repo = JobRepository(dio: ref.read(dioProvider));
-    final result = await _repo.getRecommendedJobs();
-    return result.fold((_) => [], (list) => list);
   }
 
+  @override
+  Future<({List<JobModel> items, bool hasMore})> fetchPage({
+    required int page,
+    String? search,
+    String? filter,
+  }) async {
+    final result = await _repo.getRecommendedJobs(search: search, page: page);
+    return result.fold(
+      (f) => throw f.message,
+      (r) => (items: r.jobs, hasMore: r.hasMore),
+    );
+  }
+
+  /// Optimistic toggle. Reverts on failure.
   Future<void> toggleSave(String jobId) async {
-    // Optimistic update
-    final list = state.asData?.value ?? [];
-    state = AsyncData(list.map((j) {
+    final flipped = state.items.map((j) {
       if (j.id == jobId) j.isSaved = !j.isSaved;
       return j;
-    }).toList());
-
-    // Persist to backend — revert flag on failure
+    }).toList();
+    replaceItems(flipped);
     final result = await _repo.toggleSaveJob(jobId);
     result.fold(
       (_) {
-        final current = state.asData?.value ?? [];
-        state = AsyncData(current.map((j) {
+        final reverted = state.items.map((j) {
           if (j.id == jobId) j.isSaved = !j.isSaved;
           return j;
-        }).toList());
+        }).toList();
+        replaceItems(reverted);
       },
       (_) {},
     );
   }
 }
 
-final recommendedJobsProvider =
-    AsyncNotifierProvider<RecommendedJobsNotifier, List<JobModel>>(
-  RecommendedJobsNotifier.new,
-);
+final recommendedJobsProvider = NotifierProvider<RecommendedJobsNotifier,
+    BackendPaginatedState<JobModel>>(RecommendedJobsNotifier.new);

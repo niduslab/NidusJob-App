@@ -20,7 +20,6 @@ import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dar
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
-import 'package:nidusjob_mobile/src/widgets/floating_nav_bar.dart';
 
 class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
@@ -65,7 +64,6 @@ class _FeedViewState extends ConsumerState<FeedView> {
     return Scaffold(
       backgroundColor: Colors.white,
       extendBody: true,
-      bottomNavigationBar: const SafeArea(child: FloatingNavBar(currentIndex: 0)),
       body: NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (n is ScrollUpdateNotification) {
@@ -1022,58 +1020,54 @@ class _ActionItem extends StatelessWidget {
 class _RecommendedSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final jobsAsync = ref.watch(recommendedJobsProvider);
+    final state = ref.watch(recommendedJobsProvider);
+    final jobs = state.items;
+    if (state.isLoading || jobs.isEmpty) return const SizedBox.shrink();
 
-    return jobsAsync.maybeWhen(
-      orElse: () => const SizedBox.shrink(),
-      data: (jobs) {
-        if (jobs.isEmpty) return const SizedBox.shrink();
-        return Builder(builder: (ctx) {
-          final size = MediaQuery.sizeOf(ctx);
-          final cardW = (size.width * 0.68).clamp(200.0, 270.0);
-          final cardH = (size.height * 0.28).clamp(100.0, 245.0);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Builder(builder: (ctx) {
+      final size = MediaQuery.sizeOf(ctx);
+      final cardW = (size.width * 0.68).clamp(200.0, 270.0);
+      final cardH = (size.height * 0.28).clamp(100.0, 245.0);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Recommended for You',
-                      style: AppTextStyles.heading2),
-                  GestureDetector(
-                    onTap: () => context.push(RecommendedJobsView.routePath),
-                    child: Text('See All',
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.grey500)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: cardH,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  itemCount: jobs.length,
-                  itemBuilder: (ctx, i) => _FeedJobCard(
-                    job: jobs[i],
-                    ref: ref,
-                    cardWidth: cardW,
-                    cardHeight: cardH,
-                    onTap: () => context.push(
-                      JobDetailView.routePath,
-                      extra: jobs[i],
-                    ),
-                  ),
-                ),
+              const Text('Recommended for You',
+                  style: AppTextStyles.heading2),
+              GestureDetector(
+                onTap: () => context.push(RecommendedJobsView.routePath),
+                child: Text('See All',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.grey500)),
               ),
             ],
-          );
-        });
-      },
-    );
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: cardH,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: jobs.length,
+              itemBuilder: (ctx, i) => _FeedJobCard(
+                job: jobs[i],
+                ref: ref,
+                cardWidth: cardW,
+                cardHeight: cardH,
+                onTap: () => context.push(
+                  JobDetailView.routePath,
+                  extra: jobs[i],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 
