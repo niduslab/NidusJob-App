@@ -20,6 +20,9 @@ import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/widgets/main_shell.dart';
 
@@ -120,6 +123,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ExternalJobsView.routePath,
         builder: (ctx, _) => const ExternalJobsView(),
+      ),
+      GoRoute(
+        path: CompaniesView.routePath,
+        builder: (ctx, _) => const CompaniesView(),
+      ),
+      GoRoute(
+        path: CompanyDetailView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! CompanyModel ? CompaniesView.routePath : null,
+        builder: (ctx, state) =>
+            CompanyDetailView(company: state.extra as CompanyModel),
       ),
       GoRoute(
         path: TermsView.routePath,

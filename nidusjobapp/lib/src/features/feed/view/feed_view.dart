@@ -18,6 +18,10 @@ import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
+import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
+import 'package:nidusjob_mobile/src/features/companies/provider/company_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
 
@@ -405,6 +409,9 @@ class _FeedViewState extends ConsumerState<FeedView> {
                         // ── Recommended for You section ──
                         const SizedBox(height: 32),
                         _RecommendedSection(),
+                        // ── Companies Hiring Now ──
+                        const SizedBox(height: 32),
+                        const _CompaniesHiringSection(),
                       ],
                     ),
                   ),
@@ -1414,6 +1421,174 @@ class _SkeletonCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
         ),
+      ),
+    );
+  }
+}
+
+// ── Companies Hiring Now (feed section) ──────────────────────────────────────
+
+class _CompaniesHiringSection extends ConsumerWidget {
+  const _CompaniesHiringSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(companiesPreviewProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Companies Hiring Now',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+            GestureDetector(
+              onTap: () => context.push(CompaniesView.routePath),
+              child: Text(
+                'See All',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade500,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        async.when(
+          loading: () => SizedBox(
+            height: 110,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: 5,
+              itemBuilder: (context, index) => _CompanyCardSkeleton(),
+            ),
+          ),
+          error: (e, s) => const SizedBox.shrink(),
+          data: (companies) => companies.isEmpty
+              ? const SizedBox.shrink()
+              : SizedBox(
+                  height: 110,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    itemCount: companies.length,
+                    itemBuilder: (context, index) {
+                      final company = companies[index];
+                      return _CompanyFeedCard(
+                        company: company,
+                        onTap: () => context.push(
+                          CompanyDetailView.routePath,
+                          extra: company,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompanyFeedCard extends StatelessWidget {
+  final CompanyModel company;
+  final VoidCallback onTap;
+
+  const _CompanyFeedCard({required this.company, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 125,
+        margin: const EdgeInsets.only(right: 16),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: company.logoUrl != null
+                    ? Image.network(
+                        company.logoUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (ctx, e, s) => _fallback(company.name),
+                      )
+                    : _fallback(company.name),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              company.name,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (company.openPositions > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                '${company.openPositions} jobs',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fallback(String name) => Center(
+        child: Text(
+          name.isNotEmpty ? name[0].toUpperCase() : 'C',
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: AppColors.primaryDark,
+          ),
+        ),
+      );
+}
+
+class _CompanyCardSkeleton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 125,
+      margin: const EdgeInsets.only(right: 16),
+      decoration: BoxDecoration(
+        color: AppColors.grey100,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200, width: 1.5),
       ),
     );
   }
