@@ -1,36 +1,36 @@
 class CompletionSection {
   final String key;
   final String label;
-  final int score;
-  final int max;
-  final int percentage;
+  final int? score;
+  final int? max;
+  final int? percentage;
 
   const CompletionSection({
     required this.key,
     required this.label,
-    required this.score,
-    required this.max,
-    required this.percentage,
+    this.score,
+    this.max,
+    this.percentage,
   });
 
   factory CompletionSection.fromEntry(String key, Map<String, dynamic> json) =>
       CompletionSection(
         key: key,
         label: json['label'] as String? ?? key,
-        score: (json['score'] as num?)?.toInt() ?? 0,
-        max: (json['max'] as num?)?.toInt() ?? 0,
-        percentage: (json['percentage'] as num?)?.toInt() ?? 0,
+        score: (json['score'] as num?)?.toInt(),
+        max: (json['max'] as num?)?.toInt(),
+        percentage: (json['percentage'] as num?)?.toInt(),
       );
 
-  bool get isComplete => percentage >= 100;
+  bool get isComplete => percentage != null && percentage! >= 100;
 }
 
 class CompletionBreakdown {
-  final int totalCompletion;
+  final int? totalCompletion;
   final List<CompletionSection> sections;
 
   const CompletionBreakdown({
-    required this.totalCompletion,
+    this.totalCompletion,
     required this.sections,
   });
 
@@ -41,7 +41,7 @@ class CompletionBreakdown {
             e.key, e.value as Map<String, dynamic>))
         .toList();
     return CompletionBreakdown(
-      totalCompletion: (json['total_completion'] as num?)?.toInt() ?? 0,
+      totalCompletion: (json['total_completion'] as num?)?.toInt(),
       sections: sections,
     );
   }

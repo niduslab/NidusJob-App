@@ -25,6 +25,30 @@ class RecommendedJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     );
   }
 
+  /// Submits an application. Returns null on success, error message on failure.
+  /// Marks isApplied = true in the list on success.
+  Future<String?> applyToJob({
+    required String jobId,
+    int? resumeId,
+    String? coverLetter,
+  }) async {
+    final result = await _repo.applyForJob(
+      jobId: jobId,
+      resumeId: resumeId,
+      coverLetter: coverLetter,
+    );
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        replaceItems(state.items.map((j) {
+          if (j.id == jobId) j.isApplied = true;
+          return j;
+        }).toList());
+        return null;
+      },
+    );
+  }
+
   /// Optimistic toggle. Reverts on failure.
   Future<void> toggleSave(String jobId) async {
     final flipped = state.items.map((j) {

@@ -8,6 +8,7 @@ import 'package:nidusjob_mobile/src/features/applications/model/application_mode
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/utils/shimmer_utils.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
@@ -30,6 +31,9 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(applicationsProvider.notifier).refresh();
+    });
   }
 
   @override
@@ -87,8 +91,11 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView> {
       ),
       body: Column(
         children: [
-          // Filter tabs only useful if the user has any applications at all.
-          if (totalAll > 0)
+          // Show tabs if data is loaded and user has applications,
+          // or show shimmer while loading to avoid showing 0 counts.
+          if (state.isLoading && state.items.isEmpty && totalAll == 0)
+            const _LoadingFilterTabs()
+          else if (totalAll > 0)
             _FilterTabs(
               activeFilter: state.filter,
               counts: counts,
@@ -534,6 +541,40 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 20),
             TextButton(onPressed: onRetry, child: const Text('Retry')),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingFilterTabs extends StatelessWidget {
+  const _LoadingFilterTabs();
+
+  @override
+  Widget build(BuildContext context) {
+    return ShimmerUtils.buildShimmer(
+      child: Container(
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: List.generate(
+              4,
+              (i) => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Container(
+                  width: 80,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.grey[300],
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

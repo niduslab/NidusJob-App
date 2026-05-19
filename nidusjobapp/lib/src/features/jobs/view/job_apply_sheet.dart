@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 
@@ -38,6 +39,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   ResumeModel? _selectedResume;
   _CoverChoice _coverChoice = _CoverChoice.skip;
   final _coverController = TextEditingController();
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -61,16 +63,50 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     if (_step > 0) setState(() => _step--);
   }
 
-  void _submit() {
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Application submitted successfully!'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+
+    final resumeId = _resumeChoice == _ResumeChoice.saved
+        ? _selectedResume?.id
+        : null;
+    final coverLetter = _coverChoice == _CoverChoice.manual
+        ? _coverController.text.trim()
+        : null;
+
+    final error = await ref
+        .read(recommendedJobsProvider.notifier)
+        .applyToJob(
+          jobId: widget.job.id,
+          resumeId: resumeId,
+          coverLetter: coverLetter,
+        );
+
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (error == null) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Application submitted successfully!'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.primary,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.error,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
   }
 
   @override
@@ -148,6 +184,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
             _BottomBar(
               step: _step,
               canProceed: _canProceed,
+              isLoading: _submitting,
               onBack: _step > 0 ? _back : null,
               onNext: _step < 2 ? (_canProceed ? _next : null) : null,
               onSubmit: _step == 2 ? _submit : null,
@@ -1044,13 +1081,15 @@ class _ReviewRow extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   final int step;
   final bool canProceed;
+  final bool isLoading;
   final VoidCallback? onBack;
   final VoidCallback? onNext;
-  final VoidCallback? onSubmit;
+  final Future<void> Function()? onSubmit;
 
   const _BottomBar({
     required this.step,
     required this.canProceed,
+    this.isLoading = false,
     this.onBack,
     this.onNext,
     this.onSubmit,
@@ -1138,37 +1177,50 @@ class _BottomBar extends StatelessWidget {
               )
             else
               GestureDetector(
-                onTap: onSubmit,
-                child: Container(
+                onTap: isLoading ? null : onSubmit,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(
                       horizontal: 28, vertical: 14),
                   decoration: BoxDecoration(
                     color: AppColors.primaryDark,
                     borderRadius: BorderRadius.circular(40),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryDark.withValues(alpha: 0.28),
-                        blurRadius: 18,
-                        offset: const Offset(0, 7),
-                      ),
-                    ],
+                    boxShadow: isLoading
+                        ? []
+                        : [
+                            BoxShadow(
+                              color:
+                                  AppColors.primaryDark.withValues(alpha: 0.28),
+                              blurRadius: 18,
+                              offset: const Offset(0, 7),
+                            ),
+                          ],
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Submit Application',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Submit Application',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.check_circle_outline_rounded,
+                                size: 16, color: Colors.white),
+                          ],
                         ),
-                      ),
-                      SizedBox(width: 8),
-                      Icon(Icons.check_circle_outline_rounded,
-                          size: 16, color: Colors.white),
-                    ],
-                  ),
                 ),
               ),
           ],

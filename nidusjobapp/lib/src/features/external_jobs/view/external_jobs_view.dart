@@ -27,6 +27,9 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(externalJobsProvider.notifier).refresh();
+    });
   }
 
   @override

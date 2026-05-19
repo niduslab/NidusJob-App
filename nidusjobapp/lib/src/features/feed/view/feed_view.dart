@@ -24,6 +24,7 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/utils/shimmer_utils.dart';
 
 class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
@@ -49,8 +50,10 @@ class _FeedViewState extends ConsumerState<FeedView> {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
     final profile = ref.watch(profileProvider);
     final profileData = profile.asData?.value;
-    final completionFraction =
-        ((profileData?.profileCompleted ?? 0) / 100.0).clamp(0.0, 1.0);
+    final isProfileLoading = profile.isLoading;
+    final completionFraction = profileData?.profileCompleted != null
+        ? ((profileData!.profileCompleted! / 100.0).clamp(0.0, 1.0))
+        : null;
     final firstName = (profileData?.fullName ?? user?.name ?? '')
         .split(' ')
         .first
@@ -213,6 +216,7 @@ class _FeedViewState extends ConsumerState<FeedView> {
                               children: [
                                 _ProfileRingMenu(
                                   progress: completionFraction,
+                                  isLoading: isProfileLoading,
                                   initial: initial,
                                   photoUrl: profileData?.profileImage,
                                   onTap: () =>
@@ -434,13 +438,15 @@ class _FeedViewState extends ConsumerState<FeedView> {
 // ── Profile ring menu (auto-expanding) ───────────────────────────────────────
 
 class _ProfileRingMenu extends StatefulWidget {
-  final double progress;
+  final double? progress;
+  final bool isLoading;
   final String initial;
   final String? photoUrl;
   final VoidCallback onTap;
 
   const _ProfileRingMenu({
-    required this.progress,
+    this.progress,
+    this.isLoading = false,
     required this.initial,
     this.photoUrl,
     required this.onTap,
@@ -457,7 +463,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
   late AnimationController _expandCtrl;
   late Animation<double> _expandAnim;
 
-  bool get _isComplete => widget.progress >= 1.0;
+  bool get _isComplete => widget.progress != null && widget.progress! >= 1.0;
 
   Widget get _fallbackChild => _isComplete
       ? const Icon(Icons.check_rounded, color: AppColors.primary, size: 20)
@@ -473,13 +479,21 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
     _fillCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1400));
     _fillAnim = CurvedAnimation(parent: _fillCtrl, curve: Curves.easeOutCubic);
-    _fillCtrl.forward();
 
     _expandCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 450));
     _expandAnim =
         CurvedAnimation(parent: _expandCtrl, curve: Curves.easeOutCubic);
 
+    // Only start animations if progress is already available (e.g. hot-reload
+    // or navigating back when provider is already populated).
+    if (widget.progress != null) {
+      _startAnimations();
+    }
+  }
+
+  void _startAnimations() {
+    _fillCtrl.forward(from: 0);
     if (!_isComplete) {
       Future.delayed(const Duration(milliseconds: 800), () async {
         if (!mounted) return;
@@ -492,6 +506,16 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
   }
 
   @override
+  void didUpdateWidget(_ProfileRingMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Transition from loading (null) → loaded: replay animations now that we
+    // have real data to show.
+    if (oldWidget.progress == null && widget.progress != null) {
+      _startAnimations();
+    }
+  }
+
+  @override
   void dispose() {
     _fillCtrl.dispose();
     _expandCtrl.dispose();
@@ -500,6 +524,19 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isLoading || widget.progress == null) {
+      return ShimmerUtils.buildShimmer(
+        child: Container(
+          height: 52,
+          width: 120,
+          decoration: BoxDecoration(
+            color: Colors.grey[300],
+            borderRadius: BorderRadius.circular(26),
+          ),
+        ),
+      );
+    }
+
     return GestureDetector(
       onTap: widget.onTap,
       child: AnimatedBuilder(
@@ -507,7 +544,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
         builder: (context, child) {
           final t = _expandAnim.value;
           final accent = _isComplete ? AppColors.primary : const Color(0xFFFFB84D);
-          final percent = (widget.progress * 100).round();
+          final percent = (widget.progress! * 100).round();
           return Container(
             height: 52,
             padding: EdgeInsets.only(left: t * 16),
@@ -573,7 +610,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
                   height: 52,
                   child: CustomPaint(
                     painter: _RingProgressPainter(
-                      progress: _fillAnim.value * widget.progress,
+                      progress: _fillAnim.value * widget.progress!,
                       ringColor: accent,
                     ),
                     child: Center(
@@ -1041,7 +1078,7 @@ class _RecommendedSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Recommended for You',
+              const Text('Recommended Jobs',
                   style: AppTextStyles.heading2),
               GestureDetector(
                 onTap: () => context.push(RecommendedJobsView.routePath),

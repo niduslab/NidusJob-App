@@ -110,4 +110,34 @@ class JobRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // POST /jobs/applications/apply/  (multipart/form-data)
+  // Returns the new application ID on success.
+  Future<Either<Failure, int>> applyForJob({
+    required String jobId,
+    int? resumeId,
+    String? coverLetter,
+  }) async {
+    try {
+      final fields = <String, dynamic>{'job': jobId};
+      if (resumeId != null) fields['resume_id'] = resumeId;
+      if (coverLetter != null && coverLetter.isNotEmpty) {
+        fields['cover_letter'] = coverLetter;
+      }
+      final resp = await _dio.post(
+        JobEndpoints.apply,
+        data: FormData.fromMap(fields),
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final nested = body['data'];
+      final appId = body['application_id'] ??
+          (nested is Map ? nested['id'] ?? nested['application_id'] : null) ??
+          0;
+      return right(appId as int);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

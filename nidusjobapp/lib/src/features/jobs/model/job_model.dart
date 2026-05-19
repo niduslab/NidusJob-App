@@ -21,7 +21,7 @@ class JobModel {
   final int? matchPercent;
   final int? applicantCount;
   final String? badgeText;
-  final Map<String, double>? scoreBreakdown;
+  final Map<String, double?>? scoreBreakdown;
   final int? numberOfPositions;
   final DateTime? applicationDeadline;
   final int? daysUntilDeadline;
@@ -111,29 +111,26 @@ class JobModel {
     final rawLocation = json['location'] as String? ?? '';
     final workType = _mapWorkType(rawLocation);
 
-    final expMin = json['experience_min'] as int? ?? 0;
-    final expMax = json['experience_max'] as int? ?? 0;
+    final expMin = json['experience_min'] as int?;
+    final expMax = json['experience_max'] as int?;
     final experienceLevel = _buildExperienceLevel(expMin, expMax);
 
-    final matchScore = (json['match_score'] as num?)?.toDouble() ?? 0;
-    final matchPercent = matchScore.round().clamp(0, 100);
+    final matchScore = (json['match_score'] as num?)?.toDouble();
+    final matchPercent = matchScore?.round().clamp(0, 100);
 
     final postedDate =
         DateTime.tryParse(json['posted_date'] as String? ?? '') ??
             DateTime.now();
     final daysAgo = DateTime.now().difference(postedDate).inDays;
     final badgeText =
-        matchScore >= 85 ? 'Hot' : daysAgo <= 3 ? 'New' : null;
+        matchScore != null && matchScore >= 85 ? 'Hot' : daysAgo <= 3 ? 'New' : null;
 
     final rawBreakdown = json['score_breakdown'] as Map<String, dynamic>?;
     final scoreBreakdown = rawBreakdown != null
         ? {
-            'skills_score':
-                (rawBreakdown['skills_score'] as num?)?.toDouble() ?? 0,
-            'education_score':
-                (rawBreakdown['education_score'] as num?)?.toDouble() ?? 0,
-            'experience_score':
-                (rawBreakdown['experience_score'] as num?)?.toDouble() ?? 0,
+            'skills_score': (rawBreakdown['skills_score'] as num?)?.toDouble(),
+            'education_score': (rawBreakdown['education_score'] as num?)?.toDouble(),
+            'experience_score': (rawBreakdown['experience_score'] as num?)?.toDouble(),
           }
         : null;
 
@@ -202,8 +199,8 @@ class JobModel {
     final rawLocation = json['location'] as String? ?? '';
     final workType = _mapWorkType(rawLocation);
 
-    final expMin = json['experience_min'] as int? ?? 0;
-    final expMax = json['experience_max'] as int? ?? 0;
+    final expMin = json['experience_min'] as int?;
+    final expMax = json['experience_max'] as int?;
     final experienceLevel = _buildExperienceLevel(expMin, expMax);
 
     // Salary: API returns "0.00" as string — treat 0 as not disclosed
@@ -441,7 +438,8 @@ class JobModel {
         _ => raw.isNotEmpty ? raw : 'On-site',
       };
 
-  static String _buildExperienceLevel(int min, int max) {
+  static String? _buildExperienceLevel(int? min, int? max) {
+    if (min == null && max == null) return null;
     if (min == 0 && max == 0) return 'Entry Level';
     if (min == 0) return '0–$max Years';
     if (min == max) return '$min Years';

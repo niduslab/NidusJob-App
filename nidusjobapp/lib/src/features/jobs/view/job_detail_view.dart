@@ -522,7 +522,7 @@ class _ApplyButton extends StatelessWidget {
 
 class _MatchInsightCard extends StatelessWidget {
   final int matchPercent;
-  final Map<String, double>? scoreBreakdown;
+  final Map<String, double?>? scoreBreakdown;
 
   const _MatchInsightCard({
     required this.matchPercent,
@@ -538,15 +538,12 @@ class _MatchInsightCard extends StatelessWidget {
             ? 'Good Match'
             : 'Partial Match';
 
-    final skillsPct = scoreBreakdown != null
-        ? scoreBreakdown!['skills_score']!.round()
-        : (matchPercent * 0.90).round();
-    final educationPct = scoreBreakdown != null
-        ? scoreBreakdown!['education_score']!.round()
-        : (matchPercent * 1.05).clamp(0, 100).round();
-    final experiencePct = scoreBreakdown != null
-        ? scoreBreakdown!['experience_score']!.round()
-        : (matchPercent * 0.95).round();
+    final skillsPct = scoreBreakdown?['skills_score']?.round() ??
+        (matchPercent * 0.90).round();
+    final educationPct = scoreBreakdown?['education_score']?.round() ??
+        (matchPercent * 1.05).clamp(0, 100).round();
+    final experiencePct = scoreBreakdown?['experience_score']?.round() ??
+        (matchPercent * 0.95).round();
 
     return Container(
       padding: const EdgeInsets.all(24),

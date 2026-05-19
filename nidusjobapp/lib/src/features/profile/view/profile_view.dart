@@ -21,6 +21,7 @@ import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/utils/shimmer_utils.dart';
 
 const _primary = Color(0xFF2CB977);
 const _primaryDark = Color(0xFF184840);
@@ -160,7 +161,10 @@ class ProfileView extends ConsumerWidget {
               const SizedBox(height: 12),
 
               // ── Profile Completion Card ──
-              _ProfileCompletionCard(profile: profile.asData?.value),
+              _ProfileCompletionCard(
+                profile: profile.asData?.value,
+                isLoading: profile.isLoading,
+              ),
 
               const SizedBox(height: 12),
 
@@ -2421,7 +2425,8 @@ class _AIResumeBannerSectionState
 
 class _ProfileCompletionCard extends StatefulWidget {
   final ProfileModel? profile;
-  const _ProfileCompletionCard({this.profile});
+  final bool isLoading;
+  const _ProfileCompletionCard({this.profile, this.isLoading = false});
 
   @override
   State<_ProfileCompletionCard> createState() => _ProfileCompletionCardState();
@@ -2450,7 +2455,28 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
     );
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
 
-    // Auto-expand after 600ms, stay open 4s, then auto-collapse
+    // Only auto-expand if data is already available when the card first builds
+    // (e.g. hot-reload or navigating back with a warm provider).
+    if (!widget.isLoading && widget.profile != null) {
+      _scheduleAutoExpand();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ProfileCompletionCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Transition from loading/null → data arrived: trigger auto-expand now.
+    if ((oldWidget.isLoading || oldWidget.profile == null) &&
+        !widget.isLoading &&
+        widget.profile != null) {
+      _scheduleAutoExpand();
+    }
+  }
+
+  void _scheduleAutoExpand() {
+    final pct = widget.profile?.profileCompleted;
+    final isComplete = pct != null && pct >= 100;
+    if (isComplete) return;
     Future.delayed(const Duration(milliseconds: 600), () async {
       if (!mounted) return;
       await _ctrl.forward();
@@ -2473,9 +2499,55 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
 
   @override
   Widget build(BuildContext context) {
-    final pct = widget.profile?.profileCompleted ?? 0;
+    final pct = widget.profile?.profileCompleted;
     final breakdown = widget.profile?.completionBreakdown;
-    final isComplete = pct >= 100;
+
+    // Show shimmer while loading
+    if (widget.isLoading || widget.profile == null) {
+      return ShimmerUtils.buildShimmer(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.grey[300],
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 16,
+                      width: 150,
+                      color: Colors.grey[300],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 14,
+                      width: 200,
+                      color: Colors.grey[300],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final isComplete = pct != null && pct >= 100;
     final ringColor = isComplete ? _primary : const Color(0xFFFFB84D);
     final hasBreakdown = breakdown != null && breakdown.sections.isNotEmpty;
 
@@ -2544,12 +2616,12 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                       height: 52,
                       child: CustomPaint(
                         painter: _CompletionRingPainter(
-                          progress: pct / 100.0,
+                          progress: (pct ?? 0) / 100.0,
                           ringColor: ringColor,
                         ),
                         child: Center(
                           child: Text(
-                            '$pct%',
+                            '${pct ?? 0}%',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -2573,7 +2645,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                         borderRadius: BorderRadius.circular(7),
                       ),
                     ),
-                    _AnimatedProgressFill(progress: pct / 100.0),
+                    _AnimatedProgressFill(progress: (pct ?? 0) / 100.0),
                   ],
                 ),
                 // ── Tap hint (collapsed + not complete + has breakdown) ──
@@ -2616,7 +2688,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                           _sectionIcons[s.key] ?? Icons.circle_outlined;
                       final sectionColor = s.isComplete
                           ? _primary
-                          : s.percentage > 0
+                          : s.percentage != null && s.percentage! > 0
                               ? const Color(0xFFFFB84D)
                               : AppColors.grey400;
                       return Padding(
@@ -2660,18 +2732,18 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: s.percentage > 0
+                                            color: s.percentage != null && s.percentage! > 0
                                                 ? const Color(0xFFFFF3E0)
                                                 : AppColors.grey100,
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
                                           child: Text(
-                                            '${s.percentage}%',
+                                            '${s.percentage ?? 0}%',
                                             style: TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
-                                              color: s.percentage > 0
+                                              color: s.percentage != null && s.percentage! > 0
                                                   ? const Color(0xFFE65100)
                                                   : AppColors.grey500,
                                             ),
@@ -2683,7 +2755,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(4),
                                     child: LinearProgressIndicator(
-                                      value: s.percentage / 100.0,
+                                      value: (s.percentage ?? 0) / 100.0,
                                       minHeight: 4,
                                       backgroundColor: AppColors.grey100,
                                       valueColor:

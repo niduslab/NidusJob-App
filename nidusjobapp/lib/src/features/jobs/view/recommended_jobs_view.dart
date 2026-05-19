@@ -29,6 +29,9 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(recommendedJobsProvider.notifier).refresh();
+    });
   }
 
   @override

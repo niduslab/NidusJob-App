@@ -97,6 +97,7 @@ All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a larg
 - Resume management implemented: 3-slot upload, set-primary, delete (live API at `/auth/profile/resumes/`)
 - Resume PDF generation from profile implemented: maps `ProfileModel` + sections (work / education / skills / projects / certifications) to the web's `ResumeData` shape and POSTs to `/ai/resume-builder/generate-pdf/` (returns `application/pdf` bytes). PDF is saved to the OS temp directory and opened via `open_filex`. Entry point: "Build from profile" CTA at the top of `ResumeView`. Provider: `resumePdfProvider` (`AsyncNotifier<void>`). Mapper: `features/resume/repository/resume_pdf_mapper.dart`.
 - Jobs feature fully live — no mock data anywhere (see Jobs Feature section below)
+- Companies feature fully live (see Companies Feature section below)
 - `NetworkRepository` in `network.dart` is an unimplemented skeleton — leave it
 - No tests written yet
 
@@ -146,7 +147,7 @@ Navigation to detail: `context.push(JobDetailView.routePath, extra: job)`. Route
 ### AppColors additions
 `accentLight`, `cardBorder`, `textMuted` added to `lib/src/const/app_colors.dart` to match the UI reference palette.
 
-## Job Application Feature (API Integration — PENDING APPROVAL)
+## Job Application Feature (API Integration — IMPLEMENTED)
 
 ### Endpoints needed (verify with backend before implementing)
 | Action | Expected endpoint | Method | Auth |
@@ -167,9 +168,49 @@ Navigation to detail: `context.push(JobDetailView.routePath, extra: job)`. Route
 ### Response on success
 - `201 Created` → parse `is_applied: true` back into the `JobModel` to update the apply button state
 
-### Integration plan (once approved)
-1. Add `applyToJob(slug, body)` to `JobRepository`
-2. Add `applyToJob` method on `RecommendedJobsNotifier` (or a new `JobApplicationNotifier`)
-3. Wire `_submit()` in `_JobApplySheetState` to call the repository and handle errors
-4. On success: invalidate the job detail so `isApplied` refreshes to `true`
-5. AI generation endpoints are separate flows — implement those only after submit works
+### Implementation notes
+- Endpoint: `POST /jobs/applications/apply/` — multipart/form-data, field `job` = jobId (string int), optional `resume_id` (int), optional `cover_letter` (string)
+- `JobRepository.applyForJob(jobId, resumeId?, coverLetter?)` — returns `Either<Failure, int>` (application ID)
+- `RecommendedJobsNotifier.applyToJob(...)` — returns `String?` (null = success); flips `isApplied = true` in list on success
+- `_JobApplySheetState._submit()` is async; shows spinner in bottom bar while in-flight; on error stays open and shows error SnackBar
+- AI tailored resume and AI cover letter options are UI-only for now — submit goes through without those fields (backend accepts it); implement AI generation endpoints separately
+- `_BottomBar.onSubmit` type changed to `Future<void> Function()?` to accommodate async submit
+
+## Companies Feature
+
+### Overview
+Company listing, search, detail, follow, and save. All endpoints live, full API integration.
+
+- List: `GET /auth/companies/?page=1&search=` → `{success, data:[...], meta:{current_page, page_size, total_pages, total_count, has_next, has_previous}}`
+- Detail: `GET /auth/profile/company/{slug}/` → `{success, data:{...full profile...}}`
+- Toggle save: `POST /auth/profile/saved-companies/toggle/` body: `{company_id: int}` → `{is_saved: bool}`
+- Follow: `POST /auth/companies/{slug}/follow/` — Follow company
+- Unfollow: `DELETE /auth/companies/{slug}/follow/` — Unfollow company
+
+### Files
+| File | Purpose |
+|---|---|
+| `features/companies/model/company_model.dart` | `CompanyModel` (list item), `CompanyProfile` (full detail, extends CompanyModel), `HrContact` |
+| `features/companies/repository/endpoints.dart` | `CompanyEndpoints.list`, `.detail(slug)`, `.toggleSave`, `.follow(slug)` |
+| `features/companies/repository/company_repository.dart` | `getCompanies(search, page)`, `getCompanyDetail(slug)`, `toggleSaveCompany(id)`, `followCompany(slug, follow)` |
+| `features/companies/provider/company_provider.dart` | `companiesProvider` (BackendPaginatedNotifier), `companiesPreviewProvider` (FutureProvider for feed), `CompaniesNotifier.toggleSave` |
+| `features/companies/view/companies_view.dart` | Full-page list with search + infinite scroll, route: `/companies` |
+| `features/companies/view/company_detail_view.dart` | Detail screen with cover banner, About/Jobs tabs, follow/save/share actions, route: `/companies/detail` |
+
+### Routes
+| Route | Extra | Widget |
+|---|---|---|
+| `/companies` | — | `CompaniesView` |
+| `/companies/detail` | `CompanyModel` (required via `extra:`) | `CompanyDetailView` |
+
+Navigation: `context.push(CompanyDetailView.routePath, extra: company)`. Router redirects to `/companies` if extra is not `CompanyModel`.
+
+### Feed integration
+Feed view includes `_CompaniesHiringSection` (uses `companiesPreviewProvider`) — horizontal scroll of company cards, "See All" → CompaniesView, tap card → CompanyDetailView.
+
+### Detail screen notes
+- Detail is fetched in `initState()` (same pattern as JobDetailView)
+- Follow/Save are optimistic — revert on failure
+- Cover image shown if `company_cover_image` present, else gradient banner
+- Tabs: About (stats, mission, description, benefits, achievements, social links) and Jobs (placeholder — open positions from job listings coming later)
+- HTML in `company_description` is stripped to plain text via `_stripHtml()`
