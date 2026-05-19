@@ -1,0 +1,70 @@
+import 'package:dio/dio.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
+import 'package:nidusjob_mobile/src/model/failure.dart';
+import 'package:nidusjob_mobile/src/network/types.dart';
+import 'package:nidusjob_mobile/src/utils/local_errors.dart';
+
+import 'endpoints.dart';
+
+class CompanyRepository {
+  final Dio _dio;
+
+  const CompanyRepository({required Dio dio}) : _dio = dio;
+
+  Future<Either<Failure, ({List<CompanyModel> companies, bool hasMore})>>
+      getCompanies({String? search, int page = 1}) async {
+    try {
+      final params = <String, dynamic>{'page': page};
+      if (search != null && search.isNotEmpty) params['search'] = search;
+      final resp =
+          await _dio.get(CompanyEndpoints.list, queryParameters: params);
+      final body = resp.data as Map<String, dynamic>;
+      final data = (body['data'] as List<dynamic>)
+          .map((e) => CompanyModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      final meta = body['meta'] as Map<String, dynamic>?;
+      final hasMore = meta?['has_next'] as bool? ?? false;
+      return right((companies: data, hasMore: hasMore));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  FutureEither<CompanyProfile> getCompanyDetail(String slug) async {
+    try {
+      final resp = await _dio.get(CompanyEndpoints.detail(slug));
+      final data =
+          (resp.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
+      return right(CompanyProfile.fromJson(data));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  FutureEither<bool> toggleSaveCompany(int companyId) async {
+    try {
+      final resp = await _dio.post(
+        CompanyEndpoints.toggleSave,
+        data: {'company_id': companyId},
+      );
+      final isSaved = resp.data['is_saved'] as bool? ?? false;
+      return right(isSaved);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  FutureEither<bool> followCompany(String slug, {required bool follow}) async {
+    try {
+      if (follow) {
+        await _dio.post(CompanyEndpoints.follow(slug));
+      } else {
+        await _dio.delete(CompanyEndpoints.follow(slug));
+      }
+      return right(follow);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+}

@@ -2,10 +2,14 @@ import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 
 class SignupView extends ConsumerStatefulWidget {
   const SignupView({super.key});
@@ -137,7 +141,13 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
     context.pushReplacement(
       OtpView.routePath,
-      extra: OtpArgs(email: email, purpose: 'registration'),
+      extra: OtpArgs(
+        email: email,
+        purpose: 'registration',
+        // EXPERIMENT: auto_login_post_otp
+        credentials: RedactedString(_passwordController.text),
+        // END EXPERIMENT
+      ),
     );
   }
 
@@ -163,7 +173,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back, color: AppColors.black87),
           onPressed: () => context.pop(),
         ),
       ),
@@ -175,12 +185,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
             children: [
               const Text(
                 'Create Account',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primaryDark,
-                  letterSpacing: -0.5,
-                ),
+                style: AppTextStyles.displayTitle,
               ),
               const SizedBox(height: 8),
               Container(
@@ -217,7 +222,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                 'Let AI find the right job for you.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey.shade600,
+                  color: AppColors.grey600,
                   height: 1.5,
                 ),
               ),
@@ -282,7 +287,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                     setState(() => _passwordVisible = !_passwordVisible),
               ),
               const SizedBox(height: 10),
-              _PasswordRules(
+              PasswordRules(
                 hasMinLength: _hasMinLength,
                 hasUppercase: _hasUppercase,
                 hasLowercase: _hasLowercase,
@@ -320,7 +325,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                         border: Border.all(
                           color: _agreed
                               ? AppColors.primaryDark
-                              : Colors.grey.shade600,
+                              : AppColors.grey600,
                           width: _agreed ? 1.5 : 2.0,
                         ),
                       ),
@@ -336,7 +341,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                       text: TextSpan(
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.grey.shade700,
+                          color: AppColors.grey700,
                           height: 1.5,
                         ),
                         children: [
@@ -344,11 +349,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
-                              onTap: () async {
-                                await launchUrl(
-                                  Uri.parse('https://nidusjob.com/terms'),
-                                );
-                              },
+                              onTap: () => context.push(TermsView.routePath),
                               child: const Text(
                                 'Terms',
                                 style: TextStyle(
@@ -364,11 +365,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
-                              onTap: () async {
-                                await launchUrl(
-                                  Uri.parse('https://nidusjob.com/privacy'),
-                                );
-                              },
+                              onTap: () => context.push(PrivacyPolicyView.routePath),
                               child: const Text(
                                 'Privacy Policy',
                                 style: TextStyle(
@@ -397,7 +394,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                   decoration: BoxDecoration(
                     color: _canSubmit
                         ? AppColors.primaryDark
-                        : Colors.grey.shade300,
+                        : AppColors.grey300,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
@@ -425,18 +422,18 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
               Row(
                 children: [
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Expanded(child: Divider(color: AppColors.grey300)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
                       'Or continue with',
                       style: TextStyle(
-                        color: Colors.grey.shade500,
+                        color: AppColors.grey500,
                         fontSize: 13,
                       ),
                     ),
                   ),
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Expanded(child: Divider(color: AppColors.grey300)),
                 ],
               ),
               const SizedBox(height: 20),
@@ -468,7 +465,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
                   text: TextSpan(
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey.shade700,
+                      color: AppColors.grey700,
                     ),
                     children: [
                       const TextSpan(text: 'Already have an account? '),
@@ -504,10 +501,10 @@ class _SignupViewState extends ConsumerState<SignupView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: focused ? AppColors.primary : Colors.grey.shade200,
+          color: focused ? AppColors.primary : AppColors.grey200,
           width: focused ? 2.0 : 1.5,
         ),
         boxShadow: focused
@@ -554,13 +551,13 @@ class _SignupViewState extends ConsumerState<SignupView> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: focused ? AppColors.primary : Colors.black87,
+                    color: focused ? AppColors.primary : AppColors.black87,
                   ),
                 ),
                 Icon(
                   Icons.arrow_drop_down,
                   size: 16,
-                  color: focused ? AppColors.primary : Colors.grey.shade500,
+                  color: focused ? AppColors.primary : AppColors.grey500,
                 ),
               ],
             ),
@@ -569,7 +566,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
             width: 1,
             height: 24,
             margin: const EdgeInsets.symmetric(horizontal: 10),
-            color: Colors.grey.shade300,
+            color: AppColors.grey300,
           ),
           Expanded(
             child: TextField(
@@ -599,7 +596,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
         style: const TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: Colors.black87,
+          color: AppColors.black87,
         ),
       ),
     );
@@ -616,10 +613,10 @@ class _SignupViewState extends ConsumerState<SignupView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: focused ? AppColors.primary : Colors.grey.shade200,
+          color: focused ? AppColors.primary : AppColors.grey200,
           width: focused ? 2.0 : 1.5,
         ),
         boxShadow: focused
@@ -636,7 +633,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
         children: [
           Icon(
             icon,
-            color: focused ? AppColors.primary : Colors.grey.shade500,
+            color: focused ? AppColors.primary : AppColors.grey500,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -671,10 +668,10 @@ class _SignupViewState extends ConsumerState<SignupView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: focused ? AppColors.primary : Colors.grey.shade200,
+          color: focused ? AppColors.primary : AppColors.grey200,
           width: focused ? 2.0 : 1.5,
         ),
         boxShadow: focused
@@ -691,7 +688,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
         children: [
           Icon(
             Icons.lock_outline,
-            color: focused ? AppColors.primary : Colors.grey.shade500,
+            color: focused ? AppColors.primary : AppColors.grey500,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -714,7 +711,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
             onTap: onToggle,
             child: Icon(
               visible ? Icons.visibility_off : Icons.visibility,
-              color: focused ? AppColors.primary : Colors.grey.shade500,
+              color: focused ? AppColors.primary : AppColors.grey500,
               size: 22,
             ),
           ),
@@ -724,67 +721,6 @@ class _SignupViewState extends ConsumerState<SignupView> {
   }
 }
 
-class _PasswordRules extends StatelessWidget {
-  final bool hasMinLength;
-  final bool hasUppercase;
-  final bool hasLowercase;
-  final bool hasNumber;
-  final bool show;
-
-  const _PasswordRules({
-    required this.hasMinLength,
-    required this.hasUppercase,
-    required this.hasLowercase,
-    required this.hasNumber,
-    required this.show,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (!show) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Rule(label: 'At least 6 characters', met: hasMinLength),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one uppercase letter', met: hasUppercase),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one lowercase letter', met: hasLowercase),
-        const SizedBox(height: 4),
-        _Rule(label: 'At least one number', met: hasNumber),
-      ],
-    );
-  }
-}
-
-class _Rule extends StatelessWidget {
-  final String label;
-  final bool met;
-
-  const _Rule({required this.label, required this.met});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          met ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 14,
-          color: met ? AppColors.primary : Colors.grey.shade400,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: met ? AppColors.primary : Colors.grey.shade500,
-            fontWeight: met ? FontWeight.w600 : FontWeight.normal,
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 class _SocialButton extends StatelessWidget {
   final String label;
@@ -810,7 +746,7 @@ class _SocialButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+          border: Border.all(color: AppColors.grey300, width: 1.5),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -825,12 +761,12 @@ class _SocialButton extends StatelessWidget {
                 ),
               )
             else
-              Icon(icon, size: iconSize, color: Colors.black87),
+              Icon(icon, size: iconSize, color: AppColors.black87),
             const SizedBox(width: 8),
             Text(
               label,
               style: const TextStyle(
-                color: Colors.black87,
+                color: AppColors.black87,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),

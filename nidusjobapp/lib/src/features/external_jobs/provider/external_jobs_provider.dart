@@ -1,0 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/repository/external_jobs_repository.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+
+class ExternalJobsNotifier
+    extends BackendPaginatedNotifier<ExternalJobModel> {
+  late ExternalJobsRepository _repo;
+
+  @override
+  void init() {
+    _repo = ExternalJobsRepository(dio: ref.read(dioProvider));
+  }
+
+  @override
+  Future<({List<ExternalJobModel> items, bool hasMore})> fetchPage({
+    required int page,
+    String? search,
+    String? filter,
+  }) async {
+    final result = await _repo.getExternalJobs(search: search, page: page);
+    return result.fold(
+      (f) => throw f.message,
+      (r) => (items: r.jobs, hasMore: r.hasMore),
+    );
+  }
+}
+
+final externalJobsProvider = NotifierProvider<ExternalJobsNotifier,
+    BackendPaginatedState<ExternalJobModel>>(ExternalJobsNotifier.new);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
@@ -119,19 +120,14 @@ class _LoginViewState extends ConsumerState<LoginView> {
               const SizedBox(height: 80),
               const Text(
                 'Welcome Back',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primaryDark,
-                  letterSpacing: -0.5,
-                ),
+                style: AppTextStyles.displayTitle,
               ),
               const SizedBox(height: 8),
               Text(
                 'Sign in to let AI find your dream job.',
                 style: TextStyle(
                   fontSize: 15,
-                  color: Colors.grey.shade600,
+                  color: AppColors.grey600,
                   height: 1.5,
                 ),
               ),
@@ -143,7 +139,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                 ),
               ),
               const SizedBox(height: 8),
@@ -163,7 +159,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                 ),
               ),
               const SizedBox(height: 8),
@@ -182,7 +178,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     _isPasswordVisible
                         ? Icons.visibility_off
                         : Icons.visibility,
-                    color: Colors.grey.shade500,
+                    color: AppColors.grey500,
                     size: 22,
                   ),
                 ),
@@ -243,18 +239,18 @@ class _LoginViewState extends ConsumerState<LoginView> {
 
               Row(
                 children: [
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Expanded(child: Divider(color: AppColors.grey300)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
                       'Or continue with',
                       style: TextStyle(
-                        color: Colors.grey.shade500,
+                        color: AppColors.grey500,
                         fontSize: 13,
                       ),
                     ),
                   ),
-                  Expanded(child: Divider(color: Colors.grey.shade300)),
+                  Expanded(child: Divider(color: AppColors.grey300)),
                 ],
               ),
               const SizedBox(height: 24),
@@ -307,7 +303,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       text: TextSpan(
                         text: 'Visit Our website ',
                         style: const TextStyle(
-                          color: Colors.black87,
+                          color: AppColors.black87,
                           fontSize: 14,
                         ),
                         children: [
@@ -375,10 +371,10 @@ class _AuthField extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: AppColors.grey50,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: focused ? AppColors.primary : Colors.grey.shade200,
+          color: focused ? AppColors.primary : AppColors.grey200,
           width: focused ? 2.0 : 1.5,
         ),
         boxShadow: focused
@@ -395,7 +391,7 @@ class _AuthField extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: focused ? AppColors.primary : Colors.grey.shade500,
+            color: focused ? AppColors.primary : AppColors.grey500,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -493,7 +489,7 @@ class _SocialButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+          border: Border.all(color: AppColors.grey300, width: 1.5),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -508,12 +504,12 @@ class _SocialButton extends StatelessWidget {
                 ),
               )
             else
-              Icon(icon, size: iconSize, color: Colors.black87),
+              Icon(icon, size: iconSize, color: AppColors.black87),
             const SizedBox(width: 8),
             Text(
               label,
               style: const TextStyle(
-                color: Colors.black87,
+                color: AppColors.black87,
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),

@@ -37,13 +37,22 @@ class ApiError {
         }
       }
 
-      // 2. Title — clean, always human-readable.
       final title = data['title'];
-      if (title is String && title.isNotEmpty) return title;
+      final titleStr = title is String && title.isNotEmpty ? title : null;
 
-      // 3. Detail — only when it is a plain string, not a Python repr.
+      // 2. Extract a specific message from detail (plain string or Python repr).
       final detail = data['detail'];
-      if (detail is String && !_looksLikePythonRepr(detail)) return detail;
+      String? detailMsg;
+      if (detail is String) {
+        detailMsg = _looksLikePythonRepr(detail)
+            ? _extractFromPythonRepr(detail)
+            : detail;
+      }
+
+      // 3. Combine title + detail when both available; otherwise whichever exists.
+      if (titleStr != null && detailMsg != null) return '$titleStr: $detailMsg';
+      if (detailMsg != null) return detailMsg;
+      if (titleStr != null) return titleStr;
     }
 
     // 4. Dio transport-level message (timeout, no route to host, etc.).
@@ -78,4 +87,12 @@ class ApiError {
   // Python ErrorDetail reprs look like "{'field': [ErrorDetail(...)]}".
   static bool _looksLikePythonRepr(String s) =>
       s.startsWith('{') || s.contains('ErrorDetail(');
+
+  // Extracts the first human-readable string from a Python ErrorDetail repr.
+  // e.g. "{'non_field_errors': [ErrorDetail(string='Start date cannot be in the future.', code='invalid')]}"
+  // → "Start date cannot be in the future."
+  static String? _extractFromPythonRepr(String s) {
+    final match = RegExp(r"ErrorDetail\(string='([^']+)'").firstMatch(s);
+    return match?.group(1);
+  }
 }

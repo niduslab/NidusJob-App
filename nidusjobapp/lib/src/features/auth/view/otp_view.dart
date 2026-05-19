@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
@@ -12,7 +13,9 @@ import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart'
 class OtpArgs {
   final String email;
   final String purpose;
-  const OtpArgs({required this.email, required this.purpose});
+  // EXPERIMENT: auto_login_post_otp
+  final RedactedString? credentials;
+  const OtpArgs({required this.email, required this.purpose, this.credentials});
 }
 
 class OtpView extends ConsumerStatefulWidget {
@@ -125,19 +128,43 @@ class _OtpViewState extends ConsumerState<OtpView> {
       purpose: widget.args.purpose,
     );
     if (!mounted) return;
-    setState(() => _loading = false);
 
     if (result.error != null) {
+      setState(() => _loading = false);
       _showError(result.error!);
       return;
     }
 
     if (widget.args.purpose == 'registration') {
+      // EXPERIMENT: auto_login_post_otp — use saved credentials to skip
+      // the manual re-login step. Remove when backend issues a token on
+      // successful OTP verification. See lib/experiment/auto_login_post_otp/README.md
+      final creds = widget.args.credentials;
+      if (creds != null) {
+        final loginResult = await ref.read(authProvider.notifier).login(
+          email: widget.args.email,
+          password: creds.value,
+          // creds.value read once; object goes out of scope after this block
+        );
+        if (!mounted) return;
+        if (loginResult.error != null) {
+          // Auto-login failed — fall back to manual login gracefully
+          setState(() => _loading = false);
+          context.go(LoginView.routePath);
+        }
+        // On success: authProvider state → AsyncData(user), router redirects
+        // automatically to FeedView. No explicit navigation needed.
+        return;
+      }
+      // END EXPERIMENT
+
+      setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Email verified! Please log in.')),
       );
       context.go(LoginView.routePath);
     } else {
+      setState(() => _loading = false);
       final data = result.data ?? {};
       final resetToken =
           (data['data'] as Map<String, dynamic>?)?['reset_token'] as String? ??
@@ -173,12 +200,12 @@ class _OtpViewState extends ConsumerState<OtpView> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
+                    color: AppColors.grey100,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(
                     Icons.arrow_back,
-                    color: Colors.black87,
+                    color: AppColors.black87,
                     size: 20,
                   ),
                 ),
@@ -212,7 +239,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w900,
-                  color: Colors.black87,
+                  color: AppColors.black87,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -221,7 +248,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                 'Enter the 6-digit code sent to ${widget.args.email}',
                 style: TextStyle(
                   fontSize: 15,
-                  color: Colors.grey.shade600,
+                  color: AppColors.grey600,
                   height: 1.5,
                 ),
               ),
@@ -236,12 +263,12 @@ class _OtpViewState extends ConsumerState<OtpView> {
                     width: 45,
                     height: 55,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: AppColors.grey50,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: focused
                             ? AppColors.primary
-                            : Colors.grey.shade200,
+                            : AppColors.grey200,
                         width: focused ? 2.0 : 1.5,
                       ),
                       boxShadow: focused
@@ -288,7 +315,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
                     style: TextStyle(
                       fontSize: 14,
                       color: _remainingSeconds > 0
-                          ? Colors.grey.shade600
+                          ? AppColors.grey600
                           : Colors.red,
                     ),
                   ),
