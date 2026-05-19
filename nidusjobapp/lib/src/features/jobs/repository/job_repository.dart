@@ -77,6 +77,56 @@ class JobRepository {
     }
   }
 
+  // POST /jobs/applications/apply/
+  FutureEither<void> applyToJob({
+    required String jobId,
+    int? resumeId,
+    String? coverLetterText,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'job': int.parse(jobId),
+        if (resumeId != null) 'resume_id': resumeId,
+        if (coverLetterText != null && coverLetterText.isNotEmpty)
+          'cover_letter': coverLetterText,
+      });
+      await _dio.post(JobEndpoints.applyForJob, data: formData);
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/posts/?company_id=&page=
+  Future<Either<Failure, ({List<JobModel> jobs, bool hasMore})>>
+      getJobsByCompany({
+    required int companyId,
+    int page = 1,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        JobEndpoints.allJobs,
+        queryParameters: {'company_id': companyId, 'page': page},
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final data = (body['data'] as List<dynamic>?) ?? [];
+      final pagination = body['pagination'] as Map<String, dynamic>?;
+      final hasMore = pagination?['next'] != null;
+      final jobs = data
+          .cast<Map<String, dynamic>>()
+          .map((j) => JobModel.fromSavedJob(
+              {...j, 'is_saved': (j['is_saved'] as bool?) ?? false}))
+          .toList();
+      return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // POST /ai/jobs/recommend-for-profile/?search=&page=
   // No body required — the backend reads the authenticated user from the cookie.
   // Supports search + page query params; response wraps a DRF pagination

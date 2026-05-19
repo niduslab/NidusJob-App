@@ -54,9 +54,11 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
 
   @override
   Widget build(BuildContext context) {
-    // Track live save state from the shared recommendations list
+    // Track live save state from the shared recommendations list.
+    // .cast<JobModel>() ensures the correct runtime element type even
+    // when the provider is in its initial loading state.
     final state = ref.watch(recommendedJobsProvider);
-    final liveFromList = state.items.firstWhere(
+    final liveFromList = state.items.cast<JobModel>().firstWhere(
       (j) => j.id == widget.job.id,
       orElse: () => widget.job,
     );
@@ -207,7 +209,16 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             child: _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
-              onApply: () => JobApplySheet.show(context, j),
+              onApply: () {
+                JobApplySheet.show(context, j).then((applied) {
+                  if (applied && mounted) {
+                    setState(() => (_detailJob ?? widget.job).isApplied = true);
+                    ref
+                        .read(recommendedJobsProvider.notifier)
+                        .markApplied(widget.job.id);
+                  }
+                });
+              },
             ),
           ),
         ],

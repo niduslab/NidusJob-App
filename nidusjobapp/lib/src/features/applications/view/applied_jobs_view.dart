@@ -30,6 +30,9 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(applicationsProvider.notifier).refresh();
+    });
   }
 
   @override

@@ -2,8 +2,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
 enum _ResumeChoice { none, ai, saved }
 
@@ -14,9 +16,9 @@ class JobApplySheet extends ConsumerStatefulWidget {
 
   const JobApplySheet({super.key, required this.job});
 
-  static Future<void> show(BuildContext context, JobModel job) {
+  static Future<bool> show(BuildContext context, JobModel job) async {
     final container = ProviderScope.containerOf(context);
-    return showModalBottomSheet(
+    final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -26,6 +28,7 @@ class JobApplySheet extends ConsumerStatefulWidget {
         child: JobApplySheet(job: job),
       ),
     );
+    return result ?? false;
   }
 
   @override
@@ -38,6 +41,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   ResumeModel? _selectedResume;
   _CoverChoice _coverChoice = _CoverChoice.skip;
   final _coverController = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -61,15 +65,45 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     if (_step > 0) setState(() => _step--);
   }
 
-  void _submit() {
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Application submitted successfully!'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primary,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+  Future<void> _submit() async {
+    if (_resumeChoice == _ResumeChoice.ai) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('AI resume tailoring is coming soon. Please select a saved resume.'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.grey700,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.applyToJob(
+      jobId: widget.job.id,
+      resumeId: _resumeChoice == _ResumeChoice.saved ? _selectedResume?.id : null,
+      coverLetterText: _coverChoice == _CoverChoice.manual
+          ? _coverController.text.trim()
+          : null,
+    );
+
+    if (!mounted) return;
+
+    result.fold(
+      (failure) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(failure.message),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: Colors.red.shade600,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      },
+      (_) => Navigator.pop(context, true),
     );
   }
 
@@ -94,7 +128,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
             _SheetHeader(
               job: widget.job,
               step: _step,
-              onClose: () => Navigator.pop(ctx),
+              onClose: () => Navigator.pop(ctx, false),
             ),
             const Divider(height: 1, color: Color(0xFFF0F3F8)),
             Expanded(
@@ -148,9 +182,10 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
             _BottomBar(
               step: _step,
               canProceed: _canProceed,
-              onBack: _step > 0 ? _back : null,
+              isSubmitting: _isSubmitting,
+              onBack: _step > 0 && !_isSubmitting ? _back : null,
               onNext: _step < 2 ? (_canProceed ? _next : null) : null,
-              onSubmit: _step == 2 ? _submit : null,
+              onSubmit: _step == 2 && !_isSubmitting ? _submit : null,
             ),
           ],
         ),
@@ -1044,6 +1079,7 @@ class _ReviewRow extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   final int step;
   final bool canProceed;
+  final bool isSubmitting;
   final VoidCallback? onBack;
   final VoidCallback? onNext;
   final VoidCallback? onSubmit;
@@ -1051,6 +1087,7 @@ class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.step,
     required this.canProceed,
+    required this.isSubmitting,
     this.onBack,
     this.onNext,
     this.onSubmit,
@@ -1145,30 +1182,41 @@ class _BottomBar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.primaryDark,
                     borderRadius: BorderRadius.circular(40),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primaryDark.withValues(alpha: 0.28),
-                        blurRadius: 18,
-                        offset: const Offset(0, 7),
-                      ),
-                    ],
+                    boxShadow: isSubmitting
+                        ? []
+                        : [
+                            BoxShadow(
+                              color: AppColors.primaryDark.withValues(alpha: 0.28),
+                              blurRadius: 18,
+                              offset: const Offset(0, 7),
+                            ),
+                          ],
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Submit Application',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                  child: isSubmitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Submit Application',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Icon(Icons.check_circle_outline_rounded,
+                                size: 16, color: Colors.white),
+                          ],
                         ),
-                      ),
-                      SizedBox(width: 8),
-                      Icon(Icons.check_circle_outline_rounded,
-                          size: 16, color: Colors.white),
-                    ],
-                  ),
                 ),
               ),
           ],

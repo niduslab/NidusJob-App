@@ -6,6 +6,10 @@ import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class SettingsView extends ConsumerWidget {
@@ -99,19 +103,46 @@ class SettingsView extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _SectionLabel('Preferences'),
+                _SettingsTile(
+                  icon: Icons.notifications_outlined,
+                  label: 'Notification Settings',
+                  onTap: () =>
+                      context.push(NotificationSettingsView.routePath),
+                ),
+                const SizedBox(height: 24),
+                _SectionLabel('Security'),
+                _SettingsTile(
+                  icon: Icons.lock_outline_rounded,
+                  label: 'Change Password',
+                  onTap: () => context.push(ChangePasswordView.routePath),
+                ),
+                const SizedBox(height: 24),
+                _SectionLabel('Subscription'),
+                _SettingsTile(
+                  icon: Icons.workspace_premium_outlined,
+                  label: 'My Subscription',
+                  onTap: () => context.push(SubscriptionView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Billing History',
+                  onTap: () => context.push(BillingHistoryView.routePath),
+                ),
+                const SizedBox(height: 24),
                 _SectionLabel('Legal'),
-                  _SettingsTile(
-                    icon: Icons.description_outlined,
-                    label: 'Terms of Service',
-                    onTap: () => context.push(TermsView.routePath),
-                  ),
-                  _SettingsTile(
-                    icon: Icons.privacy_tip_outlined,
-                    label: 'Privacy Policy',
-                    onTap: () => context.push(PrivacyPolicyView.routePath),
-                  ),
-                  const SizedBox(height: 24),
-                  _SectionLabel('Account'),
+                _SettingsTile(
+                  icon: Icons.description_outlined,
+                  label: 'Terms of Service',
+                  onTap: () => context.push(TermsView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.privacy_tip_outlined,
+                  label: 'Privacy Policy',
+                  onTap: () => context.push(PrivacyPolicyView.routePath),
+                ),
+                const SizedBox(height: 24),
+                _SectionLabel('Account'),
                 _SettingsTile(
                   icon: Icons.logout_rounded,
                   label: 'Sign Out',

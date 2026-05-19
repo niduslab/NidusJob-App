@@ -28,6 +28,9 @@ class _AllJobsViewState extends ConsumerState<AllJobsView> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(allJobsProvider.notifier).refresh();
+    });
   }
 
   @override

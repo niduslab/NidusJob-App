@@ -28,6 +28,7 @@ flutter pub run build_runner build --delete-conflicting-outputs  # Riverpod code
 | Cookie auth | `cookie_jar` + `dio_cookie_manager` + `path_provider` |
 | Session persistence | `shared_preferences` |
 | Error type | `fpdart` — `Either<Failure, T>` pattern, aliased as `FutureEither<T>` |
+| Loading skeletons | `shimmer ^3.0.0` — `ShimmerUtils` helper at `lib/src/utils/shimmer_utils.dart` |
 
 ## Folder Structure (inside `lib/src/`)
 
@@ -82,6 +83,14 @@ Use `context.go(path)` to replace stack, `context.push(path)` to push onto stack
 ### Error handling
 Repository methods return `FutureEither<T>`. Provider methods unwrap this and return `String?` (null = success, string = error message). Views show errors in a `SnackBar`.
 
+### Loading states & false-data rule
+Never display a default `0` or empty string in place of data that hasn't loaded yet. Use these patterns:
+- **Shimmer skeletons** for cards/sections (use `ShimmerUtils` from `lib/src/utils/shimmer_utils.dart`)
+- **Nullable model fields** — model fields that can be genuinely absent use `int?`/`double?`/`String?`. A `null` field means "not yet available"; `0` means the actual value is zero.
+- **Riverpod `AsyncValue`** — use `profile.isLoading` / `profile.asData?.value` to distinguish loading from loaded-null.
+- **`didUpdateWidget` for animations** — if a widget shows shimmer first and then real content, trigger animations in `didUpdateWidget` (when transitioning from null → non-null data), not in `initState`.
+- **Page refresh on open** — paginated views that are destinations of `context.push(...)` call `ref.read(provider.notifier).refresh()` via `addPostFrameCallback` in `initState()`. This ensures a fresh API call fires every time the page is navigated to, because providers are non-`autoDispose` singletons that only call `build()` once per app session.
+
 ## UI Reference File
 All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a large file containing the complete UI of the app. When implementing or updating any screen, take the relevant UI from this file and incorporate it into the appropriate view file — do not invent layouts from scratch.
 
@@ -93,10 +102,11 @@ All app UI designs are in `NidusJob-App\Extrenal Assets\UI.dart`. This is a larg
 
 ## Current State
 - Auth system fully implemented: register, OTP verify, login, logout, forgot password, reset password, change password
-- Feed screen has: AI resume banner + "Recommended for You" horizontal job card strip (live API)
+- Feed screen has: AI resume banner + "Recommended Jobs" horizontal job card strip (live API)
 - Resume management implemented: 3-slot upload, set-primary, delete (live API at `/auth/profile/resumes/`)
 - Resume PDF generation from profile implemented: maps `ProfileModel` + sections (work / education / skills / projects / certifications) to the web's `ResumeData` shape and POSTs to `/ai/resume-builder/generate-pdf/` (returns `application/pdf` bytes). PDF is saved to the OS temp directory and opened via `open_filex`. Entry point: "Build from profile" CTA at the top of `ResumeView`. Provider: `resumePdfProvider` (`AsyncNotifier<void>`). Mapper: `features/resume/repository/resume_pdf_mapper.dart`.
 - Jobs feature fully live — no mock data anywhere (see Jobs Feature section below)
+- Loading states: all list/detail pages use Shimmer skeletons while data fetches. Profile ring and completion card show shimmer while `profileProvider` is loading. Page-level providers (`recommendedJobsProvider`, `savedJobsProvider`, `externalJobsProvider`) call `refresh()` via `addPostFrameCallback` in `initState()` so a fresh API call fires every time the page is opened (not just the first time).
 - `NetworkRepository` in `network.dart` is an unimplemented skeleton — leave it
 - No tests written yet
 
@@ -111,6 +121,9 @@ Recommended jobs list + single job detail page. Both endpoints are live and all 
   - Example: "Full-Stack Developer (Laravel/PHP)" in Dhaka with id 149 → `full-stack-developer-laravelphp-dhaka-149`
 - Media base URL: strip `/api/v1` from `_dio.options.baseUrl` → `https://backend.nidusjob.com`
 - Salary is returned as `"0.00"` strings — treat 0.0 as null (not disclosed)
+- `experience_min` / `experience_max` are truly `int?` — `null` means not specified, NOT 0. `_buildExperienceLevel(null, null)` returns `null` (section hidden).
+- `match_score` / `matchPercent` are truly `int?` — `null` means AI hasn't scored this job, NOT 0%. Match Insight card and badge are hidden when null.
+- `scoreBreakdown` values are `Map<String, double?>?` — individual scores can be null; fall back to estimated values in `_MatchInsightCard`.
 
 ### Files
 | File | Purpose |
@@ -146,30 +159,28 @@ Navigation to detail: `context.push(JobDetailView.routePath, extra: job)`. Route
 ### AppColors additions
 `accentLight`, `cardBorder`, `textMuted` added to `lib/src/const/app_colors.dart` to match the UI reference palette.
 
-## Job Application Feature (API Integration — PENDING APPROVAL)
+### Profile completion model — nullable fields
+`CompletionSection.score`, `.max`, `.percentage` and `CompletionBreakdown.totalCompletion` are all `int?`. A `null` value means data hasn't arrived; the UI shows shimmer. `isComplete` on `CompletionSection` is guarded: `percentage != null && percentage! >= 100`.
 
-### Endpoints needed (verify with backend before implementing)
-| Action | Expected endpoint | Method | Auth |
-|---|---|---|---|
-| Submit application | `POST /api/v1/jobs/posts/{slug}/apply/` | POST | cookie |
-| Generate AI tailored resume | `POST /api/v1/ai/resume/tailor/` (TBD) | POST | cookie |
-| Generate AI cover letter | `POST /api/v1/ai/cover-letter/generate/` (TBD) | POST | cookie |
+## Job Application Feature
 
-### Request body for submit application (expected shape — confirm with backend)
-```json
-{
-  "resume_id": 3,          // int, null if AI-generated or not provided
-  "cover_letter_text": "", // string, null if skipped
-  "cover_letter_type": "manual" | "ai" | "skip"
-}
-```
+**Status: Implemented and live.**
 
-### Response on success
-- `201 Created` → parse `is_applied: true` back into the `JobModel` to update the apply button state
+### Submit Application
+- Endpoint: `POST /jobs/applications/apply/`
+- Request: `multipart/form-data` with `job` (int), optional `resume_id` (int), optional `cover_letter` (string)
+- Response: `201 Created` — `{"success": true, "data": {...}}`
+- Full API docs: `docs/api/jobs_apply_api.md`
 
-### Integration plan (once approved)
-1. Add `applyToJob(slug, body)` to `JobRepository`
-2. Add `applyToJob` method on `RecommendedJobsNotifier` (or a new `JobApplicationNotifier`)
-3. Wire `_submit()` in `_JobApplySheetState` to call the repository and handle errors
-4. On success: invalidate the job detail so `isApplied` refreshes to `true`
-5. AI generation endpoints are separate flows — implement those only after submit works
+### Files
+| File | Purpose |
+|---|---|
+| `features/jobs/repository/job_repository.dart` | `applyToJob(jobId, resumeId?, coverLetterText?)` |
+| `features/jobs/view/job_apply_sheet.dart` | 3-step bottom sheet wizard; `_submit()` calls the repo |
+| `features/jobs/view/job_detail_view.dart` | On sheet return `true`: updates local `isApplied` + calls `markApplied` on provider |
+| `features/jobs/provider/job_provider.dart` | `markApplied(jobId)` — updates `isApplied` in the recommendations list |
+
+### AI flows (not yet implemented)
+- AI tailored resume: `POST /ai/resume/tailor/` (TBD)
+- AI cover letter: `POST /ai/cover-letter/generate/` (TBD)
+- Currently shows "coming soon" snackbar when AI option selected in the sheet

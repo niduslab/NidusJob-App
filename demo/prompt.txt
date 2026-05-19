@@ -1,0 +1,78 @@
+ 1. Notifications
+  Component: NotificationPreferencesForm.tsx  
+  API Endpoints:
+   - GET /jobs/notifications/preferences/ (Fetch current settings)
+   - POST /jobs/notifications/preferences/ (Update settings)
+
+  Fields & Logic:
+   - receive_email_notifications: Boolean (Toggle)
+   - receive_push_notifications: Boolean (Toggle)
+   - disallowed_notification_types: Array of strings (List of notification types the user has disabled)
+       - Available Types: new_applicant, application_status_update, application_accepted, application_rejected,
+         interview_scheduled_notification, job_closed, job_deadline_reminder, profile_viewed, recommended_job,
+         discount_coupon.
+   - quiet_hours_enabled: Boolean (Toggle)
+   - quiet_hours_start: String (Time, e.g., "22:00:00")
+   - quiet_hours_end: String (Time, e.g., "07:00:00")
+
+  ---
+
+  2. Password & Security
+  Component: UpdatePassword.tsx
+  API Endpoint:
+   - POST /auth/update-password/
+
+  Fields:
+   - old_password: String
+   - new_password: String
+   - new_password_confirm: String
+
+  ---
+
+  3. Subscription Management
+  Component: SubscriptionManagement.tsx  
+  API Endpoints:
+   - GET /payment/subscription/current/ (Fetch active plan and credits)
+   - POST /payment/subscription/cancel/ (Cancel active subscription with optional reason)
+
+  Key Fields (from CurrentSubscriptionResponse):
+   - Subscription Info: plan.tier_display, status_display, amount_paid, remaining_days, jobs_remaining,
+     plan.job_limit.
+   - Credits Info: 
+       - available_credits (Base AI credits)
+       - skill_gap_analysis (Match analysis)
+       - interview_question_generation_credits (Interview prep)
+       - external_job_save_credits (External saves)
+       - direct_message_credits
+       - job_boost_credits (Employer) or application_boost_credits (Jobseeker)
+
+  ---
+
+  4. Billing and Plans History
+  Component: SubscriptionHistoryTab.tsx  
+  API Endpoints:
+   - GET /payment/history/ (Payment receipts)
+   - GET /payment/subscription/history/ (Plan activity logs)
+
+  Key Fields:
+   - Payment Records: amount, status, payment_purpose, card_issuer, tran_id, created_at.
+   - Subscription Activity: transaction_type_display, from_plan.tier_display, to_plan.tier_display, amount,
+     proration_credit, created_at.
+
+  ---
+
+  Relevant TypeScript Files
+  If you are looking for the exact interfaces and service definitions, check these files:
+
+   - Types/Interfaces:
+       - src/types/notification.ts (Interface NotificationPreferences)
+       - src/types/payment.ts (Interfaces ActiveSubscription, UserCredits, PaymentRecord, SubscriptionTransaction)
+   - Services/API Clients:
+       - src/services/notification/notificationService.ts
+       - src/services/payment/subscriptionPlans.ts
+   - Hooks:
+       - src/hooks/notification/useNotificationQueries.ts
+       - src/hooks/payment/useCurrentSubscription.ts
+       - src/hooks/payment/useCancelSubscription.ts
+       - src/hooks/payment/usePaymentHistory.ts
+       - src/hooks/payment/useSubscriptionHistory.ts

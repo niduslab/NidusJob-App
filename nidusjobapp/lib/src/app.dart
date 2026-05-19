@@ -50,24 +50,28 @@ class _ApplicationsState extends ConsumerState<Applications> {
       ),
       // Global chat bubble — visible on screens without the FloatingNavBar.
       // FloatingNavBar suppresses this and provides the FAB itself at equal spacing.
-      builder: (context, child) => Consumer(
-        builder: (context, ref, _) {
-          final suppress = ref.watch(suppressGlobalChatProvider);
-          // Mirror the same hMargin formula used by FloatingNavBar.
-          final t = (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
-          final hMargin = 40.0 * t;
-          return Stack(
-            children: [
-              child!,
-              if (!suppress)
-                Positioned(
-                  bottom: 24,
-                  right: hMargin,
-                  child: const FloatingChatButton(),
-                ),
-            ],
-          );
-        },
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Consumer(
+          builder: (context, ref, _) {
+            final suppress = ref.watch(suppressGlobalChatProvider);
+            // Mirror the same hMargin formula used by FloatingNavBar.
+            final t =
+                (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
+            final hMargin = 40.0 * t;
+            return Stack(
+              children: [
+                child!,
+                if (!suppress)
+                  Positioned(
+                    bottom: 24,
+                    right: hMargin,
+                    child: const FloatingChatButton(),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

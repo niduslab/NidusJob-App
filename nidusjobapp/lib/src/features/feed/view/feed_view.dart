@@ -406,10 +406,10 @@ class _FeedViewState extends ConsumerState<FeedView> {
                             ),
                           ),
                         ),
-                        // ── Recommended for You section ──
+                        // ── Recommended Jobs section ──
                         const SizedBox(height: 32),
                         _RecommendedSection(),
-                        // ── Companies Hiring Now ──
+                        // ── Hiring Companies ──
                         const SizedBox(height: 32),
                         const _CompaniesHiringSection(),
                       ],
@@ -456,6 +456,11 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
   late Animation<double> _fillAnim;
   late AnimationController _expandCtrl;
   late Animation<double> _expandAnim;
+  // Stable merged listenable — must NOT be created inside build() because a
+  // new _MergingListenable on every build causes AnimatedBuilder to swap
+  // listeners every parent rebuild, which can fire CurvedAnimation
+  // notifications mid-tick and produce a recursive rebuild loop.
+  late final Listenable _mergedAnim;
 
   bool get _isComplete => widget.progress >= 1.0;
 
@@ -480,6 +485,8 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
     _expandAnim =
         CurvedAnimation(parent: _expandCtrl, curve: Curves.easeOutCubic);
 
+    _mergedAnim = Listenable.merge([_fillAnim, _expandAnim]);
+
     if (!_isComplete) {
       Future.delayed(const Duration(milliseconds: 800), () async {
         if (!mounted) return;
@@ -503,7 +510,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
     return GestureDetector(
       onTap: widget.onTap,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_fillAnim, _expandAnim]),
+        animation: _mergedAnim,
         builder: (context, child) {
           final t = _expandAnim.value;
           final accent = _isComplete ? AppColors.primary : const Color(0xFFFFB84D);
@@ -1022,7 +1029,7 @@ class _ActionItem extends StatelessWidget {
   }
 }
 
-// ── Recommended for You section ───────────────────────────────────────────────
+// ── Recommended Jobs section ───────────────────────────────────────────────
 
 class _RecommendedSection extends ConsumerWidget {
   @override
@@ -1041,7 +1048,7 @@ class _RecommendedSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Recommended for You',
+              const Text('Recommended Jobs',
                   style: AppTextStyles.heading2),
               GestureDetector(
                 onTap: () => context.push(RecommendedJobsView.routePath),
@@ -1426,7 +1433,7 @@ class _SkeletonCard extends StatelessWidget {
   }
 }
 
-// ── Companies Hiring Now (feed section) ──────────────────────────────────────
+// ── Hiring Companies (feed section) ──────────────────────────────────────
 
 class _CompaniesHiringSection extends ConsumerWidget {
   const _CompaniesHiringSection();
@@ -1441,12 +1448,14 @@ class _CompaniesHiringSection extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Companies Hiring Now',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+            const Expanded(
+              child: Text(
+                'Hiring Companies',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
               ),
             ),
             GestureDetector(
@@ -1465,7 +1474,7 @@ class _CompaniesHiringSection extends ConsumerWidget {
         const SizedBox(height: 16),
         async.when(
           loading: () => SizedBox(
-            height: 110,
+            height: 120,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: 5,
@@ -1476,7 +1485,7 @@ class _CompaniesHiringSection extends ConsumerWidget {
           data: (companies) => companies.isEmpty
               ? const SizedBox.shrink()
               : SizedBox(
-                  height: 110,
+                  height: 120,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
@@ -1520,6 +1529,7 @@ class _CompanyFeedCard extends StatelessWidget {
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 48,

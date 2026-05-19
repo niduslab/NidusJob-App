@@ -187,7 +187,9 @@ abstract class BackendPaginatedNotifier<T>
   BackendPaginatedState<T> build() {
     init();
     _load(append: false);
-    return BackendPaginatedState<T>(isLoading: true);
+    // Use <T>[] not const [] — const [] has runtime type List<Never>, which
+    // causes runtime type errors on firstWhere(orElse:) at call sites.
+    return BackendPaginatedState<T>(isLoading: true, items: <T>[]);
   }
 
   Future<void> setSearch(String query) async {
@@ -195,7 +197,7 @@ abstract class BackendPaginatedNotifier<T>
     state = state.copyWith(
       search: query,
       isLoading: true,
-      items: const [],
+      items: <T>[],
       hasMore: true,
       error: null,
     );
@@ -207,7 +209,7 @@ abstract class BackendPaginatedNotifier<T>
     state = state.copyWith(
       filter: filter,
       isLoading: true,
-      items: const [],
+      items: <T>[],
       hasMore: true,
       error: null,
     );
@@ -218,7 +220,7 @@ abstract class BackendPaginatedNotifier<T>
     _page = 1;
     state = state.copyWith(
       isLoading: true,
-      items: const [],
+      items: <T>[],
       hasMore: true,
       error: null,
     );
@@ -238,6 +240,11 @@ abstract class BackendPaginatedNotifier<T>
   }
 
   Future<void> _load({required bool append}) async {
+    // Yield one microtask so build() can return and initialize the provider
+    // state before we access `state`. Without this, reading state.search here
+    // throws "Bad state: Tried to read the state of an uninitialized provider"
+    // when _load() is called synchronously from build().
+    await Future<void>.value();
     try {
       final search = state.search.isEmpty ? null : state.search;
       final filter =

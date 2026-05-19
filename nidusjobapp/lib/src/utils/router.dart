@@ -24,6 +24,10 @@ import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/widgets/main_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -142,6 +146,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: PrivacyPolicyView.routePath,
         builder: (ctx, _) => const PrivacyPolicyView(),
+      ),
+      GoRoute(
+        path: ChangePasswordView.routePath,
+        builder: (ctx, _) => const ChangePasswordView(),
+      ),
+      GoRoute(
+        path: NotificationSettingsView.routePath,
+        builder: (ctx, _) => const NotificationSettingsView(),
+      ),
+      GoRoute(
+        path: SubscriptionView.routePath,
+        builder: (ctx, _) => const SubscriptionView(),
+      ),
+      GoRoute(
+        path: BillingHistoryView.routePath,
+        builder: (ctx, _) => const BillingHistoryView(),
       ),
     ],
   );

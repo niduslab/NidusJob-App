@@ -24,6 +24,9 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
   void initState() {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(companiesProvider.notifier).refresh();
+    });
   }
 
   @override

@@ -25,6 +25,14 @@ class RecommendedJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     );
   }
 
+  void markApplied(String jobId) {
+    final updated = state.items.map((j) {
+      if (j.id == jobId) j.isApplied = true;
+      return j;
+    }).toList();
+    replaceItems(updated);
+  }
+
   /// Optimistic toggle. Reverts on failure.
   Future<void> toggleSave(String jobId) async {
     final flipped = state.items.map((j) {

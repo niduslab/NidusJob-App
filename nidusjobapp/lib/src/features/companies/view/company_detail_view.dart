@@ -5,6 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/repository/company_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -616,29 +620,165 @@ class _AboutTab extends StatelessWidget {
 
 // ── Jobs tab ──────────────────────────────────────────────────────────────────
 
-class _JobsTab extends StatelessWidget {
+class _JobsTab extends ConsumerStatefulWidget {
   final int companyId;
 
   const _JobsTab({required this.companyId});
 
   @override
+  ConsumerState<_JobsTab> createState() => _JobsTabState();
+}
+
+class _JobsTabState extends ConsumerState<_JobsTab> {
+  List<JobModel> _jobs = [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  int _page = 1;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchJobs();
+  }
+
+  Future<void> _fetchJobs({bool loadMore = false}) async {
+    if (loadMore) {
+      setState(() => _loadingMore = true);
+    } else {
+      setState(() {
+        _loading = true;
+        _error = null;
+        _page = 1;
+        _jobs = [];
+      });
+    }
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.getJobsByCompany(
+      companyId: widget.companyId,
+      page: _page,
+    );
+    if (!mounted) return;
+    result.fold(
+      (f) => setState(() {
+        _loading = false;
+        _loadingMore = false;
+        _error = f.message;
+      }),
+      (r) => setState(() {
+        _loading = false;
+        _loadingMore = false;
+        _hasMore = r.hasMore;
+        _jobs = loadMore ? [..._jobs, ...r.jobs] : r.jobs;
+      }),
+    );
+  }
+
+  Future<void> _toggleSave(JobModel job) async {
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    setState(() {
+      _jobs = _jobs
+          .map((j) => j.id == job.id ? (j..isSaved = !j.isSaved) : j)
+          .toList();
+    });
+    final result = await repo.toggleSaveJob(job.id);
+    if (!mounted) return;
+    result.fold(
+      (_) => setState(() {
+        _jobs = _jobs
+            .map((j) => j.id == job.id ? (j..isSaved = !j.isSaved) : j)
+            .toList();
+      }),
+      (_) {},
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.work_outline, size: 48, color: AppColors.primary),
-            SizedBox(height: 16),
-            Text(
-              'Open positions will appear here',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, color: Colors.black54),
-            ),
-          ],
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_error != null && _jobs.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.wifi_off_rounded, size: 48, color: Colors.grey.shade400),
+              const SizedBox(height: 16),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14, color: Colors.black54),
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: _fetchJobs,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
-      ),
+      );
+    }
+
+    if (_jobs.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.work_outline, size: 48, color: AppColors.primary),
+              SizedBox(height: 16),
+              Text(
+                'No open positions at this time',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Colors.black54),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      itemCount: _jobs.length + (_hasMore ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == _jobs.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: _loadingMore
+                ? const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.primary),
+                    ),
+                  )
+                : TextButton(
+                    onPressed: () {
+                      _page++;
+                      _fetchJobs(loadMore: true);
+                    },
+                    child: const Text('Load more'),
+                  ),
+          );
+        }
+        final job = _jobs[index];
+        return JobCard(
+          job: job,
+          onTap: () => context.push(JobDetailView.routePath, extra: job),
+          onSave: () => _toggleSave(job),
+        );
+      },
     );
   }
 }
