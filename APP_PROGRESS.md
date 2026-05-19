@@ -1,6 +1,6 @@
-# NidusJob Mobile - Development Progress & Roadmap
+# NidusJob Mobile (Job Seeker) - Development Progress & Roadmap
 
-This document tracks the current status of the NidusJob mobile Flutter application. It mirrors the web platform feature-by-feature and serves as a guide for what has been implemented and what remains.
+This document tracks the current status of the NidusJob mobile Flutter application for job seekers. It mirrors the web job-seeker platform feature-by-feature and serves as a guide for what has been implemented and what remains.
 
 ---
 
@@ -14,7 +14,6 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 | **Job Application** | 90% | Submit wired, AI resume/cover letter pending |
 | **User Settings** | 100% | Notifications, password, subscription, billing |
 | **Chat & Messaging** | 0% | Not started |
-| **Employer Features** | 0% | Not started |
 | **AI Features (Advanced)** | 15% | Resume tailoring & cover letter generation endpoints TBD |
 | **Payment & Credits** | 60% | Subscription view complete, purchase/upgrade flow pending |
 
@@ -185,12 +184,6 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 - [ ] Chat detail view (message thread)
 - [ ] Real-time message sync (WebSocket or polling)
 - [ ] Message notifications
-
-### Employer Features — 0%
-- [ ] Employer dashboard (stats: applications, posts, profile views)
-- [ ] Job posting flow (create, edit, publish, close job)
-- [ ] Applications management (view candidates, move through pipeline, send messages)
-- [ ] Candidate profile view (from employer perspective)
 
 ### Advanced AI Features — 0%
 - [ ] AI Interview Preparation (generate Q&A per job)
