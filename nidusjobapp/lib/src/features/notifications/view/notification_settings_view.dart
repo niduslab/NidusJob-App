@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_preferences_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class NotificationSettingsView extends ConsumerStatefulWidget {
   static const routePath = '/settings/notifications';
@@ -59,16 +60,7 @@ class _NotificationSettingsViewState
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        title: const Text(
-          'Notification Settings',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-      ),
+      appBar: const AppHeader(title: 'Notification Settings', showBell: false),
       body: asyncPrefs.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),

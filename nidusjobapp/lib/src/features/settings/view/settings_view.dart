@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
@@ -20,9 +21,11 @@ class SettingsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
+    final profile = ref.watch(profileProvider).asData?.value;
     final name = user?.name ?? '';
     final email = user?.email ?? '';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+    final imageUrl = profile?.profileImage;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -61,15 +64,32 @@ class SettingsView extends ConsumerWidget {
                       color: AppColors.primary,
                       shape: BoxShape.circle,
                     ),
-                    child: Center(
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    child: ClipOval(
+                      child: imageUrl != null
+                          ? Image.network(
+                              imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                   const SizedBox(width: 14),

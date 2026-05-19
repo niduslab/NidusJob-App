@@ -11,7 +11,7 @@ class PrivacyPolicyView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const AppHeader(title: 'Privacy Policy'),
+      appBar: const AppHeader(title: 'Privacy Policy', showBell: false),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(

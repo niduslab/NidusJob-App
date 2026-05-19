@@ -11,7 +11,7 @@ class TermsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const AppHeader(title: 'Terms & Conditions'),
+      appBar: const AppHeader(title: 'Terms & Conditions', showBell: false),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
