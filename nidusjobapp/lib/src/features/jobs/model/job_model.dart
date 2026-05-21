@@ -406,8 +406,10 @@ class JobModel {
       companyLogoUrl: company['logo_url'] as String? ??
           json['company_logo_url'] as String?,
       location: json['location'] as String? ?? '',
-      workType: json['work_type'] as String?,
-      jobType: json['job_type'] as String? ?? 'Full-time',
+      workType: json['work_type'] != null
+          ? _mapWorkType(json['work_type'] as String)
+          : null,
+      jobType: _mapContractType(json['job_type'] as String? ?? 'full_time'),
       experienceLevel: json['experience_level'] as String?,
       salaryMin: json['salary_min'] as int?,
       salaryMax: json['salary_max'] as int?,
@@ -425,21 +427,31 @@ class JobModel {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  static String _mapContractType(String raw) => switch (raw) {
-        'full_time' => 'Full-time',
-        'part_time' => 'Part-time',
+  static String _mapContractType(String raw) => switch (raw.toLowerCase()) {
+        'full_time' || 'full-time' || 'fulltime' => 'Full-time',
+        'part_time' || 'part-time' || 'parttime' => 'Part-time',
         'internship' => 'Internship',
         'contract' => 'Contract',
         'freelance' => 'Freelance',
-        _ => raw.isNotEmpty ? raw : 'Full-time',
+        'temporary' => 'Temporary',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'Full-time',
       };
 
-  static String _mapWorkType(String raw) => switch (raw) {
-        'onsite' => 'On-site',
+  static String _mapWorkType(String raw) => switch (raw.toLowerCase()) {
+        'onsite' || 'on_site' || 'on-site' => 'On-site',
         'remote' => 'Remote',
         'hybrid' => 'Hybrid',
-        _ => raw.isNotEmpty ? raw : 'On-site',
+        'in_person' || 'in-person' => 'In Person',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'On-site',
       };
+
+  static String _toTitleCase(String raw) => raw
+      .replaceAll('_', ' ')
+      .replaceAll('-', ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 
   static String _buildExperienceLevel(int min, int max) {
     if (min == 0 && max == 0) return 'Entry Level';

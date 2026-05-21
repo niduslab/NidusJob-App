@@ -52,16 +52,24 @@ class ApplicationModel {
     );
   }
 
-  static String _mapJobType(String raw) => switch (raw) {
-        'full_time' => 'Full-time',
-        'part_time' => 'Part-time',
+  static String _mapJobType(String raw) => switch (raw.toLowerCase()) {
+        'full_time' || 'full-time' || 'fulltime' => 'Full-time',
+        'part_time' || 'part-time' || 'parttime' => 'Part-time',
         'internship' => 'Internship',
         'contract' => 'Contract',
         'freelance' => 'Freelance',
-        _ => raw.isNotEmpty
-            ? raw[0].toUpperCase() + raw.substring(1)
-            : 'Full-time',
+        'temporary' => 'Temporary',
+        'in_person' || 'in-person' => 'In Person',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'Full-time',
       };
+
+  static String _toTitleCase(String raw) => raw
+      .replaceAll('_', ' ')
+      .replaceAll('-', ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 
   String get statusLabel => switch (status) {
         'submitted' => 'Submitted',
@@ -70,7 +78,7 @@ class ApplicationModel {
         'accepted' => 'Accepted',
         'rejected' => 'Rejected',
         'withdrawn' => 'Withdrawn',
-        _ => status,
+        _ => _toTitleCase(status),
       };
 
   String get appliedTimeAgo {

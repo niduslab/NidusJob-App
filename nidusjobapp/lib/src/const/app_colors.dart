@@ -35,4 +35,11 @@ class AppColors {
   static const Color error         = Color(0xFFEF4444);
   static const Color errorDark     = Color(0xFFDC2626);
   static const Color errorSurface  = Color(0xFFFEF2F2);
+
+  // ── Boosted / Premium ─────────────────────────────────────────────────────
+  static const Color boostedGold1  = Color(0xFFAE8625);
+  static const Color boostedGold2  = Color(0xFFF7EF8A);
+  static const Color boostedGold3  = Color(0xFFD2AC47);
+  static const Color boostedGold4  = Color(0xFFEDC967);
+  static const Color boostedText   = Color(0xFF6B4E00);
 }

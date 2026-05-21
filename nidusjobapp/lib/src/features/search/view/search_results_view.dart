@@ -434,9 +434,30 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: isBoosted
-            ? const Color(0xFFFFF3E0)
-            : const Color(0xFFE8F7EE),
+        color: isBoosted ? null : const Color(0xFFF3F4F6),
+        gradient: isBoosted
+            ? const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.boostedGold1,
+                  AppColors.boostedGold2,
+                  AppColors.boostedGold3,
+                  AppColors.boostedGold4,
+                ],
+              )
+            : null,
+        border:
+            isBoosted ? Border.all(color: AppColors.boostedGold3) : null,
+        boxShadow: isBoosted
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -444,9 +465,7 @@ class _Badge extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
-          color: isBoosted
-              ? const Color(0xFFE65100)
-              : AppColors.primaryDark,
+          color: isBoosted ? AppColors.boostedText : AppColors.grey600,
         ),
       ),
     );

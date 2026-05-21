@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -29,8 +30,6 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   bool _skillsExpanded = false;
 
   static const int _skillsMax = 8;
-  bool _isFollowed = false;
-
   @override
   void initState() {
     super.initState();
@@ -86,24 +85,24 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
         title: 'Job Detail',
         actions: [
           IconButton(
-            icon: const Icon(Icons.flag_outlined,
-                size: 22, color: AppColors.black87),
-            onPressed: () {},
-          ),
-          IconButton(
             icon: const Icon(Icons.share_outlined,
                 size: 22, color: AppColors.black87),
-            onPressed: () {},
+            onPressed: () {
+              final job = _detailJob ?? widget.job;
+              final slug = job.jobSlug ?? job.id;
+              final url = 'https://nidusjob.com/jobs/$slug';
+              Share.share(url, subject: '${job.title} at ${job.company}');
+            },
           ),
           IconButton(
-            icon: Icon(
-              _isFollowed
-                  ? Icons.notifications_active_rounded
-                  : Icons.notifications_none_rounded,
+            icon: const Icon(
+              Icons.notifications_none_rounded,
               size: 22,
-              color: _isFollowed ? AppColors.primary : AppColors.black87,
+              color: AppColors.black87,
             ),
-            onPressed: () => setState(() => _isFollowed = !_isFollowed),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Notifications coming soon')),
+            ),
           ),
           IconButton(
             icon: Icon(
@@ -489,7 +488,7 @@ class _ApplyButton extends StatelessWidget {
     final String label;
 
     if (isApplied) {
-      bg = AppColors.primary;
+      bg = const Color(0xFFD0D5DD);
       icon = Icons.check_rounded;
       label = 'Applied';
     } else if (!isAccepting) {
@@ -509,26 +508,32 @@ class _ApplyButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(40),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.25),
-              blurRadius: 20,
-              spreadRadius: 2,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          boxShadow: isApplied
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.25),
+                    blurRadius: 20,
+                    spreadRadius: 2,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: isApplied
+                        ? const Color(0xFF6B7280)
+                        : Colors.white,
                     letterSpacing: 0.3)),
             const SizedBox(width: 8),
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon,
+                color: isApplied ? const Color(0xFF6B7280) : Colors.white,
+                size: 20),
           ],
         ),
       ),

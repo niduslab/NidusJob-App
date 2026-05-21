@@ -186,10 +186,10 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
             job: job,
             onTap: () => context.push(JobDetailView.routePath, extra: job),
             onSave: () => _onToggleSave(job.id),
+            showFollow: false,
           );
         },
       ),
     );
   }
 }
-

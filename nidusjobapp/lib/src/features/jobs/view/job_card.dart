@@ -6,12 +6,14 @@ class JobCard extends StatefulWidget {
   final JobModel job;
   final VoidCallback onTap;
   final VoidCallback onSave;
+  final bool showFollow;
 
   const JobCard({
     super.key,
     required this.job,
     required this.onTap,
     required this.onSave,
+    this.showFollow = true,
   });
 
   @override
@@ -23,9 +25,9 @@ class _JobCardState extends State<JobCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isHot = widget.job.badgeText?.toLowerCase() == 'hot';
-    final badgeBg = isHot ? const Color(0xFFFFF0F0) : const Color(0xFFE8F7EE);
-    final badgeFg = isHot ? const Color(0xFFD13030) : AppColors.primaryDark;
+    final isBoosted = widget.job.badgeText?.toLowerCase() == 'boosted';
+    final badgeBg = isBoosted ? null : const Color(0xFFF3F4F6);
+    final badgeFg = isBoosted ? AppColors.boostedText : AppColors.grey600;
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -47,7 +49,7 @@ class _JobCardState extends State<JobCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Row 1: Logo + Title + Badge + Follow + Bookmark ──────
+            // ── Row 1: Logo + Title + Badge + Actions ───────────────
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -91,7 +93,31 @@ class _JobCardState extends State<JobCard> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: badgeBg,
+                          gradient: isBoosted
+                              ? const LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [
+                                    AppColors.boostedGold1,
+                                    AppColors.boostedGold2,
+                                    AppColors.boostedGold3,
+                                    AppColors.boostedGold4,
+                                  ],
+                                )
+                              : null,
                           borderRadius: BorderRadius.circular(20),
+                          border: isBoosted
+                              ? Border.all(color: AppColors.boostedGold3)
+                              : null,
+                          boxShadow: isBoosted
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.12),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ]
+                              : null,
                         ),
                         child: Text(
                           widget.job.badgeText!,
@@ -106,26 +132,28 @@ class _JobCardState extends State<JobCard> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        GestureDetector(
-                          onTap: () => setState(() => _isFollowed = !_isFollowed),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: _isFollowed
-                                  ? const Color(0xFFE8F7EE)
-                                  : const Color(0xFFF5F7FA),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              _isFollowed
-                                  ? Icons.notifications_rounded
-                                  : Icons.notifications_none_rounded,
-                              size: 18,
-                              color: _isFollowed ? AppColors.primaryDark : AppColors.grey400,
+                        if (widget.showFollow) ...[
+                          GestureDetector(
+                            onTap: () => setState(() => _isFollowed = !_isFollowed),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: _isFollowed
+                                    ? const Color(0xFFE8F7EE)
+                                    : const Color(0xFFF5F7FA),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(
+                                _isFollowed
+                                    ? Icons.notifications_rounded
+                                    : Icons.notifications_none_rounded,
+                                size: 18,
+                                color: _isFollowed ? AppColors.primaryDark : AppColors.grey400,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
+                          const SizedBox(width: 6),
+                        ],
                         GestureDetector(
                           onTap: widget.onSave,
                           child: Container(
@@ -285,24 +313,11 @@ class JobTypeChip extends StatelessWidget {
   const JobTypeChip._({required this.label, required this.bg, required this.fg});
 
   factory JobTypeChip.workType(String type) {
-    final (bg, fg) = switch (type) {
-      'Remote' => (const Color(0xFFE8F7EE), const Color(0xFF1B6B45)),
-      'Hybrid' => (const Color(0xFFEBF2FF), const Color(0xFF1A55A3)),
-      _ => (const Color(0xFFF3F4F6), const Color(0xFF4B5563)),
-    };
-    return JobTypeChip._(label: type, bg: bg, fg: fg);
+    return JobTypeChip.neutral(type);
   }
 
   factory JobTypeChip.jobType(String type) {
-    final (bg, fg) = switch (type) {
-      'Full-time' => (const Color(0xFFE8F7EE), AppColors.primaryDark),
-      'Internship' => (const Color(0xFFFFF3E0), const Color(0xFF8B5000)),
-      'Part-time' => (const Color(0xFFFFF3E0), const Color(0xFF8B5000)),
-      'Contract' => (const Color(0xFFF3F0FF), const Color(0xFF5B21B6)),
-      'Freelance' => (const Color(0xFFF3F0FF), const Color(0xFF5B21B6)),
-      _ => (const Color(0xFFF3F4F6), const Color(0xFF4B5563)),
-    };
-    return JobTypeChip._(label: type, bg: bg, fg: fg);
+    return JobTypeChip.neutral(type);
   }
 
   factory JobTypeChip.neutral(String label) => JobTypeChip._(

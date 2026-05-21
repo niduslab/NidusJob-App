@@ -14,6 +14,19 @@ class _SuppressChatNotifier extends Notifier<bool> {
 final suppressGlobalChatProvider =
     NotifierProvider<_SuppressChatNotifier, bool>(_SuppressChatNotifier.new);
 
+/// True once the user is authenticated. Updated by _RouterNotifier so that
+/// the global chat bubble is never shown on auth screens — without watching
+/// authProvider inside MaterialApp.router's builder (which breaks GoRouter).
+class _IsLoggedInForChatNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void setLoggedIn(bool value) => state = value;
+}
+
+final isLoggedInForChatProvider =
+    NotifierProvider<_IsLoggedInForChatNotifier, bool>(
+        _IsLoggedInForChatNotifier.new);
+
 class FloatingChatButton extends StatelessWidget {
   final VoidCallback? onTap;
   const FloatingChatButton({super.key, this.onTap});

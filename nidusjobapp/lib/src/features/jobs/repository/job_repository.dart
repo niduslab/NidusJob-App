@@ -83,14 +83,28 @@ class JobRepository {
   FutureEither<void> applyToJob({
     required String jobId,
     int? resumeId,
+    Uint8List? resumeFileBytes,
+    String? resumeFileName,
     String? coverLetterText,
+    Uint8List? coverLetterFileBytes,
+    String? coverLetterFileName,
   }) async {
     try {
       final formData = FormData.fromMap({
         'job': int.parse(jobId),
         'resume_id': ?resumeId,
+        if (resumeFileBytes != null)
+          'resume_file': MultipartFile.fromBytes(
+            resumeFileBytes,
+            filename: resumeFileName ?? 'resume.pdf',
+          ),
         if (coverLetterText != null && coverLetterText.isNotEmpty)
           'cover_letter': coverLetterText,
+        if (coverLetterFileBytes != null)
+          'cover_letter_file': MultipartFile.fromBytes(
+            coverLetterFileBytes,
+            filename: coverLetterFileName ?? 'cover_letter.pdf',
+          ),
       });
       await _dio.post(JobEndpoints.applyForJob, data: formData);
       return right(null);
@@ -130,12 +144,56 @@ class JobRepository {
   }
 
   // POST /ai/cover-letter/generate-from-profile/
-  // Returns the generated cover letter text.
   FutureEither<String> generateCoverLetter(String jobId) async {
     try {
       final resp = await _dio.post(
         JobEndpoints.generateCoverLetter,
         data: {'job_id': jobId},
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate-from-resume/ — uses primary saved resume
+  FutureEither<String> generateCoverLetterFromPrimary(String jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetterFromPrimary,
+        data: {'job_id': jobId},
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate/ — uses an uploaded resume file
+  FutureEither<String> generateCoverLetterWithFile(
+      String jobId, Uint8List fileBytes, String filename) async {
+    try {
+      final formData = FormData.fromMap({
+        'job_id': jobId,
+        'resume_file': MultipartFile.fromBytes(fileBytes, filename: filename),
+      });
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetterWithFile,
+        data: formData,
       );
       final text = resp.data['cover_letter'] as String?;
       if (text == null || text.trim().isEmpty) {

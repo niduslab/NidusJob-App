@@ -35,6 +35,7 @@ dependencies:
   intl: ^0.20.2
   file_picker: ^8.0.0
   share_plus: ^10.1.4
+  flutter_pdfview: ^1.4.4
   talker_flutter: ^5.0.0-dev.7
   talker_dio_logger: ^5.0.0-dev.7
   talker_riverpod_logger: ^5.0.0-dev.7

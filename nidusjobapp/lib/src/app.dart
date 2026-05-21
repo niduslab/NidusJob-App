@@ -61,6 +61,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
         child: Consumer(
           builder: (context, ref, _) {
             final suppress = ref.watch(suppressGlobalChatProvider);
+            final isLoggedIn = ref.watch(isLoggedInForChatProvider);
             // Mirror the same hMargin formula used by FloatingNavBar.
             final t =
                 (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
@@ -68,7 +69,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
             return Stack(
               children: [
                 child!,
-                if (!suppress)
+                if (isLoggedIn && !suppress)
                   Positioned(
                     bottom: 24,
                     right: hMargin,

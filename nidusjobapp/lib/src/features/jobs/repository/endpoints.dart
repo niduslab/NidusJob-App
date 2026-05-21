@@ -5,6 +5,8 @@ class JobEndpoints {
   static const allJobs = '/jobs/posts/';
   static const applyForJob = '/jobs/applications/apply/';
   static const generateCoverLetter = '/ai/cover-letter/generate-from-profile/';
+  static const generateCoverLetterFromPrimary = '/ai/cover-letter/generate-from-resume/';
+  static const generateCoverLetterWithFile = '/ai/cover-letter/generate/';
   static const generateAiResume = '/ai/resume-builder/generate/';
   static const generateAiResumePdf = '/ai/resume-builder/generate-pdf/';
 }

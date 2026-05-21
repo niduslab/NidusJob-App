@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
+import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
@@ -194,6 +195,12 @@ class _RouterNotifier extends ChangeNotifier {
           !next.isLoading && next.whenOrNull(data: (u) => u) == null;
       if (wasLoggedIn && isNowLoggedOut) {
         invalidateAllUserProviders(_ref);
+      }
+      // Keep the chat button visibility provider in sync so the global FAB
+      // in app.dart can gate on it without watching authProvider directly.
+      if (!next.isLoading) {
+        final loggedIn = next.whenOrNull(data: (u) => u) != null;
+        _ref.read(isLoggedInForChatProvider.notifier).setLoggedIn(loggedIn);
       }
       notifyListeners();
     });
