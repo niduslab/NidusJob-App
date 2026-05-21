@@ -10,6 +10,7 @@ import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart
 import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CompanyDetailView extends ConsumerStatefulWidget {
@@ -54,7 +55,10 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
     final result = await repo.getCompanyDetail(widget.company.slug);
     if (!mounted) return;
     result.fold(
-      (_) => setState(() => _loadingDetail = false),
+      (f) {
+        setState(() => _loadingDetail = false);
+        context.showErrorSnackBar(f.message);
+      },
       (profile) => setState(() {
         _profile = profile;
         _isSaved = profile.isSaved;
@@ -69,8 +73,12 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
     setState(() => _isSaved = !_isSaved);
     final repo = CompanyRepository(dio: ref.read(dioProvider));
     final result = await repo.toggleSaveCompany(widget.company.id);
+    if (!mounted) return;
     result.fold(
-      (_) => setState(() => _isSaved = !_isSaved),
+      (f) {
+        setState(() => _isSaved = !_isSaved);
+        context.showErrorSnackBar(f.message);
+      },
       (_) {},
     );
   }
@@ -86,11 +94,15 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
       widget.company.slug,
       follow: !wasFollowing,
     );
+    if (!mounted) return;
     result.fold(
-      (_) => setState(() {
-        _isFollowing = wasFollowing;
-        _followersCount += wasFollowing ? 1 : -1;
-      }),
+      (f) {
+        setState(() {
+          _isFollowing = wasFollowing;
+          _followersCount += wasFollowing ? 1 : -1;
+        });
+        context.showErrorSnackBar(f.message);
+      },
       (_) {},
     );
   }
@@ -685,11 +697,14 @@ class _JobsTabState extends ConsumerState<_JobsTab> {
     final result = await repo.toggleSaveJob(job.id);
     if (!mounted) return;
     result.fold(
-      (_) => setState(() {
-        _jobs = _jobs
-            .map((j) => j.id == job.id ? (j..isSaved = !j.isSaved) : j)
-            .toList();
-      }),
+      (f) {
+        setState(() {
+          _jobs = _jobs
+              .map((j) => j.id == job.id ? (j..isSaved = !j.isSaved) : j)
+              .toList();
+        });
+        context.showErrorSnackBar(f.message);
+      },
       (_) {},
     );
   }

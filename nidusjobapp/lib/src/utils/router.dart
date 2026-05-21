@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
+import 'package:nidusjob_mobile/src/utils/talker.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
@@ -23,6 +27,7 @@ import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dar
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
@@ -36,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: notifier,
     redirect: notifier.redirect,
     initialLocation: LoginView.routePath,
+    observers: [TalkerRouteObserver(talker)],
     routes: [
       GoRoute(
         path: LoginView.routePath,
@@ -133,6 +139,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (ctx, _) => const CompaniesView(),
       ),
       GoRoute(
+        path: FollowingCompaniesView.routePath,
+        builder: (ctx, _) => const FollowingCompaniesView(),
+      ),
+      GoRoute(
         path: CompanyDetailView.routePath,
         redirect: (ctx, state) =>
             state.extra is! CompanyModel ? CompaniesView.routePath : null,
@@ -163,6 +173,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: BillingHistoryView.routePath,
         builder: (ctx, _) => const BillingHistoryView(),
       ),
+      if (kDebugMode)
+        GoRoute(
+          path: '/debug/logs',
+          builder: (ctx, _) => TalkerScreen(talker: talker),
+        ),
     ],
   );
 });
@@ -171,7 +186,17 @@ class _RouterNotifier extends ChangeNotifier {
   final Ref _ref;
 
   _RouterNotifier(this._ref) {
-    _ref.listen(authProvider, (prev, next) => notifyListeners());
+    _ref.listen(authProvider, (prev, next) {
+      // Safety net: if auth goes to null from a logged-in state via a path
+      // other than logout() (e.g. 401 interceptor), clear stale user data.
+      final wasLoggedIn = prev?.whenOrNull(data: (u) => u) != null;
+      final isNowLoggedOut =
+          !next.isLoading && next.whenOrNull(data: (u) => u) == null;
+      if (wasLoggedIn && isNowLoggedOut) {
+        invalidateAllUserProviders(_ref);
+      }
+      notifyListeners();
+    });
   }
 
   static final _authRoutes = <String>{

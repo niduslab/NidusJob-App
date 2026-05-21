@@ -4,4 +4,7 @@ class JobEndpoints {
   static const toggleSave = '/auth/profile/saved-jobs/toggle/';
   static const allJobs = '/jobs/posts/';
   static const applyForJob = '/jobs/applications/apply/';
+  static const generateCoverLetter = '/ai/cover-letter/generate-from-profile/';
+  static const generateAiResume = '/ai/resume-builder/generate/';
+  static const generateAiResumePdf = '/ai/resume-builder/generate-pdf/';
 }

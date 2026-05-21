@@ -3,6 +3,7 @@ import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -69,6 +70,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     await _repo.logout();
     await GoogleAuthService.signOut();
     await _persist(null);
+    // Clear all cached user data before auth state goes null so the next
+    // user never sees the previous user's data.
+    invalidateAllUserProviders(ref);
     state = const AsyncData(null);
     return null;
   }

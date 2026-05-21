@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class JobDetailView extends ConsumerStatefulWidget {
@@ -44,12 +45,20 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     final result = await repo.getJobDetail(slug);
     if (!mounted) return;
     result.fold(
-      (_) => setState(() => _loadingDetail = false),
+      (f) {
+        setState(() => _loadingDetail = false);
+        context.showErrorSnackBar(f.message);
+      },
       (detail) => setState(() {
         _detailJob = detail;
         _loadingDetail = false;
       }),
     );
+  }
+
+  Future<void> _onToggleSave(String jobId) async {
+    final err = await ref.read(recommendedJobsProvider.notifier).toggleSave(jobId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
   }
 
   @override
@@ -102,9 +111,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               size: 22,
               color: isSaved ? AppColors.primaryDark : AppColors.black87,
             ),
-            onPressed: () => ref
-                .read(recommendedJobsProvider.notifier)
-                .toggleSave(liveFromList.id),
+            onPressed: () => _onToggleSave(liveFromList.id),
           ),
         ],
         showBell: false,

@@ -27,22 +27,23 @@ class CompaniesNotifier extends BackendPaginatedNotifier<CompanyModel> {
     );
   }
 
-  Future<void> toggleSave(int companyId) async {
+  Future<String?> toggleSave(int companyId) async {
     final flipped = state.items.map((c) {
       if (c.id == companyId) c.isSaved = !c.isSaved;
       return c;
     }).toList();
     replaceItems(flipped);
     final result = await _repo.toggleSaveCompany(companyId);
-    result.fold(
-      (_) {
+    return result.fold(
+      (f) {
         final reverted = state.items.map((c) {
           if (c.id == companyId) c.isSaved = !c.isSaved;
           return c;
         }).toList();
         replaceItems(reverted);
+        return f.message;
       },
-      (_) {},
+      (_) => null,
     );
   }
 }

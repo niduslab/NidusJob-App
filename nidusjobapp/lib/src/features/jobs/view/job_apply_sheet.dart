@@ -1,15 +1,18 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/repository/resume_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
 enum _ResumeChoice { none, ai, saved }
 
 enum _CoverChoice { skip, ai, manual }
+
+enum _AiAssetState { idle, loading, done, error }
 
 class JobApplySheet extends ConsumerStatefulWidget {
   final JobModel job;
@@ -43,6 +46,17 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   final _coverController = TextEditingController();
   bool _isSubmitting = false;
 
+  // AI resume state
+  _AiAssetState _aiResumeState = _AiAssetState.idle;
+  int? _aiResumeId;
+  String? _aiResumeError;
+  // Cached from step 1 so a retry after PDF/upload failure skips re-charging the user.
+  Map<String, dynamic>? _aiResumeData;
+
+  // AI cover letter state
+  _AiAssetState _aiCoverState = _AiAssetState.idle;
+  String? _aiCoverError;
+
   @override
   void dispose() {
     _coverController.dispose();
@@ -51,8 +65,16 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
 
   bool get _canProceed {
     if (_step == 0) {
-      return _resumeChoice == _ResumeChoice.ai ||
-          (_resumeChoice == _ResumeChoice.saved && _selectedResume != null);
+      if (_resumeChoice == _ResumeChoice.ai) {
+        return _aiResumeState == _AiAssetState.done && _aiResumeId != null;
+      }
+      return _resumeChoice == _ResumeChoice.saved && _selectedResume != null;
+    }
+    if (_step == 1) {
+      if (_coverChoice == _CoverChoice.ai) {
+        return _aiCoverState == _AiAssetState.done;
+      }
+      return true;
     }
     return true;
   }
@@ -65,28 +87,112 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     if (_step > 0) setState(() => _step--);
   }
 
-  Future<void> _submit() async {
-    if (_resumeChoice == _ResumeChoice.ai) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('AI resume tailoring is coming soon. Please select a saved resume.'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.grey700,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+  Future<void> _generateAiResume() async {
+    setState(() {
+      _aiResumeState = _AiAssetState.loading;
+      _aiResumeError = null;
+    });
+
+    final jobRepo = JobRepository(dio: ref.read(dioProvider));
+
+    // Step 1: generate resume data (consumes AI credit).
+    // Skipped on retry if already cached — avoids double-charging.
+    if (_aiResumeData == null) {
+      final dataResult = await jobRepo.generateResumeData(widget.job.id);
+      if (!mounted) return;
+      final data = dataResult.fold<Map<String, dynamic>?>(
+        (failure) {
+          setState(() {
+            _aiResumeState = _AiAssetState.error;
+            _aiResumeError = failure.message;
+          });
+          return null;
+        },
+        (d) => d,
       );
-      return;
+      if (data == null) return;
+      _aiResumeData = data;
     }
 
+    // Step 2: render PDF from cached data (no credit consumed).
+    final pdfResult = await jobRepo.renderResumePdf(_aiResumeData!);
+    if (!mounted) return;
+
+    await pdfResult.fold(
+      (failure) async {
+        setState(() {
+          _aiResumeState = _AiAssetState.error;
+          _aiResumeError = failure.message;
+        });
+      },
+      (pdfBytes) async {
+        final resumeRepo = ResumeRepository(dio: ref.read(dioProvider));
+        final uploadResult = await resumeRepo.uploadResumeBytesAndGetId(
+          pdfBytes,
+          'ai_resume_job_${widget.job.id}.pdf',
+        );
+        if (!mounted) return;
+        uploadResult.fold(
+          (failure) => setState(() {
+            _aiResumeState = _AiAssetState.error;
+            _aiResumeError = failure.message;
+          }),
+          (resume) {
+            ref.invalidate(resumeProvider); // keep resume list in sync
+            setState(() {
+              _aiResumeState = _AiAssetState.done;
+              _aiResumeId = resume.id;
+            });
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _generateAiCoverLetter() async {
+    setState(() {
+      _aiCoverState = _AiAssetState.loading;
+      _aiCoverError = null;
+    });
+
+    final jobRepo = JobRepository(dio: ref.read(dioProvider));
+    final result = await jobRepo.generateCoverLetter(widget.job.id);
+
+    if (!mounted) return;
+
+    result.fold(
+      (failure) => setState(() {
+        _aiCoverState = _AiAssetState.error;
+        _aiCoverError = failure.message;
+      }),
+      (coverLetter) {
+        _coverController.text = coverLetter;
+        setState(() => _aiCoverState = _AiAssetState.done);
+      },
+    );
+  }
+
+  Future<void> _submit() async {
     setState(() => _isSubmitting = true);
 
     final repo = JobRepository(dio: ref.read(dioProvider));
+
+    final resumeId = _resumeChoice == _ResumeChoice.ai
+        ? _aiResumeId
+        : (_resumeChoice == _ResumeChoice.saved ? _selectedResume?.id : null);
+
+    final String? coverLetter;
+    if (_coverChoice == _CoverChoice.skip) {
+      coverLetter = null;
+    } else {
+      final text = _coverController.text.trim();
+      coverLetter = text.isNotEmpty ? text : null;
+    }
+
     final result = await repo.applyToJob(
       jobId: widget.job.id,
-      resumeId: _resumeChoice == _ResumeChoice.saved ? _selectedResume?.id : null,
-      coverLetterText: _coverChoice == _CoverChoice.manual
-          ? _coverController.text.trim()
-          : null,
+      resumeId: resumeId,
+      coverLetterText: coverLetter,
     );
 
     if (!mounted) return;
@@ -99,7 +205,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
             content: Text(failure.message),
             behavior: SnackBarBehavior.floating,
             backgroundColor: Colors.red.shade600,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
       },
@@ -117,24 +224,30 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       maxChildSize: 0.95,
       snap: true,
       snapSizes: const [0.88, 0.95],
-      builder: (ctx, scrollCtrl) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      builder: (ctx, scrollCtrl) => AnimatedPadding(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
-        child: Column(
-          children: [
-            _Handle(),
-            _SheetHeader(
-              job: widget.job,
-              step: _step,
-              onClose: () => Navigator.pop(ctx, false),
-            ),
-            const Divider(height: 1, color: Color(0xFFF0F3F8)),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+        child: Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              _Handle(),
+              _SheetHeader(
+                job: widget.job,
+                step: _step,
+                onClose: () => Navigator.pop(ctx, false),
+              ),
+              const Divider(height: 1, color: Color(0xFFF0F3F8)),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
                   transitionBuilder: (child, anim) => FadeTransition(
@@ -154,18 +267,26 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                           resumeChoice: _resumeChoice,
                           selectedResume: _selectedResume,
                           resumes: resumes,
+                          aiState: _aiResumeState,
+                          aiError: _aiResumeError,
                           onChoiceChanged: (c) => setState(() {
                             _resumeChoice = c;
-                            if (c != _ResumeChoice.saved) _selectedResume = null;
+                            if (c != _ResumeChoice.saved) {
+                              _selectedResume = null;
+                            }
                           }),
                           onResumeSelected: (r) =>
                               setState(() => _selectedResume = r),
+                          onGenerateAiResume: _generateAiResume,
                         ),
                       1 => _CoverLetterStep(
                           coverChoice: _coverChoice,
                           controller: _coverController,
+                          aiState: _aiCoverState,
+                          aiError: _aiCoverError,
                           onChoiceChanged: (c) =>
                               setState(() => _coverChoice = c),
+                          onGenerateAiCover: _generateAiCoverLetter,
                         ),
                       _ => _ReviewStep(
                           job: widget.job,
@@ -173,6 +294,12 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                           selectedResume: _selectedResume,
                           coverChoice: _coverChoice,
                           coverText: _coverController.text,
+                          resumeIsAiGenerated: _resumeChoice ==
+                                  _ResumeChoice.ai &&
+                              _aiResumeState == _AiAssetState.done,
+                          coverIsAiGenerated: _coverChoice ==
+                                  _CoverChoice.ai &&
+                              _aiCoverState == _AiAssetState.done,
                         ),
                     },
                   ),
@@ -187,7 +314,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
               onNext: _step < 2 ? (_canProceed ? _next : null) : null,
               onSubmit: _step == 2 && !_isSubmitting ? _submit : null,
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -374,15 +502,21 @@ class _ResumeStep extends StatelessWidget {
   final _ResumeChoice resumeChoice;
   final ResumeModel? selectedResume;
   final List<ResumeModel> resumes;
+  final _AiAssetState aiState;
+  final String? aiError;
   final ValueChanged<_ResumeChoice> onChoiceChanged;
   final ValueChanged<ResumeModel> onResumeSelected;
+  final VoidCallback onGenerateAiResume;
 
   const _ResumeStep({
     required this.resumeChoice,
     required this.selectedResume,
     required this.resumes,
+    required this.aiState,
+    required this.aiError,
     required this.onChoiceChanged,
     required this.onResumeSelected,
+    required this.onGenerateAiResume,
   });
 
   @override
@@ -404,14 +538,12 @@ class _ResumeStep extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: AppColors.grey500),
         ),
         const SizedBox(height: 20),
-        _OptionCard(
+        _AiResumeCard(
           selected: resumeChoice == _ResumeChoice.ai,
+          aiState: aiState,
+          aiError: aiError,
           onTap: () => onChoiceChanged(_ResumeChoice.ai),
-          leadingBg: AppColors.primary.withValues(alpha: 0.09),
-          leadingIcon: Icons.auto_awesome,
-          leadingIconColor: AppColors.primary,
-          title: 'Generate AI Tailored Resume',
-          subtitle: 'Optimized specifically for this job',
+          onGenerate: onGenerateAiResume,
         ),
         const SizedBox(height: 12),
         _SavedResumeCard(
@@ -426,6 +558,196 @@ class _ResumeStep extends StatelessWidget {
     );
   }
 }
+
+// ── AI Resume Card ─────────────────────────────────────────────────────────────
+
+class _AiResumeCard extends StatelessWidget {
+  final bool selected;
+  final _AiAssetState aiState;
+  final String? aiError;
+  final VoidCallback onTap;
+  final VoidCallback onGenerate;
+
+  const _AiResumeCard({
+    required this.selected,
+    required this.aiState,
+    required this.aiError,
+    required this.onTap,
+    required this.onGenerate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.auto_awesome,
+                          size: 20, color: AppColors.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text(
+                                'Generate AI Tailored Resume',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const _AiBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Optimized specifically for this job',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF9EA3AE),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _RadioDot(selected: selected),
+                  ],
+                ),
+              ),
+            ),
+            if (selected) ...[
+              Container(
+                height: 1,
+                color: AppColors.primary.withValues(alpha: 0.12),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _AiResumeExpandedContent(
+                  aiState: aiState,
+                  aiError: aiError,
+                  onGenerate: onGenerate,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiResumeExpandedContent extends StatelessWidget {
+  final _AiAssetState aiState;
+  final String? aiError;
+  final VoidCallback onGenerate;
+
+  const _AiResumeExpandedContent({
+    required this.aiState,
+    required this.aiError,
+    required this.onGenerate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (aiState) {
+      _AiAssetState.idle => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AiFeatureNotice(
+              message:
+                  'AI will analyze this job and craft a tailored resume from your profile. This uses AI credits from your subscription.',
+            ),
+            const SizedBox(height: 12),
+            _AiGenerateButton(
+              label: 'Generate Tailored Resume',
+              onTap: onGenerate,
+            ),
+          ],
+        ),
+      _AiAssetState.loading => const _AiLoadingContent(
+          message: 'Tailoring your resume for this job…',
+          subMessage: 'This may take up to 60 seconds',
+        ),
+      _AiAssetState.done => Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.check_circle_rounded,
+                  color: Colors.green.shade600, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'AI Resume Ready',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.green.shade700,
+                    ),
+                  ),
+                  Text(
+                    'Saved to your resume library',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.grey500),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      _AiAssetState.error => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AiErrorRow(message: aiError ?? 'Generation failed.'),
+            const SizedBox(height: 10),
+            _AiGenerateButton(
+              label: 'Try Again',
+              onTap: onGenerate,
+            ),
+          ],
+        ),
+    };
+  }
+}
+
+// ── Saved Resume Card ──────────────────────────────────────────────────────────
 
 class _SavedResumeCard extends StatelessWidget {
   final _ResumeChoice resumeChoice;
@@ -630,12 +952,18 @@ class _ResumeListItem extends StatelessWidget {
 class _CoverLetterStep extends StatelessWidget {
   final _CoverChoice coverChoice;
   final TextEditingController controller;
+  final _AiAssetState aiState;
+  final String? aiError;
   final ValueChanged<_CoverChoice> onChoiceChanged;
+  final VoidCallback onGenerateAiCover;
 
   const _CoverLetterStep({
     required this.coverChoice,
     required this.controller,
+    required this.aiState,
+    required this.aiError,
     required this.onChoiceChanged,
+    required this.onGenerateAiCover,
   });
 
   @override
@@ -671,14 +999,13 @@ class _CoverLetterStep extends StatelessWidget {
           subtitle: 'Submit without a cover letter',
         ),
         const SizedBox(height: 12),
-        _OptionCard(
+        _AiCoverCard(
           selected: coverChoice == _CoverChoice.ai,
+          aiState: aiState,
+          aiError: aiError,
+          controller: controller,
           onTap: () => onChoiceChanged(_CoverChoice.ai),
-          leadingBg: AppColors.primary.withValues(alpha: 0.09),
-          leadingIcon: Icons.auto_awesome,
-          leadingIconColor: AppColors.primary,
-          title: 'Generate with AI',
-          subtitle: 'Tailored to this job and your profile',
+          onGenerate: onGenerateAiCover,
         ),
         const SizedBox(height: 12),
         _ManualCoverCard(
@@ -691,6 +1018,219 @@ class _CoverLetterStep extends StatelessWidget {
     );
   }
 }
+
+// ── AI Cover Letter Card ───────────────────────────────────────────────────────
+
+class _AiCoverCard extends StatelessWidget {
+  final bool selected;
+  final _AiAssetState aiState;
+  final String? aiError;
+  final TextEditingController controller;
+  final VoidCallback onTap;
+  final VoidCallback onGenerate;
+
+  const _AiCoverCard({
+    required this.selected,
+    required this.aiState,
+    required this.aiError,
+    required this.controller,
+    required this.onTap,
+    required this.onGenerate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.auto_awesome,
+                          size: 20, color: AppColors.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text(
+                                'Generate with AI',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textDark,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              const _AiBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Tailored to this job and your profile',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF9EA3AE),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _RadioDot(selected: selected),
+                  ],
+                ),
+              ),
+            ),
+            if (selected) ...[
+              Container(
+                height: 1,
+                color: AppColors.primary.withValues(alpha: 0.12),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _AiCoverExpandedContent(
+                  aiState: aiState,
+                  aiError: aiError,
+                  controller: controller,
+                  onGenerate: onGenerate,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiCoverExpandedContent extends StatelessWidget {
+  final _AiAssetState aiState;
+  final String? aiError;
+  final TextEditingController controller;
+  final VoidCallback onGenerate;
+
+  const _AiCoverExpandedContent({
+    required this.aiState,
+    required this.aiError,
+    required this.controller,
+    required this.onGenerate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (aiState) {
+      _AiAssetState.idle => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AiFeatureNotice(
+              message:
+                  'AI will craft a personalised cover letter based on your profile and this job. This uses AI credits from your subscription.',
+            ),
+            const SizedBox(height: 12),
+            _AiGenerateButton(
+              label: 'Generate Cover Letter',
+              onTap: onGenerate,
+            ),
+          ],
+        ),
+      _AiAssetState.loading => const _AiLoadingContent(
+          message: 'Generating your cover letter…',
+          subMessage: 'This may take up to 60 seconds',
+        ),
+      _AiAssetState.done => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_awesome,
+                    size: 14, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Text(
+                  'AI generated — you may edit before submitting',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.primary.withValues(alpha: 0.8),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              maxLines: 8,
+              minLines: 5,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textDark,
+                height: 1.5,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Your cover letter will appear here…',
+                hintStyle: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.grey400,
+                  height: 1.5,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide:
+                      const BorderSide(color: AppColors.primary, width: 1.5),
+                ),
+                contentPadding: const EdgeInsets.all(12),
+              ),
+            ),
+          ],
+        ),
+      _AiAssetState.error => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _AiErrorRow(message: aiError ?? 'Generation failed.'),
+            const SizedBox(height: 10),
+            _AiGenerateButton(
+              label: 'Try Again',
+              onTap: onGenerate,
+            ),
+          ],
+        ),
+    };
+  }
+}
+
+// ── Manual Cover Letter Card ───────────────────────────────────────────────────
 
 class _ManualCoverCard extends StatelessWidget {
   final bool selected;
@@ -827,6 +1367,8 @@ class _ReviewStep extends StatelessWidget {
   final ResumeModel? selectedResume;
   final _CoverChoice coverChoice;
   final String coverText;
+  final bool resumeIsAiGenerated;
+  final bool coverIsAiGenerated;
 
   const _ReviewStep({
     required this.job,
@@ -834,20 +1376,24 @@ class _ReviewStep extends StatelessWidget {
     required this.selectedResume,
     required this.coverChoice,
     required this.coverText,
+    required this.resumeIsAiGenerated,
+    required this.coverIsAiGenerated,
   });
 
   @override
   Widget build(BuildContext context) {
-    final resumeLabel = resumeChoice == _ResumeChoice.ai
+    final resumeLabel = resumeIsAiGenerated
         ? 'AI Tailored Resume'
         : (selectedResume?.displayName ?? '—');
-    final resumeSub = resumeChoice == _ResumeChoice.ai
+    final resumeSub = resumeIsAiGenerated
         ? 'Generated specifically for this job'
         : 'Your saved resume';
 
     final coverLabel = switch (coverChoice) {
       _CoverChoice.skip => 'No Cover Letter',
-      _CoverChoice.ai => 'AI Generated Cover Letter',
+      _CoverChoice.ai => coverIsAiGenerated
+          ? 'AI Generated Cover Letter'
+          : 'AI Generated (empty)',
       _CoverChoice.manual => coverText.isNotEmpty
           ? '"${coverText.substring(0, coverText.length.clamp(0, 55))}…"'
           : 'Manual (empty)',
@@ -857,6 +1403,8 @@ class _ReviewStep extends StatelessWidget {
       _CoverChoice.ai => 'Generated for this job',
       _CoverChoice.manual => 'Written manually',
     };
+
+    final bool hasAiContent = resumeIsAiGenerated || coverIsAiGenerated;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -933,6 +1481,7 @@ class _ReviewStep extends StatelessWidget {
           label: 'RESUME',
           value: resumeLabel,
           subtitle: resumeSub,
+          showAiBadge: resumeIsAiGenerated,
         ),
         const SizedBox(height: 10),
         _ReviewRow(
@@ -940,8 +1489,39 @@ class _ReviewStep extends StatelessWidget {
           label: 'COVER LETTER',
           value: coverLabel,
           subtitle: coverSub,
+          showAiBadge: coverIsAiGenerated,
         ),
-        const SizedBox(height: 20),
+        if (hasAiContent) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF8E6),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFFFD166).withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome,
+                    size: 14, color: Color(0xFFB87A00)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'This application includes AI-generated content',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF7A5300),
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
@@ -1006,12 +1586,14 @@ class _ReviewRow extends StatelessWidget {
   final String label;
   final String value;
   final String subtitle;
+  final bool showAiBadge;
 
   const _ReviewRow({
     required this.icon,
     required this.label,
     required this.value,
     required this.subtitle,
+    this.showAiBadge = false,
   });
 
   @override
@@ -1048,15 +1630,25 @@ class _ReviewRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        value,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (showAiBadge) ...[
+                      const SizedBox(width: 6),
+                      const _AiBadge(),
+                    ],
+                  ],
                 ),
                 Text(
                   subtitle,
@@ -1141,7 +1733,8 @@ class _BottomBar extends StatelessWidget {
                     boxShadow: canProceed
                         ? [
                             BoxShadow(
-                              color: AppColors.primaryDark.withValues(alpha: 0.25),
+                              color:
+                                  AppColors.primaryDark.withValues(alpha: 0.25),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -1186,7 +1779,8 @@ class _BottomBar extends StatelessWidget {
                         ? []
                         : [
                             BoxShadow(
-                              color: AppColors.primaryDark.withValues(alpha: 0.28),
+                              color: AppColors.primaryDark
+                                  .withValues(alpha: 0.28),
                               blurRadius: 18,
                               offset: const Offset(0, 7),
                             ),
@@ -1226,7 +1820,7 @@ class _BottomBar extends StatelessWidget {
   }
 }
 
-// ── Shared Widgets ─────────────────────────────────────────────────────────────
+// ── Shared Option Card ─────────────────────────────────────────────────────────
 
 class _OptionCard extends StatelessWidget {
   final bool selected;
@@ -1308,6 +1902,8 @@ class _OptionCard extends StatelessWidget {
   }
 }
 
+// ── Radio Dot ──────────────────────────────────────────────────────────────────
+
 class _RadioDot extends StatelessWidget {
   final bool selected;
   const _RadioDot({required this.selected});
@@ -1338,6 +1934,187 @@ class _RadioDot extends StatelessWidget {
               ),
             )
           : null,
+    );
+  }
+}
+
+// ── AI Shared Widgets ──────────────────────────────────────────────────────────
+
+class _AiBadge extends StatelessWidget {
+  const _AiBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4D6),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+            color: const Color(0xFFFFD166).withValues(alpha: 0.6)),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.auto_awesome, size: 9, color: Color(0xFFB87A00)),
+          SizedBox(width: 3),
+          Text(
+            'AI',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFB87A00),
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiFeatureNotice extends StatelessWidget {
+  final String message;
+  const _AiFeatureNotice({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8E6),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: const Color(0xFFFFD166).withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.auto_awesome, size: 14, color: Color(0xFFB87A00)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(0xFF7A5300),
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiGenerateButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _AiGenerateButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.primaryDark,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryDark.withValues(alpha: 0.22),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.auto_awesome, size: 15, color: Colors.white),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiLoadingContent extends StatelessWidget {
+  final String message;
+  final String subMessage;
+
+  const _AiLoadingContent({
+    required this.message,
+    required this.subMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          message,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textDark,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subMessage,
+          style: TextStyle(fontSize: 11, color: AppColors.grey500),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
+class _AiErrorRow extends StatelessWidget {
+  final String message;
+  const _AiErrorRow({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.error_outline, size: 16, color: Colors.red.shade400),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.red.shade600,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

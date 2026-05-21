@@ -16,10 +16,17 @@ import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/provider/following_companies_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -41,6 +48,9 @@ class ProfileView extends ConsumerWidget {
     final projects = ref.watch(projectProvider);
     final certifications = ref.watch(certificationProvider);
     final resumes = ref.watch(resumeProvider);
+    final savedJobsState = ref.watch(savedJobsProvider);
+    final applicationsState = ref.watch(applicationsProvider);
+    final followingState = ref.watch(followingCompaniesProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -55,6 +65,9 @@ class ProfileView extends ConsumerWidget {
           ref.invalidate(projectProvider);
           ref.invalidate(certificationProvider);
           ref.invalidate(resumeProvider);
+          ref.invalidate(savedJobsProvider);
+          ref.invalidate(applicationsProvider);
+          ref.invalidate(followingCompaniesProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -223,6 +236,27 @@ class ProfileView extends ConsumerWidget {
               _ResumesTile(
                 count: resumes.asData?.value.length ?? 0,
                 onTap: () => context.push(ResumeView.routePath),
+              ),
+
+              const SizedBox(height: 8),
+
+              // ── My Activity Section ──
+              _MyActivitySection(
+                savedCount: savedJobsState.isLoading
+                    ? null
+                    : savedJobsState.allItems.length,
+                appliedCount: applicationsState.isLoading
+                    ? null
+                    : ref
+                          .read(applicationsProvider.notifier)
+                          .statusCounts()['all'],
+                followingCount: followingState.isLoading
+                    ? null
+                    : followingState.allItems.length,
+                onSavedTap: () => context.push(SavedJobsView.routePath),
+                onAppliedTap: () => context.push(AppliedJobsView.routePath),
+                onFollowingTap: () =>
+                    context.push(FollowingCompaniesView.routePath),
               ),
 
               const SizedBox(height: 120),
@@ -960,7 +994,7 @@ class _ItemRow extends StatelessWidget {
   final IconData icon;
   final Widget content;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final Future<String?> Function() onDelete;
 
   const _ItemRow({
     required this.icon,
@@ -1006,7 +1040,10 @@ class _ItemRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: onDelete,
+                onTap: () async {
+                  final err = await onDelete();
+                  if (err != null && context.mounted) context.showErrorSnackBar(err);
+                },
                 child: Container(
                   width: 36,
                   height: 36,
@@ -3370,6 +3407,160 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
           ),
         );
       },
+    );
+  }
+}
+
+// ── My Activity Section ───────────────────────────────────────────────────────
+
+class _MyActivitySection extends StatelessWidget {
+  final int? savedCount;
+  final int? appliedCount;
+  final int? followingCount;
+  final VoidCallback onSavedTap;
+  final VoidCallback onAppliedTap;
+  final VoidCallback onFollowingTap;
+
+  const _MyActivitySection({
+    required this.savedCount,
+    required this.appliedCount,
+    required this.followingCount,
+    required this.onSavedTap,
+    required this.onAppliedTap,
+    required this.onFollowingTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              'My Activity',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.grey500,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          _ActivityRow(
+            icon: Icons.send_rounded,
+            iconColor: const Color(0xFF6366F1),
+            label: 'Applied Jobs',
+            subtitle: appliedCount == null
+                ? 'Loading...'
+                : appliedCount == 0
+                    ? 'No applications yet'
+                    : '$appliedCount application${appliedCount == 1 ? '' : 's'}',
+            onTap: onAppliedTap,
+            isFirst: true,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.bookmark_rounded,
+            iconColor: _primary,
+            label: 'Saved Jobs',
+            subtitle: savedCount == null
+                ? 'Loading...'
+                : savedCount == 0
+                    ? 'No saved jobs yet'
+                    : '$savedCount job${savedCount == 1 ? '' : 's'} saved',
+            onTap: onSavedTap,
+            isFirst: false,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.business_rounded,
+            iconColor: const Color(0xFF0EA5E9),
+            label: 'Following',
+            subtitle: followingCount == null
+                ? 'Loading...'
+                : followingCount == 0
+                    ? 'Not following any companies'
+                    : 'Following $followingCount ${followingCount == 1 ? 'company' : 'companies'}',
+            onTap: onFollowingTap,
+            isFirst: false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool isFirst;
+
+  const _ActivityRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    required this.isFirst,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, isFirst ? 4 : 12, 16, 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: iconColor, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: AppTextStyles.captionSmall),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.grey400, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }

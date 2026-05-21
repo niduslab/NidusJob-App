@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -18,10 +17,10 @@ class ExternalJobsView extends ConsumerStatefulWidget {
   ConsumerState<ExternalJobsView> createState() => _ExternalJobsViewState();
 }
 
-class _ExternalJobsViewState extends ConsumerState<ExternalJobsView> {
+class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
+    with SearchDebounceMixin {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
-  Timer? _debounce;
 
   @override
   void initState() {
@@ -36,7 +35,6 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView> {
   void dispose() {
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
-    _debounce?.cancel();
     super.dispose();
   }
 
@@ -48,10 +46,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView> {
   }
 
   void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(externalJobsProvider.notifier).setSearch(value.trim());
-    });
+    debounceSearch(value, ref.read(externalJobsProvider.notifier).setSearch);
   }
 
   Future<void> _openUrl(String url) async {

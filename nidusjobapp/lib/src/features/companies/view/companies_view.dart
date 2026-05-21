@@ -5,6 +5,8 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/provider/company_provider.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
+import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CompaniesView extends ConsumerStatefulWidget {
@@ -43,8 +45,23 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
     }
   }
 
+  Future<void> _onToggleSave(int companyId) async {
+    final err =
+        await ref.read(companiesProvider.notifier).toggleSave(companyId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<BackendPaginatedState<CompanyModel>>(companiesProvider,
+        (prev, next) {
+      if (next.error != null &&
+          next.error != prev?.error &&
+          next.items.isNotEmpty) {
+        context.showErrorSnackBar(next.error!);
+      }
+    });
+
     final state = ref.watch(companiesProvider);
 
     return Scaffold(
@@ -196,9 +213,9 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
                                       CompanyDetailView.routePath,
                                       extra: company,
                                     ),
-                                    onToggleSave: () => ref
-                                        .read(companiesProvider.notifier)
-                                        .toggleSave(company.id),
+                                    onToggleSave: () {
+                                      _onToggleSave(company.id);
+                                    },
                                   );
                                 },
                               ),

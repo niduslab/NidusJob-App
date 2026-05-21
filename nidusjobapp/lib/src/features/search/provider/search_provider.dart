@@ -187,7 +187,7 @@ class SearchNotifier extends Notifier<SearchState> {
     );
   }
 
-  Future<void> toggleSave(String jobId) async {
+  Future<String?> toggleSave(String jobId) async {
     // Optimistic update
     state = state.copyWith(
       results: state.results.map((j) {
@@ -198,16 +198,17 @@ class SearchNotifier extends Notifier<SearchState> {
 
     // Persist to backend — revert flag on failure
     final result = await _jobRepo.toggleSaveJob(jobId);
-    result.fold(
-      (_) {
+    return result.fold(
+      (f) {
         state = state.copyWith(
           results: state.results.map((j) {
             if (j.id == jobId) j.isSaved = !j.isSaved;
             return j;
           }).toList(),
         );
+        return f.message;
       },
-      (_) {},
+      (_) => null,
     );
   }
 }

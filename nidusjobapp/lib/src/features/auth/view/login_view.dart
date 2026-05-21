@@ -5,6 +5,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/signup_view.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +49,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      _showError('Please fill in all fields');
+      context.showErrorSnackBar('Please fill in all fields');
       return;
     }
 
@@ -62,9 +63,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
     if (result.error == null) return; // router redirect handles success
 
     if (result.code == 'EMAIL_NOT_VERIFIED') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please verify your email first.')),
-      );
+      context.showErrorSnackBar('Please verify your email first.');
       context.push(
         OtpView.routePath,
         extra: OtpArgs(email: email, purpose: 'registration'),
@@ -72,7 +71,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
       return;
     }
 
-    _showError(result.error!);
+    context.showErrorSnackBar(result.error!);
   }
 
   Future<void> _loginWithGoogle() async {
@@ -80,11 +79,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final error = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
     setState(() => _googleLoading = false);
-    if (error != null) _showError(error);
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    if (error != null) context.showErrorSnackBar(error);
   }
 
   @override
@@ -93,7 +88,12 @@ class _LoginViewState extends ConsumerState<LoginView> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 40,
+            bottom: 40 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

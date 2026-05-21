@@ -11,10 +11,10 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 | **Authentication & Identity** | 100% | Full auth flow, session persistence |
 | **Profile & Resume Management** | 95% | All CRUD, PDF generation, AI parsing |
 | **Job Discovery** | 95% | Recommended feed, search, company browse, saved jobs |
-| **Job Application** | 90% | Submit wired, AI resume/cover letter pending |
+| **Job Application** | 100% | Submit wired, AI resume tailoring + cover letter generation live |
 | **User Settings** | 100% | Notifications, password, subscription, billing |
 | **Chat & Messaging** | 0% | Not started |
-| **AI Features (Advanced)** | 15% | Resume tailoring & cover letter generation endpoints TBD |
+| **AI Features (Advanced)** | 40% | Resume tailoring + cover letter generation in apply flow complete |
 | **Payment & Credits** | 60% | Subscription view complete, purchase/upgrade flow pending |
 
 ---
@@ -106,11 +106,11 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 - [x] Failure: red SnackBar with error message, sheet stays open for retry
 - [x] Optimistic state update: local `isApplied=true` + sync recommendations list
 
-**AI Features (Pending):**
-- [ ] AI Resume Tailoring: POST `/ai/resume/tailor/` (reshape resume for specific job)
-- [ ] AI Cover Letter Generation: POST `/ai/cover-letter/generate/` (craft letter based on profile + job)
+**AI Features:**
+- [x] AI Resume Tailoring: `POST /ai/resume-builder/generate/` + `POST /ai/resume-builder/generate-pdf/` → uploads PDF to resume slot → uses `resume_id` in apply
+- [x] AI Cover Letter Generation: `POST /ai/cover-letter/generate-from-profile/` → populates editable text field
 
-**Files:** `features/jobs/view/job_apply_sheet.dart`, `features/jobs/provider/`, `features/jobs/repository/` | **Status:** Core submit complete; AI flows pending backend endpoints
+**Files:** `features/jobs/view/job_apply_sheet.dart`, `features/jobs/provider/`, `features/jobs/repository/` | **Status:** Production-ready
 
 ---
 
@@ -154,16 +154,7 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 
 ## 🚧 In-Progress / Next Steps
 
-### Job Application — AI Features (High Priority)
-- [ ] **AI Resume Tailoring:** Implement POST `/ai/resume/tailor/` endpoint integration
-  - Input: resume ID, job ID
-  - Output: tailored resume PDF or text
-  - UI: Step 1 in apply sheet → "AI Resume" option → show result
-  
-- [ ] **AI Cover Letter Generation:** Implement POST `/ai/cover-letter/generate/` endpoint integration
-  - Input: profile + job description or resume ID + job ID
-  - Output: generated cover letter text
-  - UI: Step 2 in apply sheet → "AI Cover Letter" option → show result
+### Job Application — AI Features ✅ Complete
 
 ### Subscription & Payment (Medium Priority)
 - [ ] **Upgrade / Change Plan Flow:** Allow users to select a different plan and proceed to checkout
@@ -216,6 +207,9 @@ This document tracks the current status of the NidusJob mobile Flutter applicati
 - ✅ **Companies feature:** Real job listing per company
 - ✅ **Settings feature:** 4 complete subsections (notifications, password, subscription, billing)
 - ✅ **Apply integration:** Full API wiring for job submission
+- ✅ **AI Resume Tailoring:** Inline generation in apply sheet — calls `/ai/resume-builder/generate/` + `/ai/resume-builder/generate-pdf/`, uploads PDF to resume slot, uses ID in apply
+- ✅ **AI Cover Letter Generation:** Inline generation in apply sheet — calls `/ai/cover-letter/generate-from-profile/`, result is editable before submit
+- ✅ **AI Feature Indicators:** `_AiBadge` + `_AiFeatureNotice` (credit usage warning) shown on every AI option; "AI-generated content" notice on Review step
 - ✅ **Feed bugfix:** Overflow in company card (dynamic content handling)
 - ✅ **Documentation:** API docs for apply and settings endpoints
 

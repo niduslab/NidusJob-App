@@ -33,23 +33,24 @@ class RecommendedJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     replaceItems(updated);
   }
 
-  /// Optimistic toggle. Reverts on failure.
-  Future<void> toggleSave(String jobId) async {
+  /// Optimistic toggle. Reverts on failure. Returns error message or null.
+  Future<String?> toggleSave(String jobId) async {
     final flipped = state.items.map((j) {
       if (j.id == jobId) j.isSaved = !j.isSaved;
       return j;
     }).toList();
     replaceItems(flipped);
     final result = await _repo.toggleSaveJob(jobId);
-    result.fold(
-      (_) {
+    return result.fold(
+      (f) {
         final reverted = state.items.map((j) {
           if (j.id == jobId) j.isSaved = !j.isSaved;
           return j;
         }).toList();
         replaceItems(reverted);
+        return f.message;
       },
-      (_) {},
+      (_) => null,
     );
   }
 }

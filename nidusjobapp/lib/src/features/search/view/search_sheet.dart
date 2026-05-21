@@ -307,12 +307,18 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             ],
           ),
         ),
-        body: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        body: AnimatedPadding(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: Column(
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
             children: [
                 // Handle
                 Container(
@@ -564,30 +570,34 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                     ],
                   ),
                 ),
-                // Filter panel
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  child: _filtersOpen
-                      ? _buildFilterPanel()
-                      : const SizedBox.shrink(),
-                ),
-                const SizedBox(height: 8),
-                // Content: autocomplete or suggestions
+                // Content: filter panel + autocomplete or suggestions
                 Expanded(
                   child: SingleChildScrollView(
                     controller: scrollCtrl,
-                    padding:
-                        const EdgeInsets.fromLTRB(24, 8, 24, 100),
-                    child: _query.length >= 3
-                        ? _buildAutocomplete()
-                        : _buildSuggestions(),
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          child: _filtersOpen
+                              ? _buildFilterPanel()
+                              : const SizedBox.shrink(),
+                        ),
+                        if (_filtersOpen) const SizedBox(height: 8),
+                        _query.length >= 3
+                            ? _buildAutocomplete()
+                            : _buildSuggestions(),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
+      ),
     );
   }
 

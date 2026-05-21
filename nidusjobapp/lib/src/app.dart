@@ -1,10 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
+import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
+import 'package:talker_flutter/talker_flutter.dart';
 
 class Applications extends ConsumerStatefulWidget {
   const Applications({super.key});
@@ -36,7 +39,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
-    return MaterialApp.router(
+    final app = MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'NidusJob',
       routerConfig: router,
@@ -47,6 +50,9 @@ class _ApplicationsState extends ConsumerState<Applications> {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2CB977)),
         useMaterial3: true,
         textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+        ),
       ),
       // Global chat bubble — visible on screens without the FloatingNavBar.
       // FloatingNavBar suppresses this and provides the FAB itself at equal spacing.
@@ -68,11 +74,55 @@ class _ApplicationsState extends ConsumerState<Applications> {
                     right: hMargin,
                     child: const FloatingChatButton(),
                   ),
+                if (kDebugMode)
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 6,
+                    right: 12,
+                    child: GestureDetector(
+                      onTap: () =>
+                          ref.read(routerProvider).push('/debug/logs'),
+                      child: Opacity(
+                        opacity: 0.75,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.bug_report_rounded,
+                                  color: Colors.white, size: 16),
+                              SizedBox(width: 4),
+                              Text(
+                                'Logs',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
         ),
       ),
     );
+
+    if (kDebugMode) {
+      return TalkerWrapper(
+        talker: talker,
+        options: const TalkerWrapperOptions(enableErrorAlerts: true),
+        child: app,
+      );
+    }
+    return app;
   }
 }

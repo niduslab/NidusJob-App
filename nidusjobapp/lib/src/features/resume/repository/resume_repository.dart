@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
@@ -65,6 +67,49 @@ class ResumeRepository {
         data: {'slot': slot},
       );
       return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // Upload raw PDF bytes as a new resume slot and return the saved ResumeModel.
+  // Used by the AI resume tailoring flow to attach the generated PDF to an application.
+  FutureEither<ResumeModel> uploadResumeBytesAndGetId(
+      Uint8List bytes, String filename) async {
+    try {
+      final formData = FormData.fromMap({
+        'resume_file': MultipartFile.fromBytes(bytes, filename: filename),
+      });
+      final uploadRes =
+          await _dio.post(ResumeEndpoints.resumes, data: formData);
+
+      // Try to parse the new resume directly from the upload response
+      if (uploadRes.data is Map<String, dynamic>) {
+        final body = uploadRes.data as Map<String, dynamic>;
+        if (body['data'] is Map<String, dynamic>) {
+          return right(
+              ResumeModel.fromJson(body['data'] as Map<String, dynamic>));
+        }
+      }
+
+      // Fallback: re-fetch the list and return the most recently uploaded entry
+      final listRes = await _dio.get(ResumeEndpoints.resumes);
+      final list =
+          (listRes.data['data'] as List).cast<Map<String, dynamic>>();
+      if (list.isEmpty) {
+        return left(const Failure(
+            message:
+                'Resume uploaded but could not retrieve its ID. Please select it manually.'));
+      }
+      DateTime parseDate(Map<String, dynamic> m) {
+        final s = (m['uploaded_at'] ?? m['created_at']) as String?;
+        return s != null ? DateTime.tryParse(s) ?? DateTime(0) : DateTime(0);
+      }
+      final latest = list
+          .reduce((a, b) => parseDate(a).isAfter(parseDate(b)) ? a : b);
+      return right(ResumeModel.fromJson(latest));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 
 class ForgotPasswordView extends ConsumerStatefulWidget {
   const ForgotPasswordView({super.key});
@@ -36,7 +37,7 @@ class _ForgotPasswordViewState extends ConsumerState<ForgotPasswordView> {
   Future<void> _submit() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
-      _showError('Please enter your email address');
+      context.showErrorSnackBar('Please enter your email address');
       return;
     }
 
@@ -47,7 +48,7 @@ class _ForgotPasswordViewState extends ConsumerState<ForgotPasswordView> {
     setState(() => _loading = false);
 
     if (error != null) {
-      _showError(error);
+      context.showErrorSnackBar(error);
       return;
     }
 
@@ -55,10 +56,6 @@ class _ForgotPasswordViewState extends ConsumerState<ForgotPasswordView> {
       OtpView.routePath,
       extra: OtpArgs(email: email, purpose: 'password_reset'),
     );
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -69,7 +66,12 @@ class _ForgotPasswordViewState extends ConsumerState<ForgotPasswordView> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 40,
+            bottom: 40 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

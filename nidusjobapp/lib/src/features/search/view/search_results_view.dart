@@ -6,6 +6,7 @@ import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 
 class SearchResultsView extends ConsumerStatefulWidget {
   const SearchResultsView({super.key});
@@ -38,8 +39,21 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
     }
   }
 
+  Future<void> _onSave(String jobId) async {
+    final err = await ref.read(searchProvider.notifier).toggleSave(jobId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<SearchState>(searchProvider, (prev, next) {
+      if (next.error != null &&
+          next.error != prev?.error &&
+          next.results.isNotEmpty) {
+        context.showErrorSnackBar(next.error!);
+      }
+    });
+
     final state = ref.watch(searchProvider);
 
     return Scaffold(
@@ -140,6 +154,16 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
       return const _EmptyPrompt();
     }
 
+    if (state.error != null && state.results.isEmpty) {
+      return _SearchError(
+        message: state.error!,
+        onRetry: () => ref.read(searchProvider.notifier).search(
+              query: state.query,
+              filters: state.filters,
+            ),
+      );
+    }
+
     if (state.results.isEmpty) {
       return _NoResults(query: state.query);
     }
@@ -192,9 +216,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
                 job: job,
                 onTap: () =>
                     context.push(JobDetailView.routePath, extra: job),
-                onSave: () => ref
-                    .read(searchProvider.notifier)
-                    .toggleSave(job.id),
+                onSave: () => _onSave(job.id),
               );
             },
           ),
@@ -453,6 +475,35 @@ class _EmptyPrompt extends StatelessWidget {
           Text('Type a title, skill, or company name',
               style: TextStyle(fontSize: 14, color: AppColors.grey400)),
         ],
+      ),
+    );
+  }
+}
+
+class _SearchError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _SearchError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 56, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              style: const TextStyle(fontSize: 15, color: AppColors.black54),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

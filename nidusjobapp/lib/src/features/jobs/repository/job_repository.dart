@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -86,7 +88,7 @@ class JobRepository {
     try {
       final formData = FormData.fromMap({
         'job': int.parse(jobId),
-        if (resumeId != null) 'resume_id': resumeId,
+        'resume_id': ?resumeId,
         if (coverLetterText != null && coverLetterText.isNotEmpty)
           'cover_letter': coverLetterText,
       });
@@ -120,6 +122,67 @@ class JobRepository {
               {...j, 'is_saved': (j['is_saved'] as bool?) ?? false}))
           .toList();
       return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate-from-profile/
+  // Returns the generated cover letter text.
+  FutureEither<String> generateCoverLetter(String jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetter,
+        data: {'job_id': jobId},
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-builder/generate/
+  // Consumes an AI credit and returns the structured resume data map.
+  // Kept separate from renderResumePdf so a retry after PDF failure
+  // does not re-charge the user.
+  FutureEither<Map<String, dynamic>> generateResumeData(String jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.generateAiResume,
+        data: {'job_id': jobId},
+      );
+      final data = resp.data['data'] as Map<String, dynamic>?;
+      if (data == null) {
+        return left(const Failure(
+            message: 'Failed to generate resume data. Please try again.'));
+      }
+      return right(data);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-builder/generate-pdf/
+  // Renders already-generated resume data to PDF bytes. Does not consume a credit.
+  FutureEither<Uint8List> renderResumePdf(Map<String, dynamic> resumeData) async {
+    try {
+      final pdfResp = await _dio.post(
+        JobEndpoints.generateAiResumePdf,
+        data: {'data': resumeData},
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return right(Uint8List.fromList(pdfResp.data as List<int>));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

@@ -26,16 +26,20 @@ class SavedJobsNotifier extends PaginatedListNotifier<JobModel> {
         job.location.toLowerCase().contains(q);
   }
 
-  Future<void> toggleSave(String jobId) async {
+  Future<String?> toggleSave(String jobId) async {
     final wasInList = state.allItems.any((j) => j.id == jobId);
     if (wasInList) {
       replaceAll(state.allItems.where((j) => j.id != jobId).toList());
     }
     final result = await _repo.toggleSave(jobId);
-    result.fold(
-      (_) => refresh(),
+    return result.fold(
+      (f) {
+        refresh();
+        return f.message;
+      },
       (isSaved) {
         if (isSaved && !wasInList) refresh();
+        return null;
       },
     );
   }

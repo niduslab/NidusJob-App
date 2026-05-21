@@ -1,0 +1,46 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/provider/company_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/provider/following_companies_provider.dart';
+import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/jobs/provider/all_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
+import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+
+/// Invalidates every user-scoped provider so stale data from the previous
+/// session is never visible after logout or account switch.
+void invalidateAllUserProviders(Ref ref) {
+  // Profile sections
+  ref.invalidate(profileProvider);
+  ref.invalidate(workExperienceProvider);
+  ref.invalidate(educationProvider);
+  ref.invalidate(skillProvider);
+  ref.invalidate(projectProvider);
+  ref.invalidate(certificationProvider);
+  // Resumes
+  ref.invalidate(resumeProvider);
+  // Jobs
+  ref.invalidate(recommendedJobsProvider);
+  ref.invalidate(allJobsProvider);
+  ref.invalidate(externalJobsProvider);
+  ref.invalidate(savedJobsProvider);
+  ref.invalidate(applicationsProvider);
+  // Companies
+  ref.invalidate(companiesProvider);
+  ref.invalidate(followingCompaniesProvider);
+  // Subscription & billing
+  ref.invalidate(subscriptionProvider);
+  ref.invalidate(billingHistoryProvider);
+  // Notifications
+  ref.invalidate(notificationPreferencesProvider);
+  // Dashboard
+  ref.invalidate(dashboardProvider);
+  // Search (clears results, query, and filters)
+  ref.invalidate(searchProvider);
+}

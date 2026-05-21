@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_preferences_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class NotificationSettingsView extends ConsumerStatefulWidget {
@@ -28,15 +29,7 @@ class _NotificationSettingsViewState
   Future<void> _save(NotificationPreferencesModel prefs) async {
     final err =
         await ref.read(notificationPreferencesProvider.notifier).save(prefs);
-    if (err != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err),
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+    if (err != null && mounted) context.showErrorSnackBar(err);
   }
 
   Future<void> _pickTime({

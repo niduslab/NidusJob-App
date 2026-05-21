@@ -8,6 +8,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
 
 class OtpArgs {
@@ -117,7 +118,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
   Future<void> _submit() async {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length != 6) {
-      _showError('Please enter the 6-digit OTP');
+      context.showErrorSnackBar('Please enter the 6-digit OTP');
       return;
     }
 
@@ -131,7 +132,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
 
     if (result.error != null) {
       setState(() => _loading = false);
-      _showError(result.error!);
+      context.showErrorSnackBar(result.error!);
       return;
     }
 
@@ -159,9 +160,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
       // END EXPERIMENT
 
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email verified! Please log in.')),
-      );
+      context.showSuccessSnackBar('Email verified! Please log in.');
       context.go(LoginView.routePath);
     } else {
       setState(() => _loading = false);
@@ -178,10 +177,6 @@ class _OtpViewState extends ConsumerState<OtpView> {
         ),
       );
     }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
