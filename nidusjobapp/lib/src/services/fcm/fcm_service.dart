@@ -1,0 +1,176 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/services/fcm/notification_router.dart';
+
+const _kChannelId = 'nidusjob_notifications';
+const _kChannelName = 'NidusJob Notifications';
+const _kChannelDesc = 'Job updates, messages, and alerts from NidusJob';
+
+/// Registers the FCM token with the Django backend.
+/// Called from main() before runApp() and on token refresh.
+Future<void> registerFcmToken(String token, Dio dio) async {
+  try {
+    await dio.post(
+      '/auth/push-token/',
+      data: {
+        'token': token,
+        'platform':
+            defaultTargetPlatform == TargetPlatform.android ? 'android' : 'ios',
+      },
+    );
+  } catch (_) {
+    // Non-fatal — user still receives notifications next app open.
+  }
+}
+
+class FcmService {
+  FcmService._();
+
+  static final _localNotifications = FlutterLocalNotificationsPlugin();
+  static GlobalKey<NavigatorState>? _navigatorKey;
+
+  /// Call once from [main] after Firebase.initializeApp().
+  static Future<void> initialize({
+    required GlobalKey<NavigatorState> navigatorKey,
+    required Dio dio,
+  }) async {
+    _navigatorKey = navigatorKey;
+
+    await _setupLocalNotifications();
+    await _requestPermissions();
+    await _setupTokenHandling(dio);
+    _setupMessageHandlers();
+  }
+
+  // ── Local notifications ────────────────────────────────────────────────
+
+  static Future<void> _setupLocalNotifications() async {
+    const androidInit =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+
+    await _localNotifications.initialize(
+      const InitializationSettings(android: androidInit, iOS: iosInit),
+      onDidReceiveNotificationResponse: _onLocalNotificationTap,
+    );
+
+    // Create the notification channel so Android 8+ shows our notifications.
+    const channel = AndroidNotificationChannel(
+      _kChannelId,
+      _kChannelName,
+      description: _kChannelDesc,
+      importance: Importance.high,
+    );
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+  }
+
+  static void _onLocalNotificationTap(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload == null) return;
+    try {
+      final data = jsonDecode(payload) as Map<String, dynamic>;
+      _navigate(data);
+    } catch (_) {}
+  }
+
+  // ── Permissions ────────────────────────────────────────────────────────
+
+  static Future<void> _requestPermissions() async {
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    // Show notifications while the app is in the foreground on iOS.
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  }
+
+  // ── Token handling ─────────────────────────────────────────────────────
+
+  static Future<void> _setupTokenHandling(Dio dio) async {
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token != null) await registerFcmToken(token, dio);
+    FirebaseMessaging.instance.onTokenRefresh
+        .listen((t) => registerFcmToken(t, dio));
+  }
+
+  // ── Message handlers ───────────────────────────────────────────────────
+
+  static void _setupMessageHandlers() {
+    // App is in the foreground: FCM does NOT auto-display on Android.
+    // Show a local notification so the user still sees it.
+    FirebaseMessaging.onMessage.listen(_showLocalNotification);
+
+    // User tapped a notification while the app was in the background.
+    FirebaseMessaging.onMessageOpenedApp
+        .listen((msg) => _navigate(msg.data));
+  }
+
+  /// Call after the first frame in [Applications.initState] to handle the
+  /// case where the app was launched from a terminated state via a tap.
+  static Future<void> handleInitialMessage() async {
+    final message = await FirebaseMessaging.instance.getInitialMessage();
+    if (message == null) return;
+    // Brief delay so GoRouter is ready to accept pushes.
+    await Future.delayed(const Duration(milliseconds: 600));
+    _navigate(message.data);
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────
+
+  static void _navigate(Map<String, dynamic> data) {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) return;
+    final route = NotificationRouter.routeFor(data);
+    GoRouter.of(context).push(route);
+  }
+
+  /// Shows a local notification for foreground FCM messages.
+  /// Also called from the top-level background handler for data-only messages.
+  static Future<void> showLocalNotification(RemoteMessage message) =>
+      _showLocalNotification(message);
+
+  static Future<void> _showLocalNotification(RemoteMessage message) async {
+    final notification = message.notification;
+    if (notification == null) return;
+
+    await _localNotifications.show(
+      message.hashCode,
+      notification.title ?? 'NidusJob',
+      notification.body ?? '',
+      NotificationDetails(
+        android: const AndroidNotificationDetails(
+          _kChannelId,
+          _kChannelName,
+          channelDescription: _kChannelDesc,
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+      payload: jsonEncode(message.data),
+    );
+  }
+}

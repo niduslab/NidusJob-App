@@ -1,9 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
+// ignore: unused_import
+import 'package:nidusjob_mobile/src/services/fcm/fcm_service.dart';
+import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
@@ -20,7 +25,8 @@ class _ApplicationsState extends ConsumerState<Applications> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Ensure .env is loaded.
       final isConfigured = ref.read(envStatusProvider);
       if (!isConfigured && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -33,12 +39,33 @@ class _ApplicationsState extends ConsumerState<Applications> {
           ),
         );
       }
+
+      // FCM disabled — uncomment when Firebase is configured:
+      // await FcmService.handleInitialMessage();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+
+    // Keep WsService alive for the lifetime of the app.
+    ref.watch(wsServiceProvider);
+
+    // Listen for real-time notification events and show in-app toasts.
+    ref.listen<NotificationListState>(notificationListProvider, (prev, next) {
+      if (prev == null) return;
+      if (next.items.isNotEmpty &&
+          prev.items.length < next.items.length &&
+          !prev.isLoading) {
+        final newest = next.items.first;
+        if (!newest.isRead) {
+          _showNotificationToast(newest.notificationTypeDisplay,
+              newest.data.message);
+        }
+      }
+    });
+
     final app = MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'NidusJob',
@@ -125,5 +152,42 @@ class _ApplicationsState extends ConsumerState<Applications> {
       );
     }
     return app;
+  }
+
+  void _showNotificationToast(String title, String body) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        backgroundColor: AppColors.primaryDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Row(
+          children: [
+            const Icon(Icons.notifications_active_rounded,
+                color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13)),
+                  if (body.isNotEmpty)
+                    Text(body,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

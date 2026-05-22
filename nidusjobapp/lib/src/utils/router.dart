@@ -2,43 +2,56 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
-import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
-import 'package:nidusjob_mobile/src/utils/talker.dart';
-import 'package:talker_flutter/talker_flutter.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/signup_view.dart';
-import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
-import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
-import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
-import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
-import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
-import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
-import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
-import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
+import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
-import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
+import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
+import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
+import 'package:nidusjob_mobile/src/utils/talker.dart';
+import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 import 'package:nidusjob_mobile/src/widgets/main_shell.dart';
+import 'package:talker_flutter/talker_flutter.dart';
+
+/// A global navigator key shared between GoRouter and FcmService so that
+/// notification taps can push routes from outside the widget tree.
+final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => throw UnimplementedError(
+      'navigatorKeyProvider must be overridden in main()'),
+);
 
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
+  final navigatorKey = ref.watch(navigatorKeyProvider);
   return GoRouter(
+    navigatorKey: navigatorKey,
     refreshListenable: notifier,
     redirect: notifier.redirect,
     initialLocation: LoginView.routePath,
@@ -173,6 +186,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: BillingHistoryView.routePath,
         builder: (ctx, _) => const BillingHistoryView(),
+      ),
+      GoRoute(
+        path: MessagesView.routePath,
+        builder: (ctx, _) => const MessagesView(),
+      ),
+      GoRoute(
+        path: ChatThreadView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! ConversationModel ? MessagesView.routePath : null,
+        builder: (ctx, state) =>
+            ChatThreadView(conversation: state.extra as ConversationModel),
+      ),
+      GoRoute(
+        path: NotificationsListView.routePath,
+        builder: (ctx, _) => const NotificationsListView(),
       ),
       if (kDebugMode)
         GoRoute(
