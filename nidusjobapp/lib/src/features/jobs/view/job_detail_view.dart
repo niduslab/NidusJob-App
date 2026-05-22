@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
@@ -29,11 +31,68 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   bool _loadingDetail = false;
   bool _skillsExpanded = false;
 
+  KeyInsightsModel? _keyInsights;
+  bool _loadingInsights = false;
+  bool _insightsLocked = false;
+
+  MatchAnalysisModel? _matchAnalysis;
+  bool _loadingAnalysis = false;
+  String? _analysisError;
+
   static const int _skillsMax = 8;
+
   @override
   void initState() {
     super.initState();
     _fetchDetail();
+    _loadKeyInsights();
+  }
+
+  Future<void> _loadKeyInsights() async {
+    final jobId = int.tryParse(widget.job.id);
+    if (jobId == null) return;
+    setState(() => _loadingInsights = true);
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.getKeyInsights(jobId);
+    if (!mounted) return;
+    result.fold(
+      (f) {
+        final isLocked = f.message.toLowerCase().contains('permission') ||
+            f.message.toLowerCase().contains('access') ||
+            f.message.toLowerCase().contains('403') ||
+            f.message.toLowerCase().contains('upgrade');
+        setState(() {
+          _loadingInsights = false;
+          _insightsLocked = isLocked;
+        });
+      },
+      (insights) => setState(() {
+        _loadingInsights = false;
+        _keyInsights = insights;
+      }),
+    );
+  }
+
+  Future<void> _runMatchAnalysis() async {
+    final jobId = int.tryParse(widget.job.id);
+    if (jobId == null) return;
+    setState(() {
+      _loadingAnalysis = true;
+      _analysisError = null;
+    });
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.runMatchAnalysis(jobId);
+    if (!mounted) return;
+    result.fold(
+      (f) => setState(() {
+        _loadingAnalysis = false;
+        _analysisError = f.message;
+      }),
+      (analysis) => setState(() {
+        _loadingAnalysis = false;
+        _matchAnalysis = analysis;
+      }),
+    );
   }
 
   Future<void> _fetchDetail() async {
@@ -167,6 +226,27 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                           scoreBreakdown: scoreBreakdown,
                         ),
                       ],
+                      // Key Insights — auto-loaded, shows competition + personal stats
+                      if (_loadingInsights || _keyInsights != null || _insightsLocked) ...[
+                        const SizedBox(height: 24),
+                        _KeyInsightsCard(
+                          isLoading: _loadingInsights,
+                          isLocked: _insightsLocked,
+                          insights: _keyInsights,
+                        ),
+                      ],
+                      // Match Analysis — on-demand AI analysis
+                      const SizedBox(height: 24),
+                      _MatchAnalysisCard(
+                        analysis: _matchAnalysis,
+                        isLoading: _loadingAnalysis,
+                        error: _analysisError,
+                        onAnalyze: _runMatchAnalysis,
+                        onRetry: () => setState(() {
+                          _analysisError = null;
+                          _matchAnalysis = null;
+                        }),
+                      ),
                       if (j.skills.isNotEmpty) ...[
                         const SizedBox(height: 32),
                         const Text('Required Skills',
@@ -672,6 +752,607 @@ class _MatchScorePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _MatchScorePainter old) =>
       old.percentage != percentage;
+}
+
+// ── Key Insights card ─────────────────────────────────────────────────────────
+
+class _KeyInsightsCard extends StatelessWidget {
+  final bool isLoading;
+  final bool isLocked;
+  final KeyInsightsModel? insights;
+
+  const _KeyInsightsCard({
+    required this.isLoading,
+    required this.isLocked,
+    required this.insights,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.grey200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.bar_chart_rounded,
+                  size: 20, color: AppColors.primaryDark),
+              const SizedBox(width: 8),
+              const Text('Key Insights',
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w600)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (isLoading)
+            _buildSkeleton()
+          else if (isLocked)
+            _buildLocked()
+          else if (insights != null)
+            _buildContent(insights!)
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkeleton() {
+    return Column(
+      children: List.generate(
+        3,
+        (_) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Container(
+            height: 14,
+            decoration: BoxDecoration(
+              color: AppColors.grey200,
+              borderRadius: BorderRadius.circular(7),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocked() {
+    return Column(
+      children: [
+        const Icon(Icons.lock_outline_rounded,
+            size: 32, color: AppColors.grey400),
+        const SizedBox(height: 8),
+        Text('Upgrade to see competition stats and your position',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+      ],
+    );
+  }
+
+  Widget _buildContent(KeyInsightsModel data) {
+    final ji = data.jobInsights;
+    final yi = data.yourInsights;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Competition Overview
+        if (ji != null) ...[
+          Text('Competition Overview',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.grey700)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                  child: _StatTile(
+                      label: 'Total Apps',
+                      value: '${ji.totalApplications}')),
+              Expanded(
+                  child: _StatTile(
+                      label: 'Avg ATS', value: '${ji.avgAtsScore}%')),
+              Expanded(
+                  child: _StatTile(
+                      label: 'Shortlisted',
+                      value: '${ji.shortlistedCount}')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _CompetitionBadge(level: ji.competitionLevel),
+              const SizedBox(width: 10),
+              Text('${ji.recentApplications24h} new in last 24h',
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.grey500)),
+            ],
+          ),
+        ],
+        // Your Performance (only if applied)
+        if (yi != null && data.hasApplied) ...[
+          const SizedBox(height: 20),
+          const Divider(height: 1, color: AppColors.grey200),
+          const SizedBox(height: 16),
+          Text('Your Performance',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.grey700)),
+          const SizedBox(height: 12),
+          _InsightRow(
+            icon: Icons.how_to_reg_rounded,
+            label: 'Status',
+            value: yi.statusDisplay,
+            valueColor: _statusColor(yi.applicationStatus),
+          ),
+          const SizedBox(height: 8),
+          _InsightRow(
+            icon: Icons.analytics_outlined,
+            label: 'Your ATS',
+            value: _atsLabel(yi.yourAtsMatchScore, yi.yourAtsVsAvg),
+            valueColor: yi.yourAtsVsAvg >= 0
+                ? const Color(0xFF16A34A)
+                : AppColors.error,
+          ),
+          if (yi.profileViewed) ...[
+            const SizedBox(height: 8),
+            _InsightRow(
+              icon: Icons.visibility_outlined,
+              label: 'Profile',
+              value: 'Viewed by employer',
+              valueColor: AppColors.primaryDark,
+            ),
+          ],
+          const SizedBox(height: 8),
+          _InsightRow(
+            icon: Icons.schedule_rounded,
+            label: 'Applied',
+            value: '${yi.daysSinceApplied}d ago',
+            valueColor: AppColors.grey600,
+          ),
+        ],
+      ],
+    );
+  }
+
+  static Color _statusColor(String status) => switch (status.toLowerCase()) {
+        'shortlisted' => const Color(0xFF16A34A),
+        'rejected' => AppColors.error,
+        'interview_scheduled' || 'interview scheduled' =>
+          const Color(0xFF2563EB),
+        'hired' => const Color(0xFF7C3AED),
+        _ => AppColors.grey600,
+      };
+
+  static String _atsLabel(int score, int delta) {
+    final sign = delta >= 0 ? '+' : '';
+    return '$score% ($sign$delta vs avg)';
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  final String label;
+  final String value;
+  const _StatTile({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(value,
+            style: const TextStyle(
+                fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(label,
+            style:
+                TextStyle(fontSize: 11, color: AppColors.grey500)),
+      ],
+    );
+  }
+}
+
+class _CompetitionBadge extends StatelessWidget {
+  final String level;
+  const _CompetitionBadge({required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg;
+    final Color fg;
+    final String label;
+    switch (level.toLowerCase()) {
+      case 'high':
+        bg = const Color(0xFFFEE2E2);
+        fg = const Color(0xFFDC2626);
+        label = '🔴 High Competition';
+      case 'low':
+        bg = const Color(0xFFDCFCE7);
+        fg = const Color(0xFF16A34A);
+        label = '🟢 Low Competition';
+      default:
+        bg = const Color(0xFFFFF7ED);
+        fg = const Color(0xFFD97706);
+        label = '🟡 Medium Competition';
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+    );
+  }
+}
+
+class _InsightRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color valueColor;
+  const _InsightRow(
+      {required this.icon,
+      required this.label,
+      required this.value,
+      required this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.grey400),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 70,
+          child: Text(label,
+              style:
+                  TextStyle(fontSize: 13, color: AppColors.grey600)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: valueColor)),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Match Analysis card ───────────────────────────────────────────────────────
+
+class _MatchAnalysisCard extends StatelessWidget {
+  final MatchAnalysisModel? analysis;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback onAnalyze;
+  final VoidCallback onRetry;
+
+  const _MatchAnalysisCard({
+    required this.analysis,
+    required this.isLoading,
+    required this.error,
+    required this.onAnalyze,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.grey200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded,
+                  size: 20, color: AppColors.primaryDark),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('AI Match Analysis',
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w600)),
+              ),
+              if (analysis != null)
+                _MatchLevelBadge(
+                  score: analysis!.matchScore,
+                  level: analysis!.matchLevel,
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (isLoading)
+            _buildLoading()
+          else if (error != null)
+            _buildError()
+          else if (analysis != null)
+            _buildResult(analysis!)
+          else
+            _buildPrompt(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrompt() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Get a detailed AI analysis of how your profile and resume match this role — including strengths, gaps, and recommendations.',
+          style: TextStyle(fontSize: 13, color: AppColors.grey600, height: 1.5),
+        ),
+        const SizedBox(height: 16),
+        GestureDetector(
+          onTap: onAnalyze,
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryDark,
+              borderRadius: BorderRadius.circular(40),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Analyze My Fit',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14)),
+                SizedBox(width: 8),
+                Icon(Icons.arrow_forward_rounded,
+                    color: Colors.white, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoading() {
+    return const Column(
+      children: [
+        SizedBox(height: 12),
+        CircularProgressIndicator(
+            color: AppColors.primaryDark, strokeWidth: 2.5),
+        SizedBox(height: 12),
+        Text('Analyzing your profile...',
+            style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+        SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _buildError() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(error!,
+            style:
+                const TextStyle(fontSize: 13, color: AppColors.error)),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: onAnalyze,
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.primaryDark,
+              borderRadius: BorderRadius.circular(40),
+            ),
+            child: const Text('Retry',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResult(MatchAnalysisModel a) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Score ring row
+        Row(
+          children: [
+            SizedBox(
+              width: 80,
+              height: 80,
+              child: CustomPaint(
+                painter:
+                    _MatchScorePainter(a.matchScore / 100.0),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('${a.matchScore}%',
+                          style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                _matchLevelLabel(a.matchLevel),
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _matchLevelColor(a.matchLevel)),
+              ),
+            ),
+          ],
+        ),
+        if (a.strengths.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Strengths',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: a.strengths
+                .map((s) => _AnalysisChip(
+                    text: s, color: const Color(0xFFDCFCE7),
+                    textColor: const Color(0xFF15803D)))
+                .toList(),
+          ),
+        ],
+        if (a.missingSkills.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Missing Skills',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: a.missingSkills
+                .map((s) => _AnalysisChip(
+                    text: s, color: const Color(0xFFFEE2E2),
+                    textColor: const Color(0xFFDC2626)))
+                .toList(),
+          ),
+        ],
+        if (a.weaknesses.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Areas to Improve',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          ...a.weaknesses.map(
+            (w) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Container(
+                      width: 5,
+                      height: 5,
+                      decoration: const BoxDecoration(
+                          color: AppColors.grey400,
+                          shape: BoxShape.circle),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(w,
+                        style: TextStyle(
+                            fontSize: 13, color: AppColors.grey700)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (a.recommendations.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const Text('Recommendations',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(a.recommendations,
+              style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.grey700,
+                  height: 1.5)),
+        ],
+      ],
+    );
+  }
+
+  static String _matchLevelLabel(String level) =>
+      switch (level.toUpperCase()) {
+        'EXCELLENT' => 'Excellent Match',
+        'GOOD' => 'Good Match',
+        'PARTIAL' => 'Partial Match',
+        'LOW' => 'Low Match',
+        _ => level,
+      };
+
+  static Color _matchLevelColor(String level) =>
+      switch (level.toUpperCase()) {
+        'EXCELLENT' => const Color(0xFF16A34A),
+        'GOOD' => AppColors.primaryDark,
+        'PARTIAL' => const Color(0xFFD97706),
+        'LOW' => AppColors.error,
+        _ => AppColors.grey600,
+      };
+}
+
+class _MatchLevelBadge extends StatelessWidget {
+  final int score;
+  final String level;
+  const _MatchLevelBadge({required this.score, required this.level});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _MatchAnalysisCard._matchLevelColor(level);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text('$score%',
+          style: TextStyle(
+              fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+    );
+  }
+}
+
+class _AnalysisChip extends StatelessWidget {
+  final String text;
+  final Color color;
+  final Color textColor;
+  const _AnalysisChip(
+      {required this.text,
+      required this.color,
+      required this.textColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: textColor)),
+    );
+  }
 }
 
 // ── Skill chip ────────────────────────────────────────────────────────────────

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
@@ -241,6 +243,35 @@ class JobRepository {
         options: Options(responseType: ResponseType.bytes),
       );
       return right(Uint8List.fromList(pdfResp.data as List<int>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/posts/{jobId}/key-insights/
+  FutureEither<KeyInsightsModel> getKeyInsights(int jobId) async {
+    try {
+      final resp = await _dio.get(JobEndpoints.keyInsights(jobId));
+      return right(
+          KeyInsightsModel.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-matcher/match/
+  FutureEither<MatchAnalysisModel> runMatchAnalysis(int jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.matchAnalysis,
+        data: {'job_id': jobId},
+      );
+      return right(
+          MatchAnalysisModel.fromJson(resp.data as Map<String, dynamic>));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
