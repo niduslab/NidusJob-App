@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class SubscriptionView extends ConsumerStatefulWidget {
@@ -53,6 +55,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
 
   Widget _buildContent(CurrentSubscriptionModel model) {
     final sub = model.subscription;
+    final plans = ref.watch(plansProvider).asData?.value ?? [];
+    final nextPlan = sub != null ? _findNextPlan(sub, plans) : null;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
       children: [
@@ -65,6 +70,10 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
             const SizedBox(height: 12),
             _FeaturesCard(features: sub.plan.features),
           ],
+          if (nextPlan != null) ...[
+            const SizedBox(height: 12),
+            _UpgradeBannerCard(nextPlan: nextPlan),
+          ],
           const SizedBox(height: 20),
         ] else ...[
           _NoSubscriptionCard(),
@@ -76,6 +85,24 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
         _CreditsGrid(credits: model.credits),
       ],
     );
+  }
+
+  static SubscriptionPlan? _findNextPlan(
+      ActiveSubscriptionModel sub, List<SubscriptionPlan> plans) {
+    const tierOrder = {'basic': 0, 'standard': 1, 'professional': 2};
+    final currentOrder = tierOrder[sub.plan.tier] ?? -1;
+    if (currentOrder < 0) return null;
+
+    final candidates = plans
+        .where((p) =>
+            p.billingCycle == sub.plan.billingCycle &&
+            (tierOrder[p.tier] ?? -1) > currentOrder)
+        .toList();
+    if (candidates.isEmpty) return null;
+
+    candidates.sort((a, b) =>
+        (tierOrder[a.tier] ?? 99).compareTo(tierOrder[b.tier] ?? 99));
+    return candidates.first;
   }
 }
 
@@ -360,13 +387,151 @@ class _NoSubscriptionCard extends StatelessWidget {
           Text(
             'Upgrade your plan to unlock premium features.',
             textAlign: TextAlign.center,
-            style:
-                TextStyle(fontSize: 13, color: AppColors.grey500),
+            style: TextStyle(fontSize: 13, color: AppColors.grey500),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => context.push(PlansView.routePath),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              child: const Text(
+                'Browse Plans',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+// ── Upgrade Banner Card ───────────────────────────────────────────────────────
+
+class _UpgradeBannerCard extends StatelessWidget {
+  final SubscriptionPlan nextPlan;
+  const _UpgradeBannerCard({required this.nextPlan});
+
+  @override
+  Widget build(BuildContext context) {
+    final priceLabel = nextPlan.finalPrice == 0
+        ? 'Free'
+        : '\$${nextPlan.finalPrice.toStringAsFixed(0)} / ${_cycleShort(nextPlan.billingCycle)}';
+    final previewFeatures = nextPlan.features.take(3).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.35), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(Icons.arrow_circle_up_rounded,
+                    size: 19, color: AppColors.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Upgrade to ${nextPlan.name}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.black87,
+                      ),
+                    ),
+                    Text(
+                      priceLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (previewFeatures.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...previewFeatures.map((f) => Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.check_circle_rounded,
+                          size: 14, color: AppColors.primary),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(f,
+                            style: TextStyle(
+                                fontSize: 12, color: AppColors.grey600)),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => context.push(PlansView.routePath),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              child: const Text(
+                'Upgrade Now',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _cycleShort(String cycle) => switch (cycle) {
+        'monthly' => 'mo',
+        'yearly' => 'yr',
+        'quarterly' => 'qtr',
+        _ => cycle,
+      };
 }
 
 // ── Credits Grid ──────────────────────────────────────────────────────────────

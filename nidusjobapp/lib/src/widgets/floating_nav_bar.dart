@@ -5,7 +5,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
-import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 
@@ -19,7 +19,7 @@ class NavBarItem {
 const kNavBarItems = <NavBarItem>[
   NavBarItem(icon: Icons.home_outlined, label: 'Home', path: FeedView.routePath),
   NavBarItem(icon: Icons.work_outline_rounded, label: 'Jobs', path: AllJobsView.routePath),
-  NavBarItem(icon: Icons.person_outline, label: 'Profile', path: ProfileView.routePath),
+  NavBarItem(icon: Icons.business_outlined, label: 'Company', path: CompaniesView.routePath),
   NavBarItem(icon: Icons.settings_outlined, label: 'Settings', path: SettingsView.routePath),
 ];
 

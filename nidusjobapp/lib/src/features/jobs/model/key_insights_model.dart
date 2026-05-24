@@ -10,6 +10,8 @@ class JobInsightsData {
   final String competitionLevel;
   final int recentApplications24h;
   final int recentApplications7d;
+  final DateTime? applicationDeadline;
+  final int? daysUntilDeadline;
 
   const JobInsightsData({
     required this.totalApplications,
@@ -23,6 +25,8 @@ class JobInsightsData {
     required this.competitionLevel,
     required this.recentApplications24h,
     required this.recentApplications7d,
+    this.applicationDeadline,
+    this.daysUntilDeadline,
   });
 
   factory JobInsightsData.fromJson(Map<String, dynamic> json) {
@@ -38,6 +42,12 @@ class JobInsightsData {
       competitionLevel: json['competition_level'] as String? ?? 'medium',
       recentApplications24h: _n(json['recent_applications_24h']),
       recentApplications7d: _n(json['recent_applications_7d']),
+      applicationDeadline: json['application_deadline'] != null
+          ? DateTime.tryParse(json['application_deadline'] as String)
+          : null,
+      daysUntilDeadline: json['days_until_deadline'] != null
+          ? _n(json['days_until_deadline'])
+          : null,
     );
   }
 

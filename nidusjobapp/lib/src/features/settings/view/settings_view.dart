@@ -12,6 +12,7 @@ import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class SettingsView extends ConsumerWidget {
@@ -43,7 +44,7 @@ class SettingsView extends ConsumerWidget {
           children: [
             // ── Account card ──
             GestureDetector(
-              onTap: () => context.go(ProfileView.routePath),
+              onTap: () => context.push(ProfileView.routePath),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -144,6 +145,20 @@ class SettingsView extends ConsumerWidget {
                 const SizedBox(height: 24),
                 _SectionLabel('Subscription'),
                 _SettingsTile(
+                  icon: Icons.star_rounded,
+                  label: 'Plans & Upgrade',
+                  onTap: () => context.push(PlansView.routePath),
+                  iconGradient: const LinearGradient(
+                    colors: [
+                      AppColors.boostedGold1,
+                      AppColors.boostedGold3,
+                      AppColors.boostedGold2,
+                    ],
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.topRight,
+                  ),
+                ),
+                _SettingsTile(
                   icon: Icons.workspace_premium_outlined,
                   label: 'My Subscription',
                   onTap: () => context.push(SubscriptionView.routePath),
@@ -240,6 +255,7 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback onTap;
   final Color? iconColor;
   final Color? labelColor;
+  final Gradient? iconGradient;
 
   const _SettingsTile({
     required this.icon,
@@ -247,10 +263,24 @@ class _SettingsTile extends StatelessWidget {
     required this.onTap,
     this.iconColor,
     this.labelColor,
+    this.iconGradient,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = iconGradient != null
+        ? AppColors.boostedGold1.withValues(alpha: 0.12)
+        : (iconColor ?? AppColors.primary).withValues(alpha: 0.1);
+
+    Widget iconWidget = Icon(icon, size: 18, color: iconColor ?? AppColors.primary);
+    if (iconGradient != null) {
+      iconWidget = ShaderMask(
+        shaderCallback: (bounds) => iconGradient!.createShader(bounds),
+        blendMode: BlendMode.srcIn,
+        child: Icon(icon, size: 18, color: Colors.white),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
@@ -263,11 +293,10 @@ class _SettingsTile extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: (iconColor ?? AppColors.primary).withValues(alpha: 0.1),
+            color: bgColor,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon,
-              size: 18, color: iconColor ?? AppColors.primary),
+          child: iconWidget,
         ),
         title: Text(
           label,

@@ -14,6 +14,8 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 
 class JobDetailView extends ConsumerStatefulWidget {
   static const routePath = '/jobs/detail';
@@ -30,6 +32,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   JobModel? _detailJob;
   bool _loadingDetail = false;
   bool _skillsExpanded = false;
+  late bool _isSaved;
 
   KeyInsightsModel? _keyInsights;
   bool _loadingInsights = false;
@@ -44,6 +47,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   @override
   void initState() {
     super.initState();
+    _isSaved = widget.job.isSaved;
     _fetchDetail();
     _loadKeyInsights();
   }
@@ -115,8 +119,14 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   }
 
   Future<void> _onToggleSave(String jobId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isSaved = !_isSaved);
     final err = await ref.read(recommendedJobsProvider.notifier).toggleSave(jobId);
-    if (err != null && mounted) context.showErrorSnackBar(err);
+    if (!mounted) return;
+    if (err != null) {
+      setState(() => _isSaved = !_isSaved); // revert
+      messenger.showErrorSnackBar(err);
+    }
   }
 
   @override
@@ -133,7 +143,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     final j = _detailJob ?? widget.job;
     // Detail API does not include company_logo — fall back to recommendation's logo
     final logoUrl = j.companyLogoUrl ?? widget.job.companyLogoUrl;
-    final isSaved = _detailJob?.isSaved ?? liveFromList.isSaved;
+    final isSaved = _isSaved;
     // Match data only comes from the recommendation endpoint
     final matchPercent = widget.job.matchPercent;
     final scoreBreakdown = widget.job.scoreBreakdown;
@@ -233,6 +243,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                           isLoading: _loadingInsights,
                           isLocked: _insightsLocked,
                           insights: _keyInsights,
+                          onUnlock: () => context.go(PlansView.routePath),
                         ),
                       ],
                       // Match Analysis — on-demand AI analysis
@@ -760,11 +771,13 @@ class _KeyInsightsCard extends StatelessWidget {
   final bool isLoading;
   final bool isLocked;
   final KeyInsightsModel? insights;
+  final VoidCallback onUnlock;
 
   const _KeyInsightsCard({
     required this.isLoading,
     required this.isLocked,
     required this.insights,
+    required this.onUnlock,
   });
 
   @override
@@ -826,11 +839,31 @@ class _KeyInsightsCard extends StatelessWidget {
     return Column(
       children: [
         const Icon(Icons.lock_outline_rounded,
-            size: 32, color: AppColors.grey400),
+            size: 28, color: AppColors.grey400),
         const SizedBox(height: 8),
-        Text('Upgrade to see competition stats and your position',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+        Text(
+          'Subscribe to unlock competition data and see how you rank among applicants.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: AppColors.grey600),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          height: 40,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryDark,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+            onPressed: onUnlock,
+            child: const Text('Unlock Now →',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ),
       ],
     );
   }
@@ -864,16 +897,71 @@ class _KeyInsightsCard extends StatelessWidget {
                       value: '${ji.shortlistedCount}')),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                  child: _StatTile(
+                      label: 'Interviews',
+                      value: '${ji.interviewScheduledCount}')),
+              Expanded(
+                  child: _StatTile(
+                      label: 'Pr. Views',
+                      value: '${ji.profileViewsCount}')),
+              Expanded(
+                  child: _StatTile(
+                      label: 'Apps/Pos',
+                      value: '${ji.applicationsPerPosition.toStringAsFixed(1)}×')),
+            ],
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
               _CompetitionBadge(level: ji.competitionLevel),
               const SizedBox(width: 10),
-              Text('${ji.recentApplications24h} new in last 24h',
-                  style:
-                      TextStyle(fontSize: 12, color: AppColors.grey500)),
+              Expanded(
+                child: Text(
+                  '${ji.recentApplications24h} new in 24h  •  ${ji.recentApplications7d} in 7d',
+                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
+          if (ji.positionsCount > 0 || ji.daysUntilDeadline != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (ji.positionsCount > 0) ...[
+                  Icon(Icons.work_outline_rounded,
+                      size: 14, color: AppColors.grey400),
+                  const SizedBox(width: 4),
+                  Text('${ji.positionsCount} position${ji.positionsCount > 1 ? 's' : ''}',
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.grey600)),
+                ],
+                if (ji.positionsCount > 0 && ji.daysUntilDeadline != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('·',
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.grey400)),
+                  ),
+                if (ji.daysUntilDeadline != null) ...[
+                  Icon(Icons.event_rounded,
+                      size: 14, color: AppColors.grey400),
+                  const SizedBox(width: 4),
+                  Text(
+                    ji.applicationDeadline != null
+                        ? '${_shortMonth(ji.applicationDeadline!)} ${ji.applicationDeadline!.day} (${ji.daysUntilDeadline}d left)'
+                        : '${ji.daysUntilDeadline}d left',
+                    style:
+                        TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
         // Your Performance (only if applied)
         if (yi != null && data.hasApplied) ...[
@@ -901,12 +989,32 @@ class _KeyInsightsCard extends StatelessWidget {
                 ? const Color(0xFF16A34A)
                 : AppColors.error,
           ),
+          const SizedBox(height: 8),
+          _InsightRow(
+            icon: Icons.people_outline_rounded,
+            label: 'Others Avg',
+            value: '${yi.avgAtsOfOthers}%',
+            valueColor: AppColors.grey600,
+          ),
+          if (yi.yourExperienceYears > 0) ...[
+            const SizedBox(height: 8),
+            _InsightRow(
+              icon: Icons.work_outline_rounded,
+              label: 'Experience',
+              value: _expLabel(yi.yourExperienceYears, yi.yourExperienceVsAvg),
+              valueColor: yi.yourExperienceVsAvg >= 0
+                  ? const Color(0xFF16A34A)
+                  : AppColors.error,
+            ),
+          ],
           if (yi.profileViewed) ...[
             const SizedBox(height: 8),
             _InsightRow(
               icon: Icons.visibility_outlined,
               label: 'Profile',
-              value: 'Viewed by employer',
+              value: yi.profileViewedAt != null
+                  ? 'Viewed ${_shortMonth(yi.profileViewedAt!)} ${yi.profileViewedAt!.day}'
+                  : 'Viewed by employer',
               valueColor: AppColors.primaryDark,
             ),
           ],
@@ -914,7 +1022,7 @@ class _KeyInsightsCard extends StatelessWidget {
           _InsightRow(
             icon: Icons.schedule_rounded,
             label: 'Applied',
-            value: '${yi.daysSinceApplied}d ago',
+            value: _appliedLabel(yi.appliedDate, yi.daysSinceApplied),
             valueColor: AppColors.grey600,
           ),
         ],
@@ -934,6 +1042,28 @@ class _KeyInsightsCard extends StatelessWidget {
   static String _atsLabel(int score, int delta) {
     final sign = delta >= 0 ? '+' : '';
     return '$score% ($sign$delta vs avg)';
+  }
+
+  static String _expLabel(double years, double delta) {
+    final sign = delta >= 0 ? '+' : '';
+    return '${years.toStringAsFixed(1)} yrs ($sign${delta.toStringAsFixed(1)} vs avg)';
+  }
+
+  static String _appliedLabel(DateTime? date, int daysSince) {
+    if (date == null) return '${daysSince}d ago';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${months[date.month - 1]} ${date.day}, ${date.year} (${daysSince}d ago)';
+  }
+
+  static String _shortMonth(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return months[date.month - 1];
   }
 }
 

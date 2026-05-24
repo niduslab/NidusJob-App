@@ -146,11 +146,16 @@ class JobRepository {
   }
 
   // POST /ai/cover-letter/generate-from-profile/
-  FutureEither<String> generateCoverLetter(String jobId) async {
+  FutureEither<String> generateCoverLetter(String jobId,
+      {String? additionalInfo}) async {
     try {
+      final body = <String, dynamic>{'job_id': jobId};
+      if (additionalInfo != null && additionalInfo.isNotEmpty) {
+        body['additional_info'] = additionalInfo;
+      }
       final resp = await _dio.post(
         JobEndpoints.generateCoverLetter,
-        data: {'job_id': jobId},
+        data: body,
       );
       final text = resp.data['cover_letter'] as String?;
       if (text == null || text.trim().isEmpty) {
@@ -166,11 +171,16 @@ class JobRepository {
   }
 
   // POST /ai/cover-letter/generate-from-resume/ — uses primary saved resume
-  FutureEither<String> generateCoverLetterFromPrimary(String jobId) async {
+  FutureEither<String> generateCoverLetterFromPrimary(String jobId,
+      {String? additionalInfo}) async {
     try {
+      final body = <String, dynamic>{'job_id': jobId};
+      if (additionalInfo != null && additionalInfo.isNotEmpty) {
+        body['additional_info'] = additionalInfo;
+      }
       final resp = await _dio.post(
         JobEndpoints.generateCoverLetterFromPrimary,
-        data: {'job_id': jobId},
+        data: body,
       );
       final text = resp.data['cover_letter'] as String?;
       if (text == null || text.trim().isEmpty) {
@@ -187,11 +197,14 @@ class JobRepository {
 
   // POST /ai/cover-letter/generate/ — uses an uploaded resume file
   FutureEither<String> generateCoverLetterWithFile(
-      String jobId, Uint8List fileBytes, String filename) async {
+      String jobId, Uint8List fileBytes, String filename,
+      {String? additionalInfo}) async {
     try {
       final formData = FormData.fromMap({
         'job_id': jobId,
         'resume_file': MultipartFile.fromBytes(fileBytes, filename: filename),
+        if (additionalInfo != null && additionalInfo.isNotEmpty)
+          'additional_info': additionalInfo,
       });
       final resp = await _dio.post(
         JobEndpoints.generateCoverLetterWithFile,

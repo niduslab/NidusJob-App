@@ -3,6 +3,8 @@ class ResumeModel {
   final int slot;
   final String resumeFile;
   final String? originalFilename;
+  // User-editable label stored as display_name on the backend.
+  final String? customTitle;
   final bool isPrimary;
   final DateTime uploadedAt;
   final int? atsScore;
@@ -12,12 +14,15 @@ class ResumeModel {
     required this.slot,
     required this.resumeFile,
     this.originalFilename,
+    this.customTitle,
     required this.isPrimary,
     required this.uploadedAt,
     this.atsScore,
   });
 
+  // Priority: customTitle → originalFilename → filename from URL
   String get displayName {
+    if (customTitle != null && customTitle!.isNotEmpty) return customTitle!;
     if (originalFilename != null && originalFilename!.isNotEmpty) {
       return originalFilename!;
     }
@@ -32,6 +37,17 @@ class ResumeModel {
     return name.substring(i + 1).split('?').first;
   }
 
+  ResumeModel copyWith({String? customTitle}) => ResumeModel(
+        id: id,
+        slot: slot,
+        resumeFile: resumeFile,
+        originalFilename: originalFilename,
+        customTitle: customTitle ?? this.customTitle,
+        isPrimary: isPrimary,
+        uploadedAt: uploadedAt,
+        atsScore: atsScore,
+      );
+
   factory ResumeModel.fromJson(Map<String, dynamic> json) {
     final dateStr = (json['uploaded_at'] ?? json['created_at']) as String?;
     final ats = json['ats_scores'] as Map<String, dynamic>?;
@@ -41,6 +57,7 @@ class ResumeModel {
       slot: json['slot'] as int,
       resumeFile: json['resume_file'] as String,
       originalFilename: json['original_filename'] as String?,
+      customTitle: json['display_name'] as String?,
       isPrimary: (json['is_primary'] as bool?) ?? false,
       uploadedAt:
           dateStr != null ? DateTime.parse(dateStr) : DateTime.now(),

@@ -29,11 +29,15 @@ import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dar
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
+import 'package:nidusjob_mobile/src/features/onboarding/view/how_it_works_view.dart';
+import 'package:nidusjob_mobile/src/features/onboarding/view/onboarding_view.dart';
+import 'package:nidusjob_mobile/src/features/splash/view/splash_view.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
@@ -54,9 +58,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: navigatorKey,
     refreshListenable: notifier,
     redirect: notifier.redirect,
-    initialLocation: LoginView.routePath,
+    initialLocation: SplashView.routePath,
     observers: [TalkerRouteObserver(talker)],
     routes: [
+      GoRoute(
+        path: SplashView.routePath,
+        builder: (ctx, _) => const SplashView(),
+      ),
+      GoRoute(
+        path: OnboardingView.routePath,
+        builder: (ctx, _) => const OnboardingView(),
+      ),
+      GoRoute(
+        path: HowItWorksView.routePath,
+        builder: (ctx, _) => const HowItWorksView(),
+      ),
       GoRoute(
         path: LoginView.routePath,
         builder: (ctx, _) => const LoginView(),
@@ -102,9 +118,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-              path: ProfileView.routePath,
+              path: CompaniesView.routePath,
               pageBuilder: (ctx, state) =>
-                  const NoTransitionPage(child: ProfileView()),
+                  const NoTransitionPage(child: CompaniesView()),
             ),
           ]),
           StatefulShellBranch(routes: [
@@ -117,6 +133,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // ── Other routes (no shell) ────────────────────────────────────
+      GoRoute(
+        path: ProfileView.routePath,
+        builder: (ctx, _) => const ProfileView(),
+      ),
       GoRoute(
         path: ResumeView.routePath,
         builder: (ctx, _) => const ResumeView(),
@@ -149,10 +169,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (ctx, _) => const ExternalJobsView(),
       ),
       GoRoute(
-        path: CompaniesView.routePath,
-        builder: (ctx, _) => const CompaniesView(),
-      ),
-      GoRoute(
         path: FollowingCompaniesView.routePath,
         builder: (ctx, _) => const FollowingCompaniesView(),
       ),
@@ -182,6 +198,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SubscriptionView.routePath,
         builder: (ctx, _) => const SubscriptionView(),
+      ),
+      GoRoute(
+        path: PlansView.routePath,
+        builder: (ctx, _) => const PlansView(),
       ),
       GoRoute(
         path: BillingHistoryView.routePath,
@@ -243,6 +263,9 @@ class _RouterNotifier extends ChangeNotifier {
   };
 
   static final _publicRoutes = <String>{
+    SplashView.routePath,
+    OnboardingView.routePath,
+    HowItWorksView.routePath,
     TermsView.routePath,
     PrivacyPolicyView.routePath,
   };

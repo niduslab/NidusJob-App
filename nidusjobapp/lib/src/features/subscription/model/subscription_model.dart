@@ -4,6 +4,8 @@
 // GET /payment/subscription/history/
 
 class SubscriptionPlanInfo {
+  final String tier;
+  final String billingCycle;
   final String tierDisplay;
   final String billingCycleDisplay;
   final int jobLimit;
@@ -11,6 +13,8 @@ class SubscriptionPlanInfo {
   final List<String> features;
 
   const SubscriptionPlanInfo({
+    required this.tier,
+    required this.billingCycle,
     required this.tierDisplay,
     required this.billingCycleDisplay,
     required this.jobLimit,
@@ -26,10 +30,12 @@ class SubscriptionPlanInfo {
       return '';
     }).where((s) => s.isNotEmpty).toList();
     return SubscriptionPlanInfo(
+      tier: json['tier'] as String? ?? '',
+      billingCycle: json['billing_cycle'] as String? ?? '',
       tierDisplay: json['tier_display'] as String? ?? '',
       billingCycleDisplay: json['billing_cycle_display'] as String? ?? '',
       jobLimit: (json['job_limit'] as int?) ?? 0,
-      finalPrice: (json['final_price'] as num?)?.toDouble() ?? 0,
+      finalPrice: double.tryParse(json['final_price']?.toString() ?? '') ?? 0.0,
       features: features,
     );
   }
@@ -132,6 +138,121 @@ class CurrentSubscriptionModel {
       subscription:
           subJson != null ? ActiveSubscriptionModel.fromJson(subJson) : null,
       credits: UserCreditsModel.fromJson(creditsJson),
+    );
+  }
+}
+
+// ── Plans (GET /payment/subscription/plans/?user_type=job_seeker) ─────────────
+
+class SubscriptionPlan {
+  final int id;
+  final String tier;
+  final String name;
+  final String description;
+  final double basePrice;
+  final double discountPercentage;
+  final double finalPrice;
+  final int aiCredits;
+  final List<String> features;
+  final String billingCycle;
+  final int durationDays;
+
+  const SubscriptionPlan({
+    required this.id,
+    required this.tier,
+    required this.name,
+    required this.description,
+    required this.basePrice,
+    required this.discountPercentage,
+    required this.finalPrice,
+    required this.aiCredits,
+    required this.features,
+    required this.billingCycle,
+    required this.durationDays,
+  });
+
+  factory SubscriptionPlan.fromJson(Map<String, dynamic> json) {
+    final rawFeatures = json['features'] as List<dynamic>? ?? [];
+    final features = rawFeatures.map((f) {
+      if (f is String) return f;
+      if (f is Map<String, dynamic>) return f['name'] as String? ?? '';
+      return '';
+    }).where((s) => s.isNotEmpty).toList();
+    return SubscriptionPlan(
+      id: (json['id'] as int?) ?? 0,
+      tier: json['tier'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      basePrice: double.tryParse(json['base_price']?.toString() ?? '') ?? 0.0,
+      discountPercentage: double.tryParse(json['discount_percentage']?.toString() ?? '') ?? 0.0,
+      finalPrice: double.tryParse(json['final_price']?.toString() ?? '') ?? 0.0,
+      aiCredits: (json['ai_credits'] as int?) ?? 0,
+      features: features,
+      billingCycle: json['billing_cycle'] as String? ?? 'monthly',
+      durationDays: (json['duration_days'] as int?) ?? 30,
+    );
+  }
+
+  bool get isFree => finalPrice == 0;
+  bool get isMonthly => billingCycle == 'monthly';
+  bool get isYearly => billingCycle == 'yearly';
+  bool get isQuarterly => billingCycle == 'quarterly';
+}
+
+// ── Credit Packages (GET /payment/subscription/credit-packages/?user_type=job_seeker) ─
+
+class CreditPackage {
+  final int id;
+  final int credits;
+  final int bonusCredits;
+  final int totalCredits;
+  final double finalPrice;
+  final String creditType;
+
+  const CreditPackage({
+    required this.id,
+    required this.credits,
+    required this.bonusCredits,
+    required this.totalCredits,
+    required this.finalPrice,
+    required this.creditType,
+  });
+
+  factory CreditPackage.fromJson(Map<String, dynamic> json) => CreditPackage(
+        id: (json['id'] as int?) ?? 0,
+        credits: (json['credits'] as int?) ?? 0,
+        bonusCredits: (json['bonus_credits'] as int?) ?? 0,
+        totalCredits: (json['total_credits'] as int?) ?? 0,
+        finalPrice: double.tryParse(json['final_price']?.toString() ?? '') ?? 0.0,
+        creditType: json['credit_type'] as String? ?? '',
+      );
+}
+
+// ── Coupon Result (POST /payment/coupon/apply/) ────────────────────────────────
+
+class CouponResult {
+  final String couponCode;
+  final double originalPrice;
+  final double discountPercentage;
+  final double finalPrice;
+
+  const CouponResult({
+    required this.couponCode,
+    required this.originalPrice,
+    required this.discountPercentage,
+    required this.finalPrice,
+  });
+
+  factory CouponResult.fromJson(Map<String, dynamic> json) {
+    final pricing = json['pricing'] as Map<String, dynamic>? ?? {};
+    return CouponResult(
+      couponCode: json['coupon_code'] as String? ?? '',
+      originalPrice:
+          double.tryParse(pricing['original_price']?.toString() ?? '') ?? 0,
+      discountPercentage:
+          double.tryParse(pricing['discount_percentage']?.toString() ?? '') ?? 0,
+      finalPrice:
+          double.tryParse(pricing['final_price']?.toString() ?? '') ?? 0,
     );
   }
 }

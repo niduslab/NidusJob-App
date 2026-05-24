@@ -74,6 +74,20 @@ class ResumeRepository {
     }
   }
 
+  FutureEither<void> updateTitle(int resumeId, String displayName) async {
+    try {
+      await _dio.patch(
+        ResumeEndpoints.resumes,
+        data: {'resume_id': resumeId, 'display_name': displayName},
+      );
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // Upload raw PDF bytes as a new resume slot and return the saved ResumeModel.
   // Used by the AI resume tailoring flow to attach the generated PDF to an application.
   FutureEither<ResumeModel> uploadResumeBytesAndGetId(

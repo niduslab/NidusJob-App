@@ -24,6 +24,9 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 
 class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
@@ -34,7 +37,8 @@ class FeedView extends ConsumerStatefulWidget {
   ConsumerState<FeedView> createState() => _FeedViewState();
 }
 
-class _FeedViewState extends ConsumerState<FeedView> {
+class _FeedViewState extends ConsumerState<FeedView>
+    with SingleTickerProviderStateMixin {
   static const _categories = [
     'AI Engineer', 'Product Designer', 'UI/UX Designer', 'Sales Executive',
     'Web Developer', 'Designer', 'Project Manager', 'Marketing Intern',
@@ -43,12 +47,71 @@ class _FeedViewState extends ConsumerState<FeedView> {
   ];
 
   final _orbitKey = GlobalKey<SpinnerOrbitState>();
+  final _searchBarKey = GlobalKey();
+  final _scrollCtrl = ScrollController();
+  bool _stickyVisible = false;
+  late final AnimationController _stickyCtrl;
+  late final Animation<Offset> _barSlide;
+  late final Animation<double> _picOffsetX;
+  late final Animation<double> _textOpacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _stickyCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    _barSlide = Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _stickyCtrl, curve: Curves.easeOutCubic));
+    _picOffsetX = Tween<double>(begin: 120.0, end: 0.0)
+        .animate(CurvedAnimation(parent: _stickyCtrl, curve: Curves.easeOutCubic));
+    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _stickyCtrl,
+        curve: const Interval(0.25, 1.0, curve: Curves.easeOut),
+      ),
+    );
+    _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(notificationListProvider.notifier).refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    _stickyCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final ctx = _searchBarKey.currentContext;
+    if (ctx == null) return;
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final pos = box.localToGlobal(Offset.zero);
+    final topPad = MediaQuery.paddingOf(context).top;
+    final shouldShow = pos.dy + box.size.height < topPad + 56;
+    if (shouldShow == _stickyVisible) return;
+    setState(() => _stickyVisible = shouldShow);
+    if (shouldShow) {
+      _stickyCtrl.forward();
+    } else {
+      _stickyCtrl.reverse();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
     final profile = ref.watch(profileProvider);
     final profileData = profile.asData?.value;
+    final sub = ref.watch(subscriptionProvider).asData?.value;
+    final planLabel = sub?.subscription?.plan.tierDisplay.isNotEmpty == true
+        ? sub!.subscription!.plan.tierDisplay
+        : 'Free Plan';
+    final unreadNotifs = ref.watch(notificationUnreadProvider);
     final completionFraction =
         ((profileData?.profileCompleted ?? 0) / 100.0).clamp(0.0, 1.0);
     final firstName = (profileData?.fullName ?? user?.name ?? '')
@@ -68,7 +131,9 @@ class _FeedViewState extends ConsumerState<FeedView> {
     return Scaffold(
       backgroundColor: Colors.white,
       extendBody: true,
-      body: NotificationListener<ScrollNotification>(
+      body: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (n is ScrollUpdateNotification) {
             _orbitKey.currentState?.resumeSpinFromOutside();
@@ -76,6 +141,7 @@ class _FeedViewState extends ConsumerState<FeedView> {
           return false;
         },
         child: SingleChildScrollView(
+        controller: _scrollCtrl,
         physics: const AlwaysScrollableScrollPhysics(),
         child: Stack(
           children: [
@@ -213,10 +279,11 @@ class _FeedViewState extends ConsumerState<FeedView> {
                               children: [
                                 _ProfileRingMenu(
                                   progress: completionFraction,
+                                  profileLoaded: profileData != null,
                                   initial: initial,
                                   photoUrl: profileData?.profileImage,
                                   onTap: () =>
-                                      context.go(ProfileView.routePath),
+                                      context.push(ProfileView.routePath),
                                 ),
                               ],
                             ),
@@ -297,8 +364,11 @@ class _FeedViewState extends ConsumerState<FeedView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // ── Search bar ──
-                        RotatingSearchBar(
-                          onTap: () => SearchSheet.show(context),
+                        KeyedSubtree(
+                          key: _searchBarKey,
+                          child: RotatingSearchBar(
+                            onTap: () => SearchSheet.show(context),
+                          ),
                         ),
                         const SizedBox(height: 28),
                         // ── My Activity ──
@@ -310,7 +380,7 @@ class _FeedViewState extends ConsumerState<FeedView> {
                         // ── AI Resume promotional banner ──
                         GestureDetector(
                           onTap: () =>
-                              context.go(ProfileView.routePath),
+                              context.push(ProfileView.routePath),
                           child: Container(
                             width: double.infinity,
                             padding: const EdgeInsets.all(20),
@@ -421,7 +491,180 @@ class _FeedViewState extends ConsumerState<FeedView> {
           ],
         ),
       ),
-    ),
+          ),
+          // ── Sticky top nav (appears when search bar scrolls off screen) ──
+          IgnorePointer(
+            ignoring: !_stickyVisible && _stickyCtrl.isDismissed,
+            child: SlideTransition(
+              position: _barSlide,
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.primaryDark,
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(20),
+                    bottomRight: Radius.circular(20),
+                  ),
+                ),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top + 8,
+                  bottom: 14,
+                  left: 16,
+                  right: 16,
+                ),
+                child: AnimatedBuilder(
+                  animation: _stickyCtrl,
+                  builder: (_, __) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // ── Profile row ──
+                      Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => context.push(ProfileView.routePath),
+                            child: Transform.translate(
+                              offset: Offset(_picOffsetX.value, 0),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white24,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: profileData?.profileImage != null
+                                    ? ClipOval(
+                                        child: Image.network(
+                                          profileData!.profileImage!,
+                                          width: 38,
+                                          height: 38,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, _, _) => Center(
+                                            child: Text(initial,
+                                                style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15)),
+                                          ),
+                                        ),
+                                      )
+                                    : Center(
+                                        child: Text(initial,
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15)),
+                                      ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Opacity(
+                            opacity: _textOpacity.value,
+                            child: GestureDetector(
+                              onTap: () => context.push(ProfileView.routePath),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    profileData?.fullName ?? user?.name ?? 'User',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  Text(
+                                    planLabel,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.6),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Opacity(
+                            opacity: _textOpacity.value,
+                            child: GestureDetector(
+                              onTap: () => context.push(NotificationsListView.routePath),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  const Icon(
+                                    Icons.notifications_none_rounded,
+                                    size: 26,
+                                    color: Colors.white,
+                                  ),
+                                  if (unreadNotifs > 0)
+                                    Positioned(
+                                      top: 0,
+                                      right: 0,
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.error,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                              color: AppColors.primaryDark,
+                                              width: 1.5),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      // ── Glass search bar ──
+                      Opacity(
+                        opacity: _textOpacity.value,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: GestureDetector(
+                            onTap: () => SearchSheet.show(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 13),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.15),
+                                    width: 1),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.search,
+                                      color: Colors.white.withValues(alpha: 0.6),
+                                      size: 20),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Find jobs by title, skill or company...',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.4),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -435,12 +678,14 @@ class _FeedViewState extends ConsumerState<FeedView> {
 
 class _ProfileRingMenu extends StatefulWidget {
   final double progress;
+  final bool profileLoaded;
   final String initial;
   final String? photoUrl;
   final VoidCallback onTap;
 
   const _ProfileRingMenu({
     required this.progress,
+    required this.profileLoaded,
     required this.initial,
     this.photoUrl,
     required this.onTap,
@@ -478,7 +723,6 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
     _fillCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1400));
     _fillAnim = CurvedAnimation(parent: _fillCtrl, curve: Curves.easeOutCubic);
-    _fillCtrl.forward();
 
     _expandCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 450));
@@ -487,6 +731,23 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
 
     _mergedAnim = Listenable.merge([_fillAnim, _expandAnim]);
 
+    // Only start if profile data is already loaded (e.g. cached from a prior session)
+    if (widget.profileLoaded) {
+      _startAnimations();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ProfileRingMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Profile API just responded — kick off animations now
+    if (!oldWidget.profileLoaded && widget.profileLoaded) {
+      _startAnimations();
+    }
+  }
+
+  void _startAnimations() {
+    _fillCtrl.forward(from: 0);
     if (!_isComplete) {
       Future.delayed(const Duration(milliseconds: 800), () async {
         if (!mounted) return;
@@ -1459,7 +1720,7 @@ class _CompaniesHiringSection extends ConsumerWidget {
               ),
             ),
             GestureDetector(
-              onTap: () => context.push(CompaniesView.routePath),
+              onTap: () => context.go(CompaniesView.routePath),
               child: Text(
                 'See All',
                 style: TextStyle(

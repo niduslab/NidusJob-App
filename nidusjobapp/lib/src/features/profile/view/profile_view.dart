@@ -27,6 +27,8 @@ import 'package:nidusjob_mobile/src/features/companies/view/following_companies_
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -174,6 +176,11 @@ class ProfileView extends ConsumerWidget {
 
               // ── Profile Completion Card ──
               _ProfileCompletionCard(profile: profile.asData?.value),
+
+              const SizedBox(height: 12),
+
+              // ── Upgrade Banner (free/expired plan only) ──
+              _UpgradeBannerSection(),
 
               const SizedBox(height: 12),
 
@@ -2062,6 +2069,178 @@ String _dateRange(String start, String? end, bool isCurrent) {
   }
 
   return '${fmt(start)} – ${isCurrent ? 'Present' : (end != null ? fmt(end) : '')}';
+}
+
+// ── Upgrade Banner ────────────────────────────────────────────────────────────
+
+class _UpgradeBannerSection extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<_UpgradeBannerSection> createState() =>
+      _UpgradeBannerSectionState();
+}
+
+class _UpgradeBannerSectionState extends ConsumerState<_UpgradeBannerSection>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1800))
+      ..repeat(reverse: true);
+    _pulse = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = ref.watch(subscriptionProvider);
+    final currentSub = sub.asData?.value?.subscription;
+
+    // Show banner when: free plan or no active subscription
+    final isFreeOrExpired = currentSub == null ||
+        currentSub.plan.finalPrice == 0 ||
+        !currentSub.isActive;
+    if (!isFreeOrExpired) return const SizedBox.shrink();
+
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context2, _) => GestureDetector(
+        onTap: () => context.push(PlansView.routePath),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary
+                    .withValues(alpha: 0.22 + _pulse.value * 0.28),
+                blurRadius: 10 + _pulse.value * 14,
+                spreadRadius: _pulse.value * 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      AppColors.primaryDarkest,
+                      AppColors.primaryDark,
+                      Color(0xFF1E7A52)
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(
+                        alpha: 0.25 + _pulse.value * 0.35),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(
+                            alpha: 0.10 + _pulse.value * 0.06),
+                        border: Border.all(
+                          color: const Color(0xFFFFD700)
+                              .withValues(alpha: 0.4 + _pulse.value * 0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Icon(Icons.workspace_premium_rounded,
+                          color: Color(0xFFFFD700), size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Plans & Credits',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                letterSpacing: 0.2),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Unlock AI search & unlimited applications',
+                            style: TextStyle(
+                                color: Colors.white60, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedBuilder(
+                      animation: _pulse,
+                      builder: (ctx2, _) => Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 13, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(
+                                  alpha: 0.4 + _pulse.value * 0.3),
+                              blurRadius: 6 + _pulse.value * 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Text(
+                          'Upgrade',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 9,
+                right: 88,
+                child: Icon(Icons.auto_awesome,
+                    size: 11,
+                    color: Colors.white
+                        .withValues(alpha: 0.25 + _pulse.value * 0.55)),
+              ),
+              Positioned(
+                bottom: 10,
+                right: 100,
+                child: Icon(Icons.auto_awesome,
+                    size: 7,
+                    color: Colors.white
+                        .withValues(alpha: 0.15 + _pulse.value * 0.45)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // ── AI Resume Banner ─────────────────────────────────────────────────────────

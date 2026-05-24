@@ -50,19 +50,33 @@ const _kEducationMap = {
   'Diploma': 'diploma',
   'Associate Degree': 'associate',
   'Bachelor Degree': 'bachelor',
-  'Masters Degree': 'masters',
-  'PHD': 'phd',
+  'Master Degree': 'master',
+  'PhD': 'phd',
+  'Certificate': 'certificate',
+  'Professional Certification': 'professional',
+  'Not Required': 'none',
 };
 
 const _kCategoryMap = {
-  'AI Engineer': 'ai_engineer',
-  'Product Designer': 'product_designer',
-  'UI/UX Designer': 'ui_ux_designer',
-  'Web Developer': 'web_developer',
-  'Data Scientist': 'data_scientist',
-  'IT & Software': 'it_software',
   'Marketing': 'marketing',
-  'Finance': 'finance',
+  'Development': 'development',
+  'AI': 'ai',
+  'AI Engineer': 'ai-engineer',
+  'Business': 'business',
+  'Customer Service': 'customer_service',
+  'Design': 'design',
+  'HR & Recruiting': 'hr-recruiting',
+  'IT & Software': 'it_software',
+  'Law & Firm': 'law-firm',
+  'Security': 'security',
+};
+
+const _kPayRangeMap = {
+  '0 – 10,000': '0_10000',
+  '10,000 – 30,000': '10000_30000',
+  '30,000 – 80,000': '30000_80000',
+  '80,000 – 150,000': '80000_150000',
+  '150,000 – 500,000': '150000_500000',
 };
 
 // In-memory recents (resets on app restart)
@@ -195,8 +209,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   String _experience = '';
   String _education = '';
   String _category = '';
-  RangeValues _payRange = const RangeValues(10, 250);
-  bool _payRangeChanged = false;
+  String _payRange = '';
 
   int get _activeFilterCount {
     int n = 0;
@@ -204,7 +217,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     if (_experience.isNotEmpty) n++;
     if (_education.isNotEmpty) n++;
     if (_category.isNotEmpty) n++;
-    if (_payRangeChanged) n++;
+    if (_payRange.isNotEmpty) n++;
     return n;
   }
 
@@ -256,9 +269,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       experienceLevel: _kExperienceMap[_experience] ?? '',
       education: _kEducationMap[_education] ?? '',
       jobCategory: _kCategoryMap[_category] ?? '',
-      payRange: _payRangeChanged
-          ? '${(_payRange.start * 1000).toInt()}_${(_payRange.end * 1000).toInt()}'
-          : '',
+      payRange: _kPayRangeMap[_payRange] ?? '',
     );
 
     ref.read(searchProvider.notifier).search(query: q, filters: filters);
@@ -278,8 +289,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       _experience = '';
       _education = '';
       _category = '';
-      _payRange = const RangeValues(10, 250);
-      _payRangeChanged = false;
+      _payRange = '';
     });
   }
 
@@ -626,42 +636,12 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
               ),
             ),
           const SizedBox(height: 4),
-          // Pay range
-          const Text('Pay Range (Monthly, BDT)',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black87)),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('৳${(_payRange.start).toInt()}k',
-                  style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
-              Text('৳${(_payRange.end).toInt()}k',
-                  style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
-            ],
+          _filterChips(
+            'Pay Range (BDT)',
+            _kPayRangeMap.keys.toList(),
+            _payRange,
+            (v) => setState(() => _payRange = v),
           ),
-          RangeSlider(
-            values: _payRange,
-            min: 10,
-            max: 250,
-            divisions: 24,
-            activeColor: AppColors.primary,
-            inactiveColor: AppColors.grey200,
-            onChanged: (v) =>
-                setState(() {
-                  _payRange = v;
-                  _payRangeChanged = true;
-                }),
-          ),
-          const SizedBox(height: 4),
           _filterChips(
             'Category',
             _kCategoryMap.keys.toList(),

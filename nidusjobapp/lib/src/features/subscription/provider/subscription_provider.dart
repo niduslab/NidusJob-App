@@ -53,3 +53,53 @@ final billingHistoryProvider =
     AsyncNotifierProvider<BillingHistoryNotifier, BillingHistoryModel?>(
   BillingHistoryNotifier.new,
 );
+
+class PlansNotifier extends AsyncNotifier<List<SubscriptionPlan>> {
+  late SubscriptionRepository _repo;
+
+  @override
+  Future<List<SubscriptionPlan>> build() async {
+    _repo = SubscriptionRepository(dio: ref.read(dioProvider));
+    final result = await _repo.getPlans();
+    return result.fold((_) => [], (data) => data);
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    final result = await _repo.getPlans();
+    state = result.fold(
+      (f) => AsyncError(f.message, StackTrace.current),
+      (data) => AsyncData(data),
+    );
+  }
+}
+
+final plansProvider =
+    AsyncNotifierProvider<PlansNotifier, List<SubscriptionPlan>>(
+  PlansNotifier.new,
+);
+
+class CreditPackagesNotifier extends AsyncNotifier<List<CreditPackage>> {
+  late SubscriptionRepository _repo;
+
+  @override
+  Future<List<CreditPackage>> build() async {
+    _repo = SubscriptionRepository(dio: ref.read(dioProvider));
+    final result = await _repo.getCreditPackages();
+    return result.fold((_) => [], (data) => data);
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    final result = await _repo.getCreditPackages();
+    state = result.fold(
+      (f) => AsyncError(f.message, StackTrace.current),
+      (data) => AsyncData(data),
+    );
+  }
+}
+
+final creditPackagesProvider =
+    AsyncNotifierProvider<CreditPackagesNotifier, List<CreditPackage>>(
+  CreditPackagesNotifier.new,
+);

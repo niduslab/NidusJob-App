@@ -51,6 +51,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   ResumeModel? _selectedResume;
   _CoverChoice _coverChoice = _CoverChoice.skip;
   final _coverController = TextEditingController();
+  final _additionalInfoController = TextEditingController();
   bool _isSubmitting = false;
 
   // AI resume state
@@ -77,6 +78,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   @override
   void dispose() {
     _coverController.dispose();
+    _additionalInfoController.dispose();
     super.dispose();
   }
 
@@ -186,13 +188,19 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     await Share.shareXFiles([XFile(file.path)], text: 'AI Tailored Resume');
   }
 
+  String? get _additionalInfo {
+    final v = _additionalInfoController.text.trim();
+    return v.isEmpty ? null : v;
+  }
+
   Future<void> _generateCoverFromProfile() async {
     setState(() {
       _aiCoverState = _AiAssetState.loading;
       _aiCoverError = null;
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
-    final result = await jobRepo.generateCoverLetter(widget.job.id);
+    final result = await jobRepo.generateCoverLetter(
+        widget.job.id, additionalInfo: _additionalInfo);
     if (!mounted) return;
     result.fold(
       (failure) => setState(() {
@@ -212,7 +220,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       _aiCoverError = null;
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
-    final result = await jobRepo.generateCoverLetterFromPrimary(widget.job.id);
+    final result = await jobRepo.generateCoverLetterFromPrimary(
+        widget.job.id, additionalInfo: _additionalInfo);
     if (!mounted) return;
     result.fold(
       (failure) => setState(() {
@@ -234,7 +243,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
     final result = await jobRepo.generateCoverLetterWithFile(
-      widget.job.id, _coverAiFileBytes!, _coverAiFilename ?? 'resume.pdf');
+      widget.job.id, _coverAiFileBytes!, _coverAiFilename ?? 'resume.pdf',
+      additionalInfo: _additionalInfo);
     if (!mounted) return;
     result.fold(
       (failure) => setState(() {
@@ -449,6 +459,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                       1 => _CoverLetterStep(
                           coverChoice: _coverChoice,
                           controller: _coverController,
+                          additionalInfoController: _additionalInfoController,
                           aiState: _aiCoverState,
                           aiError: _aiCoverError,
                           onChoiceChanged: (c) => setState(() {
@@ -1395,6 +1406,7 @@ class _ResumeListItem extends StatelessWidget {
 class _CoverLetterStep extends StatelessWidget {
   final _CoverChoice coverChoice;
   final TextEditingController controller;
+  final TextEditingController additionalInfoController;
   final _AiAssetState aiState;
   final String? aiError;
   final ValueChanged<_CoverChoice> onChoiceChanged;
@@ -1408,6 +1420,7 @@ class _CoverLetterStep extends StatelessWidget {
   const _CoverLetterStep({
     required this.coverChoice,
     required this.controller,
+    required this.additionalInfoController,
     required this.aiState,
     required this.aiError,
     required this.onChoiceChanged,
@@ -1465,6 +1478,7 @@ class _CoverLetterStep extends StatelessWidget {
           aiState: aiState,
           aiError: aiError,
           controller: controller,
+          additionalInfoController: additionalInfoController,
           onTapCard: () => onChoiceChanged(_CoverChoice.aiProfile),
           onSubChoiceChanged: onChoiceChanged,
           onGenerate: onGenerateAiCover,
@@ -1648,6 +1662,7 @@ class _AiCoverCard extends StatelessWidget {
   final _AiAssetState aiState;
   final String? aiError;
   final TextEditingController controller;
+  final TextEditingController additionalInfoController;
   final VoidCallback onTapCard;
   final ValueChanged<_CoverChoice> onSubChoiceChanged;
   final VoidCallback onGenerate;
@@ -1659,6 +1674,7 @@ class _AiCoverCard extends StatelessWidget {
     required this.aiState,
     required this.aiError,
     required this.controller,
+    required this.additionalInfoController,
     required this.onTapCard,
     required this.onSubChoiceChanged,
     required this.onGenerate,
@@ -1831,6 +1847,12 @@ class _AiCoverCard extends StatelessWidget {
                             ),
                     ],
                     const SizedBox(height: 14),
+                    // Additional Information field
+                    _AdditionalInfoField(
+                      controller: additionalInfoController,
+                      enabled: aiState != _AiAssetState.loading,
+                    ),
+                    const SizedBox(height: 14),
                     // Generation state content
                     _AiCoverStateContent(
                       aiState: aiState,
@@ -1847,6 +1869,84 @@ class _AiCoverCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Additional Information field ──────────────────────────────────────────────
+
+class _AdditionalInfoField extends StatelessWidget {
+  final TextEditingController controller;
+  final bool enabled;
+
+  const _AdditionalInfoField({
+    required this.controller,
+    required this.enabled,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Additional Information',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.grey200,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'Optional',
+                style: TextStyle(fontSize: 10, color: AppColors.grey500),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          enabled: enabled,
+          maxLines: 3,
+          minLines: 2,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            hintText:
+                'Any extra context you\'d like included in your cover letter…',
+            hintStyle:
+                const TextStyle(fontSize: 12, color: AppColors.grey400),
+            filled: true,
+            fillColor: const Color(0xFFF8FAFC),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide:
+                  BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
+            ),
+          ),
+          style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+        ),
+      ],
     );
   }
 }

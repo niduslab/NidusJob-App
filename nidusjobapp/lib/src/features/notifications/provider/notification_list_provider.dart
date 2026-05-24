@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/repository/notification_list_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
@@ -74,7 +75,9 @@ class NotificationListNotifier extends Notifier<NotificationListState> {
   @override
   NotificationListState build() {
     _listenWs();
-    Future(_load);
+    final isLoggedIn =
+        ref.watch(authProvider).whenOrNull(data: (u) => u) != null;
+    if (isLoggedIn) Future(_load);
     return const NotificationListState();
   }
 

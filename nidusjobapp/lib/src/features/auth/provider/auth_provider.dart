@@ -3,6 +3,7 @@ import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,6 +61,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         }
         await _persist(user);
         state = AsyncData(user);
+        RevenueCatService.identifyUser(user.id.toString());
         return (error: null, code: null);
       },
     );
@@ -69,6 +71,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     state = const AsyncLoading();
     await _repo.logout();
     await GoogleAuthService.signOut();
+    await RevenueCatService.logOut();
     await _persist(null);
     // Clear all cached user data before auth state goes null so the next
     // user never sees the previous user's data.
@@ -99,6 +102,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         }
         await _persist(user);
         state = AsyncData(user);
+        RevenueCatService.identifyUser(user.id.toString());
         return null;
       },
     );

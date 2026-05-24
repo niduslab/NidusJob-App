@@ -10,6 +10,9 @@ class ApplicationModel {
   final DateTime appliedAt;
   final String status;
   final int? atsMatchScore;
+  final String? interviewId;
+  final bool isBoosted;
+  final DateTime? boostedUntil;
 
   const ApplicationModel({
     required this.id,
@@ -23,6 +26,9 @@ class ApplicationModel {
     required this.appliedAt,
     required this.status,
     this.atsMatchScore,
+    this.interviewId,
+    this.isBoosted = false,
+    this.boostedUntil,
   });
 
   factory ApplicationModel.fromJson(Map<String, dynamic> json) {
@@ -49,6 +55,9 @@ class ApplicationModel {
               DateTime.now(),
       status: json['application_status'] as String? ?? 'submitted',
       atsMatchScore: json['ats_match_score'] as int?,
+      interviewId: json['interview_id']?.toString(),
+      isBoosted: json['is_boosted'] as bool? ?? false,
+      boostedUntil: DateTime.tryParse(json['boosted_until'] as String? ?? ''),
     );
   }
 
@@ -75,6 +84,7 @@ class ApplicationModel {
         'submitted' => 'Submitted',
         'under_review' => 'In Review',
         'shortlisted' || 'silver_candidate' => 'Shortlisted',
+        'interview_scheduled' => 'Interview Scheduled',
         'accepted' => 'Accepted',
         'rejected' => 'Rejected',
         'withdrawn' => 'Withdrawn',

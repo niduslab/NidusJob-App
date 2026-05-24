@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
+import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class AppliedJobsView extends ConsumerStatefulWidget {
@@ -24,6 +28,9 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     with SearchDebounceMixin {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+
+  // ID of the application currently being boosted (shows spinner on its card)
+  String? _boostingId;
 
   @override
   void initState() {
@@ -61,6 +68,137 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     result.fold(
       (_) {},
       (job) => context.push(JobDetailView.routePath, extra: job),
+    );
+  }
+
+  Future<void> _openInterviewInfo(ApplicationModel app) async {
+    final interviewId = app.interviewId;
+    if (interviewId == null) {
+      context.showErrorSnackBar(
+        'Interview details are not yet available. Check back soon.',
+      );
+      return;
+    }
+    final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+    final result = await repo.getInterviewDetail(interviewId);
+    if (!mounted) return;
+    result.fold(
+      (failure) => context.showErrorSnackBar(failure.message),
+      (data) => _showInterviewSheet(data),
+    );
+  }
+
+  void _showInterviewSheet(Map<String, dynamic> data) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _InterviewDetailSheet(data: data),
+    );
+  }
+
+  void _openSmartGuide(ApplicationModel app) {
+    final jobId = int.tryParse(app.jobId ?? '');
+    if (jobId == null) {
+      context.showErrorSnackBar('Job information unavailable. Please try again.');
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.4,
+        maxChildSize: 0.92,
+        expand: false,
+        builder: (_, scrollCtrl) => _SmartGuideSheet(
+          jobId: jobId,
+          jobTitle: app.jobTitle,
+          scrollController: scrollCtrl,
+        ),
+      ),
+    );
+  }
+
+  void _showBoostConfirm(ApplicationModel app) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _BoostConfirmSheet(
+        jobTitle: app.jobTitle,
+        onConfirm: () => _doBoost(app),
+      ),
+    );
+  }
+
+  Future<void> _doBoost(ApplicationModel app) async {
+    setState(() => _boostingId = app.id);
+    final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+    final result = await repo.boostApplication(app.id);
+    if (!mounted) return;
+    setState(() => _boostingId = null);
+    result.fold(
+      (failure) {
+        if (failure.code == 'INSUFFICIENT_CREDITS') {
+          _showCreditsDialog(
+            title: 'No Boost Credits',
+            message: failure.message,
+          );
+        } else {
+          context.showErrorSnackBar(failure.message);
+        }
+      },
+      (message) {
+        context.showSuccessSnackBar(message);
+        ref.read(applicationsProvider.notifier).refresh();
+      },
+    );
+  }
+
+  void _showCreditsDialog({required String title, required String message}) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppColors.boostedGold4.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.workspace_premium_rounded,
+                  color: AppColors.boostedGold1, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+        content: Text(message,
+            style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Not Now'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryDark),
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.push(PlansView.routePath);
+            },
+            child: const Text('Upgrade Plan'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -142,9 +280,14 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
               ),
             );
           }
+          final item = state.items[i];
           return _AppCard(
-            app: state.items[i],
-            onTap: () => _openDetail(state.items[i]),
+            app: item,
+            onTap: () => _openDetail(item),
+            onInterviewTap: () => _openInterviewInfo(item),
+            onSmartGuideTap: () => _openSmartGuide(item),
+            onBoostTap: () => _showBoostConfirm(item),
+            isBoostLoading: _boostingId == item.id,
           );
         },
       ),
@@ -171,6 +314,7 @@ class _FilterTabs extends StatelessWidget {
     ('submitted', 'Submitted', 'submitted'),
     ('under_review', 'In Review', 'under_review'),
     ('shortlisted', 'Shortlisted', 'shortlisted'),
+    ('interview_scheduled', 'Interview', 'interview_scheduled'),
     ('accepted', 'Accepted', 'accepted'),
     ('rejected', 'Rejected', 'rejected'),
     ('withdrawn', 'Withdrawn', 'withdrawn'),
@@ -276,12 +420,25 @@ class _Tab extends StatelessWidget {
 class _AppCard extends StatelessWidget {
   final ApplicationModel app;
   final VoidCallback onTap;
+  final VoidCallback onInterviewTap;
+  final VoidCallback onSmartGuideTap;
+  final VoidCallback onBoostTap;
+  final bool isBoostLoading;
 
-  const _AppCard({required this.app, required this.onTap});
+  const _AppCard({
+    required this.app,
+    required this.onTap,
+    required this.onInterviewTap,
+    required this.onSmartGuideTap,
+    required this.onBoostTap,
+    this.isBoostLoading = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = _statusColor(app.status);
+    final step = _stepIndex(app.status);
+    final isNegative =
+        app.status == 'rejected' || app.status == 'withdrawn';
 
     return GestureDetector(
       onTap: onTap,
@@ -293,95 +450,260 @@ class _AppCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.grey200, width: 1.5),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _CompanyLogo(url: app.companyLogoUrl, name: app.companyName),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    app.companyName.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: Colors.blueGrey.shade400,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    app.jobTitle,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0A1F24),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _StatusChip(label: app.statusLabel, color: statusColor),
-                      const SizedBox(width: 8),
-                      Text(
-                        app.appliedTimeAgo,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.grey500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _buildHeader(),
+            const SizedBox(height: 16),
+            _ProgressStepper(step: step, isNegative: isNegative),
+            const SizedBox(height: 14),
+            _StatusBox(
+              message: _statusMessage(app.status),
+              timeAgo: 'Applied ${app.appliedTimeAgo}',
             ),
-            Icon(Icons.chevron_right, color: AppColors.grey400, size: 24),
+            if (app.status == 'interview_scheduled') ...[
+              const SizedBox(height: 12),
+              _InterviewCard(onTap: onInterviewTap),
+            ],
+            const SizedBox(height: 12),
+            _ActionRow(
+              onSmartGuideTap: onSmartGuideTap,
+              onBoostTap: onBoostTap,
+              isBoostLoading: isBoostLoading,
+              isBoosted: app.isBoosted,
+              boostedUntil: app.boostedUntil,
+            ),
           ],
         ),
       ),
     );
   }
 
-  static Color _statusColor(String status) => switch (status) {
-        'submitted' => const Color(0xFF4CAF50),
-        'under_review' => const Color(0xFFFF9800),
-        'shortlisted' || 'silver_candidate' => const Color(0xFF2196F3),
-        'accepted' => const Color(0xFF43A047),
-        'rejected' => const Color(0xFFF44336),
-        'withdrawn' => const Color(0xFF9E9E9E),
-        _ => Colors.grey,
+  Widget _buildHeader() {
+    final locationText = _locationLabel(app.location, app.jobType);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _CompanyLogo(url: app.companyLogoUrl, name: app.companyName),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                app.jobTitle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${app.companyName}${locationText.isNotEmpty ? ' • $locationText' : ''}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textMuted,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  static int _stepIndex(String status) => switch (status) {
+        'submitted' => 0,
+        'under_review' || 'shortlisted' || 'silver_candidate' => 1,
+        'interview_scheduled' || 'accepted' => 2,
+        'rejected' || 'withdrawn' => 1,
+        _ => 0,
       };
+
+  static String _statusMessage(String status) => switch (status) {
+        'submitted' =>
+          "Your application has been submitted. We'll keep you posted!",
+        'under_review' =>
+          "The team is reviewing your application. Good luck!",
+        'shortlisted' || 'silver_candidate' =>
+          "Great news! You've been shortlisted for this position.",
+        'interview_scheduled' =>
+          "You've been selected for an interview! Check your interview details below.",
+        'accepted' => "Congratulations! Your application has been accepted.",
+        'rejected' =>
+          "Thank you for applying. Unfortunately this role has been filled.",
+        'withdrawn' => "You have withdrawn your application.",
+        _ => "Your application status is being updated.",
+      };
+
+  static String _locationLabel(String location, String jobType) {
+    final type = jobType.toLowerCase();
+    if (type.contains('remote')) return 'Remote';
+    if (type.contains('hybrid')) return 'Hybrid';
+    if (type.contains('on_site') || type.contains('onsite')) return 'On-site';
+    if (location.isNotEmpty) return location;
+    return '';
+  }
 }
 
-class _StatusChip extends StatelessWidget {
-  final String label;
-  final Color color;
+// ── Progress stepper ─────────────────────────────────────────────────────────
 
-  const _StatusChip({required this.label, required this.color});
+enum _DotStatus { completed, active, pending }
+
+class _ProgressStepper extends StatelessWidget {
+  final int step; // 0=Applied, 1=In Review, 2=Interview
+  final bool isNegative;
+
+  const _ProgressStepper({required this.step, this.isNegative = false});
+
+  static const _labels = ['Applied', 'In Review', 'Interview'];
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = isNegative ? AppColors.grey400 : AppColors.primary;
+    const dotDiameter = 10.0;
+    const dotRadius = dotDiameter / 2;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int i = 0; i < 3; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: dotRadius),
+                child: Container(
+                  height: 2,
+                  color: i <= step ? activeColor : AppColors.grey300,
+                ),
+              ),
+            ),
+          Column(
+            children: [
+              _StepDot(
+                status: i < step
+                    ? _DotStatus.completed
+                    : i == step
+                        ? _DotStatus.active
+                        : _DotStatus.pending,
+                activeColor: activeColor,
+                diameter: dotDiameter,
+              ),
+              const SizedBox(height: 5),
+              Text(
+                _labels[i],
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight:
+                      i == step ? FontWeight.w600 : FontWeight.w400,
+                  color: i <= step ? activeColor : AppColors.grey400,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _StepDot extends StatelessWidget {
+  final _DotStatus status;
+  final Color activeColor;
+  final double diameter;
+
+  const _StepDot({
+    required this.status,
+    required this.activeColor,
+    this.diameter = 10,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (status) {
+      _DotStatus.completed => Container(
+          width: diameter,
+          height: diameter,
+          decoration: BoxDecoration(color: activeColor, shape: BoxShape.circle),
+        ),
+      _DotStatus.active => Container(
+          width: diameter,
+          height: diameter,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: activeColor, width: 2.5),
+          ),
+        ),
+      _DotStatus.pending => Container(
+          width: diameter,
+          height: diameter,
+          decoration: BoxDecoration(
+            color: AppColors.grey300,
+            shape: BoxShape.circle,
+          ),
+        ),
+    };
+  }
+}
+
+// ── Status box ────────────────────────────────────────────────────────────────
+
+class _StatusBox extends StatelessWidget {
+  final String message;
+  final String timeAgo;
+
+  const _StatusBox({required this.message, required this.timeAgo});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.circle, size: 8, color: color),
-          const SizedBox(width: 6),
+          Row(
+            children: [
+              Icon(
+                Icons.lightbulb_outline_rounded,
+                size: 14,
+                color: AppColors.textMuted,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                'Current Status',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                timeAgo,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.grey500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Colors.blueGrey.shade700,
+            message,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.black54,
+              height: 1.3,
             ),
           ),
         ],
@@ -428,6 +750,168 @@ class _CompanyLogo extends StatelessWidget {
           ),
         ),
       );
+}
+
+// ── Interview card ────────────────────────────────────────────────────────────
+
+class _InterviewCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _InterviewCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 15,
+                color: AppColors.primaryDark,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'Upcoming Interview',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryDark,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'See Interview Information',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Interview detail sheet ────────────────────────────────────────────────────
+
+class _InterviewDetailSheet extends StatelessWidget {
+  final Map<String, dynamic> data;
+  const _InterviewDetailSheet({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.grey300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Icon(Icons.calendar_today_outlined,
+                  size: 20, color: AppColors.primaryDark),
+              const SizedBox(width: 10),
+              Text(
+                'Interview Details',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...data.entries
+              .where((e) => e.value != null)
+              .map((e) => _DetailRow(label: e.key, value: '${e.value}')),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _DetailRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final displayLabel = label
+        .replaceAll('_', ' ')
+        .split(' ')
+        .map((w) => w.isNotEmpty
+            ? '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}'
+            : w)
+        .join(' ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              displayLabel,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, color: AppColors.black87),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ── State widgets ────────────────────────────────────────────────────────────
@@ -532,6 +1016,677 @@ class _ErrorState extends StatelessWidget {
             const SizedBox(height: 20),
             TextButton(onPressed: onRetry, child: const Text('Retry')),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Action row (Smart Guide + Boost) ─────────────────────────────────────────
+
+class _ActionRow extends StatelessWidget {
+  final VoidCallback onSmartGuideTap;
+  final VoidCallback onBoostTap;
+  final bool isBoostLoading;
+  final bool isBoosted;
+  final DateTime? boostedUntil;
+
+  const _ActionRow({
+    required this.onSmartGuideTap,
+    required this.onBoostTap,
+    required this.isBoostLoading,
+    required this.isBoosted,
+    this.boostedUntil,
+  });
+
+  bool get _currentlyBoosted =>
+      isBoosted &&
+      (boostedUntil == null || boostedUntil!.isAfter(DateTime.now()));
+
+  String _boostedUntilLabel() {
+    if (boostedUntil == null) return 'Boosted';
+    final d = boostedUntil!;
+    final months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return 'Until ${d.day} ${months[d.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        // Smart Guide button
+        Expanded(
+          child: GestureDetector(
+            onTap: onSmartGuideTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.auto_awesome_rounded,
+                      size: 14, color: AppColors.primary),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Smart Guide',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Boost button
+        Expanded(
+          child: GestureDetector(
+            onTap: _currentlyBoosted || isBoostLoading ? null : onBoostTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: _currentlyBoosted
+                    ? AppColors.boostedGold4.withValues(alpha: 0.15)
+                    : AppColors.grey100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _currentlyBoosted
+                      ? AppColors.boostedGold3.withValues(alpha: 0.5)
+                      : AppColors.grey300,
+                ),
+              ),
+              child: isBoostLoading
+                  ? const SizedBox(
+                      height: 16,
+                      child: Center(
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: AppColors.boostedGold1),
+                        ),
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.bolt_rounded,
+                          size: 14,
+                          color: _currentlyBoosted
+                              ? AppColors.boostedGold1
+                              : AppColors.grey500,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _currentlyBoosted
+                              ? _boostedUntilLabel()
+                              : 'Boost',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: _currentlyBoosted
+                                ? AppColors.boostedGold1
+                                : AppColors.grey500,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Boost confirmation sheet ──────────────────────────────────────────────────
+
+class _BoostConfirmSheet extends StatelessWidget {
+  final String jobTitle;
+  final VoidCallback onConfirm;
+
+  const _BoostConfirmSheet({required this.jobTitle, required this.onConfirm});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          24, 20, 24, MediaQuery.of(context).viewInsets.bottom + 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+                color: AppColors.grey300,
+                borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: AppColors.boostedGold4.withValues(alpha: 0.2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.bolt_rounded,
+                color: AppColors.boostedGold1, size: 30),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Boost Application',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Push your application to the top of the recruiter\'s list for "$jobTitle". This will use 1 boost credit.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+          ),
+          const SizedBox(height: 28),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: const BorderSide(color: AppColors.grey300),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: AppColors.grey600)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: AppColors.boostedGold1,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onConfirm();
+                  },
+                  child: const Text('Yes, Boost',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Smart Guide sheet ─────────────────────────────────────────────────────────
+
+enum _GuideState { idle, loading, error, done }
+
+class _SmartGuideSheet extends ConsumerStatefulWidget {
+  final int jobId;
+  final String jobTitle;
+  final ScrollController scrollController;
+
+  const _SmartGuideSheet({
+    required this.jobId,
+    required this.jobTitle,
+    required this.scrollController,
+  });
+
+  @override
+  ConsumerState<_SmartGuideSheet> createState() => _SmartGuideSheetState();
+}
+
+class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
+  _GuideState _state = _GuideState.idle;
+  List<InterviewQuestion> _questions = [];
+  String? _errorMessage;
+  String? _errorCode;
+
+  Future<void> _generate() async {
+    setState(() {
+      _state = _GuideState.loading;
+      _errorMessage = null;
+      _errorCode = null;
+    });
+    final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+    final result = await repo.generateInterviewQuestions(widget.jobId);
+    if (!mounted) return;
+    result.fold(
+      (failure) => setState(() {
+        _state = _GuideState.error;
+        _errorMessage = failure.message;
+        _errorCode = failure.code;
+      }),
+      (data) => setState(() {
+        _state = _GuideState.done;
+        _questions = data.questions;
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      child: CustomScrollView(
+        controller: widget.scrollController,
+        slivers: [
+          SliverToBoxAdapter(child: _buildHeader()),
+          SliverToBoxAdapter(child: _buildBody(context)),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      child: Column(
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                  color: AppColors.grey300,
+                  borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    color: AppColors.primary, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Smart Guide',
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textDark),
+                    ),
+                    Text(
+                      widget.jobTitle,
+                      style: const TextStyle(
+                          fontSize: 12.5, color: AppColors.textMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: AppColors.grey200),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    return switch (_state) {
+      _GuideState.idle => _buildIdle(),
+      _GuideState.loading => _buildLoading(),
+      _GuideState.error => _buildError(context),
+      _GuideState.done => _buildQuestions(),
+    };
+  }
+
+  Widget _buildIdle() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+      child: Column(
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.psychology_rounded,
+                color: AppColors.primary, size: 40),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'AI Interview Preparation',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Generate 10 tailored interview questions based on this job description and your profile. Uses 1 interview prep credit.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+          ),
+          const SizedBox(height: 28),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: _generate,
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: const Text('Generate Questions',
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoading() {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(24, 48, 24, 0),
+      child: Column(
+        children: [
+          CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
+          SizedBox(height: 24),
+          Text(
+            'AI is analyzing your resume\nand the job description…',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textDark,
+                height: 1.5),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'This usually takes 3–6 seconds.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildError(BuildContext context) {
+    final isCredits = _errorCode == 'INSUFFICIENT_CREDITS';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: isCredits
+                  ? AppColors.boostedGold4.withValues(alpha: 0.15)
+                  : AppColors.errorSurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isCredits
+                  ? Icons.workspace_premium_rounded
+                  : Icons.error_outline_rounded,
+              color: isCredits ? AppColors.boostedGold1 : AppColors.error,
+              size: 36,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            isCredits ? 'No Interview Prep Credits' : 'Generation Failed',
+            style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _errorMessage ?? 'Something went wrong. Please try again.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+          ),
+          const SizedBox(height: 24),
+          if (isCredits)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primaryDark,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () {
+                  Navigator.pop(context);
+                  context.push(PlansView.routePath);
+                },
+                icon: const Icon(Icons.workspace_premium_rounded, size: 18),
+                label: const Text('Upgrade Plan',
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  side: const BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _generate,
+                child: const Text('Try Again',
+                    style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuestions() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.check_circle_rounded,
+                  color: AppColors.primary, size: 16),
+              const SizedBox(width: 6),
+              Text(
+                '${_questions.length} questions ready',
+                style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...List.generate(
+            _questions.length,
+            (i) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _QuestionCard(
+                question: _questions[i],
+                initiallyExpanded: i == 0,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Question accordion card ───────────────────────────────────────────────────
+
+class _QuestionCard extends StatefulWidget {
+  final InterviewQuestion question;
+  final bool initiallyExpanded;
+
+  const _QuestionCard({
+    required this.question,
+    this.initiallyExpanded = false,
+  });
+
+  @override
+  State<_QuestionCard> createState() => _QuestionCardState();
+}
+
+class _QuestionCardState extends State<_QuestionCard> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = widget.initiallyExpanded;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => setState(() => _expanded = !_expanded),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: _expanded
+              ? AppColors.primary.withValues(alpha: 0.04)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: _expanded ? AppColors.primary.withValues(alpha: 0.25) : AppColors.grey200,
+            width: 1.5,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Q${widget.question.number}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      widget.question.question,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textDark,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 20, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              if (_expanded) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: AppColors.grey200),
+                const SizedBox(height: 12),
+                const Text(
+                  'Suggested Answer:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textMuted,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  widget.question.answer,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.black87,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
