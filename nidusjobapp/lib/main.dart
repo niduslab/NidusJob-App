@@ -7,6 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/app.dart';
 import 'package:nidusjob_mobile/src/const/endpoints.dart';
+import 'package:nidusjob_mobile/src/network/auth_interceptor.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
 import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
@@ -83,6 +84,28 @@ void main() async {
   );
   dio.interceptors.add(CookieManager(cookieJar));
 
+  // Container is created before runApp so AuthInterceptor can read providers
+  // (e.g. authProvider.notifier.logout()) before the widget tree exists.
+  final container = ProviderContainer(
+    observers: kDebugMode
+        ? [
+            TalkerRiverpodObserver(
+              talker: talker,
+              settings: const TalkerRiverpodLoggerSettings(
+                printStateFullData: false,
+              ),
+            ),
+          ]
+        : [],
+    overrides: [
+      dioProvider.overrideWithValue(dio),
+      cookieJarProvider.overrideWithValue(cookieJar),
+      navigatorKeyProvider.overrideWithValue(navigatorKey),
+    ],
+  );
+
+  dio.interceptors.add(AuthInterceptor(dio: dio, container: container));
+
   if (kDebugMode) {
     dio.interceptors.add(
       TalkerDioLogger(
@@ -96,22 +119,8 @@ void main() async {
   }
 
   runApp(
-    ProviderScope(
-      observers: kDebugMode
-          ? [
-              TalkerRiverpodObserver(
-                talker: talker,
-                settings: const TalkerRiverpodLoggerSettings(
-                  printStateFullData: false,
-                ),
-              ),
-            ]
-          : [],
-      overrides: [
-        dioProvider.overrideWithValue(dio),
-        cookieJarProvider.overrideWithValue(cookieJar),
-        navigatorKeyProvider.overrideWithValue(navigatorKey),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: const Applications(),
     ),
   );
