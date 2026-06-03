@@ -11,4 +11,11 @@ class JobEndpoints {
   static const generateCoverLetterWithFile = '/ai/cover-letter/generate/';
   static const generateAiResume = '/ai/resume-builder/generate/';
   static const generateAiResumePdf = '/ai/resume-builder/generate-pdf/';
+  static String screeningQuestions(int jobId) =>
+      '/jobs/posts/$jobId/screening-questions/';
+  static const categories = '/jobs/categories/';
+  static const requestCategoryAccess = '/jobs/categories/request-access/';
+  static const trackExternalLink = '/jobs/external-links/track-click/';
+  static const reportJob = '/auth/reports/job-post/';
+  static const reportEmployer = '/auth/reports/employer-profile/';
 }

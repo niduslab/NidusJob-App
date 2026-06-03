@@ -118,6 +118,151 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     );
   }
 
+  static const _reportReasons = [
+    'Misleading job description',
+    'Scam or fraudulent posting',
+    'Inappropriate content',
+    'Duplicate posting',
+    'Expired job',
+    'Other',
+  ];
+
+  Future<void> _showReportSheet(BuildContext context) async {
+    String? selectedReason;
+    final detailsCtrl = TextEditingController();
+    bool loading = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Report Job',
+                      style: TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text('Help us keep the platform safe',
+                      style: TextStyle(
+                          fontSize: 13, color: AppColors.grey500)),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _reportReasons.map((reason) {
+                      final selected = selectedReason == reason;
+                      return GestureDetector(
+                        onTap: () =>
+                            setModalState(() => selectedReason = reason),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.primaryDark
+                                : AppColors.grey100,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: selected
+                                  ? AppColors.primaryDark
+                                  : AppColors.grey200,
+                            ),
+                          ),
+                          child: Text(reason,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.grey700,
+                              )),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: detailsCtrl,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      hintText: 'Additional details (optional)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: AppColors.grey200),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryDark,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding:
+                            const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: loading || selectedReason == null
+                          ? null
+                          : () async {
+                              setModalState(() => loading = true);
+                              final repo = JobRepository(
+                                  dio: ref.read(dioProvider));
+                              final jobIdInt =
+                                  int.tryParse(widget.job.id) ?? 0;
+                              final err = await repo.reportJob(
+                                jobId: jobIdInt,
+                                reason: selectedReason!,
+                                details: detailsCtrl.text.trim(),
+                              );
+                              if (!ctx.mounted) return;
+                              Navigator.of(ctx).pop();
+                              err.fold(
+                                (f) => ScaffoldMessenger.of(context)
+                                    .showSnackBar(
+                                        SnackBar(content: Text(f.message))),
+                                (_) => ScaffoldMessenger.of(context)
+                                    .showSnackBar(const SnackBar(
+                                        content: Text(
+                                            'Report submitted. Thank you.'))),
+                              );
+                            },
+                      child: loading
+                          ? const SizedBox(
+                              height: 18,
+                              width: 18,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white))
+                          : const Text('Submit Report'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    detailsCtrl.dispose();
+  }
+
   Future<void> _onToggleSave(String jobId) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _isSaved = !_isSaved);
@@ -180,6 +325,26 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               color: isSaved ? AppColors.primaryDark : AppColors.black87,
             ),
             onPressed: () => _onToggleSave(liveFromList.id),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert,
+                size: 22, color: AppColors.black87),
+            onSelected: (value) {
+              if (value == 'report') _showReportSheet(context);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'report',
+                child: Row(
+                  children: [
+                    Icon(Icons.flag_outlined, size: 18, color: Colors.red),
+                    SizedBox(width: 8),
+                    Text('Report Job',
+                        style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
         showBell: false,

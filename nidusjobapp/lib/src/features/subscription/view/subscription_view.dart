@@ -64,6 +64,12 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
         // ── Plan Card ────────────────────────────────────────────────────
         if (sub != null) ...[
           _PlanCard(sub: sub),
+          if (sub.isActive && !sub.isInGracePeriod) ...[
+            const SizedBox(height: 8),
+            _CancelSubscriptionButton(
+              onCancel: () => _confirmCancel(context),
+            ),
+          ],
           const SizedBox(height: 12),
           _UsageCard(sub: sub),
           if (sub.plan.features.isNotEmpty) ...[
@@ -85,6 +91,40 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
         _CreditsGrid(credits: model.credits),
       ],
     );
+  }
+
+  Future<void> _confirmCancel(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Subscription'),
+        content: const Text(
+            'Are you sure you want to cancel your subscription? You will lose access to premium features at the end of the billing period.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep Subscription'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Cancel Subscription',
+                style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final err =
+          await ref.read(subscriptionProvider.notifier).cancelSubscription();
+      if (err != null) {
+        messenger.showSnackBar(SnackBar(content: Text(err)));
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Subscription cancelled successfully')),
+        );
+      }
+    }
   }
 
   static SubscriptionPlan? _findNextPlan(
@@ -657,6 +697,31 @@ class _CreditCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Cancel Subscription Button ────────────────────────────────────────────────
+
+class _CancelSubscriptionButton extends StatelessWidget {
+  final VoidCallback onCancel;
+  const _CancelSubscriptionButton({required this.onCancel});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton(
+        onPressed: onCancel,
+        child: Text(
+          'Cancel Subscription',
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.error,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ),
     );
   }

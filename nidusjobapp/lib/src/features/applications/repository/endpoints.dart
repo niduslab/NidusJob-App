@@ -5,4 +5,8 @@ class ApplicationsEndpoints {
       '/ai/interview-questions/generate/';
   static String boostApplication(String id) =>
       '/jobs/applications/$id/boost/';
+  static String withdrawApplication(String id) => '/jobs/applications/$id/';
+  static const checkApplied = '/jobs/applications/check/';
+  static String submitScreeningAnswers(String id) =>
+      '/jobs/applications/$id/screening-answers/submit/';
 }

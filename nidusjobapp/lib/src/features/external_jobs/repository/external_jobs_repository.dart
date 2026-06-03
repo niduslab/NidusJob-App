@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
+import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 
@@ -39,6 +40,18 @@ class ExternalJobsRepository {
           .map(ExternalJobModel.fromJson)
           .toList();
       return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // DELETE /auth/profile/external-saved-jobs/{id}/
+  FutureEither<void> deleteExternalJob(String id) async {
+    try {
+      await _dio.delete(ExternalJobsEndpoints.deleteExternalJob(id));
+      return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

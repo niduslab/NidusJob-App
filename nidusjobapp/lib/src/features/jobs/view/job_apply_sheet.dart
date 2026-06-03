@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/screening_question_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
@@ -75,12 +77,49 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   Uint8List? _coverAiFileBytes;
   String? _coverAiFilename;
 
+  // Screening questions state (null = loading, [] = none / fetch failed)
+  List<ScreeningQuestion>? _screeningQuestions;
+  final Map<int, String> _screeningAnswers = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadScreeningQuestions();
+  }
+
   @override
   void dispose() {
     _coverController.dispose();
     _additionalInfoController.dispose();
     super.dispose();
   }
+
+  Future<void> _loadScreeningQuestions() async {
+    final jobId = int.tryParse(widget.job.id);
+    if (jobId == null) {
+      setState(() => _screeningQuestions = []);
+      return;
+    }
+    final repo = JobRepository(dio: ref.read(dioProvider));
+    final result = await repo.getScreeningQuestions(jobId);
+    if (!mounted) return;
+    setState(() {
+      result.fold(
+        (_) => _screeningQuestions = [],
+        (qs) => _screeningQuestions = qs,
+      );
+    });
+  }
+
+  bool get _hasScreeningQuestions =>
+      _screeningQuestions != null && _screeningQuestions!.isNotEmpty;
+
+  // 0=Resume, 1=Cover Letter, 2=Screening (optional), review=last
+  int get _maxStep => _hasScreeningQuestions ? 3 : 2;
+
+  List<String> get _stepLabels => _hasScreeningQuestions
+      ? ['Resume', 'Cover Letter', 'Screening', 'Review']
+      : ['Resume', 'Cover Letter', 'Review'];
 
   bool get _canProceed {
     if (_step == 0) {
@@ -101,11 +140,18 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       }
       return true;
     }
+    if (_step == 2 && _hasScreeningQuestions) {
+      final required = _screeningQuestions!.where((q) => q.isRequired);
+      return required.every((q) {
+        final ans = _screeningAnswers[q.id] ?? '';
+        return ans.isNotEmpty;
+      });
+    }
     return true;
   }
 
   void _next() {
-    if (_step < 2) setState(() => _step++);
+    if (_step < _maxStep) setState(() => _step++);
   }
 
   void _back() {
@@ -357,8 +403,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
 
     if (!mounted) return;
 
-    result.fold(
-      (failure) {
+    await result.fold(
+      (failure) async {
         setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -370,7 +416,21 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
           ),
         );
       },
-      (_) => Navigator.pop(context, true),
+      (applicationId) async {
+        // Submit screening answers if the job had questions and we got an ID.
+        if (_hasScreeningQuestions && applicationId.isNotEmpty) {
+          final answers = _screeningQuestions!
+              .map((q) => {
+                    'question_id': q.id,
+                    'answer': _screeningAnswers[q.id] ?? '',
+                  })
+              .toList();
+          final appRepo = ApplicationsRepository(dio: ref.read(dioProvider));
+          await appRepo.submitScreeningAnswers(applicationId, answers);
+          // Don't block success if answer submission fails — application exists.
+        }
+        if (mounted) Navigator.pop(context, true);
+      },
     );
   }
 
@@ -401,6 +461,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
               _SheetHeader(
                 job: widget.job,
                 step: _step,
+                labels: _stepLabels,
                 onClose: () => Navigator.pop(ctx, false),
               ),
               const Divider(height: 1, color: Color(0xFFF0F3F8)),
@@ -423,6 +484,12 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                   child: KeyedSubtree(
                     key: ValueKey(_step),
                     child: switch (_step) {
+                      2 when _hasScreeningQuestions => _ScreeningStep(
+                          questions: _screeningQuestions!,
+                          answers: _screeningAnswers,
+                          onAnswerChanged: (qId, answer) =>
+                              setState(() => _screeningAnswers[qId] = answer),
+                        ),
                       0 => _ResumeStep(
                           resumeChoice: _resumeChoice,
                           selectedResume: _selectedResume,
@@ -511,11 +578,12 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
             ),
             _BottomBar(
               step: _step,
+              maxStep: _maxStep,
               canProceed: _canProceed,
               isSubmitting: _isSubmitting,
               onBack: _step > 0 && !_isSubmitting ? _back : null,
-              onNext: _step < 2 ? (_canProceed ? _next : null) : null,
-              onSubmit: _step == 2 && !_isSubmitting ? _submit : null,
+              onNext: _step < _maxStep ? (_canProceed ? _next : null) : null,
+              onSubmit: _step == _maxStep && !_isSubmitting ? _submit : null,
             ),
             ],
           ),
@@ -549,11 +617,13 @@ class _Handle extends StatelessWidget {
 class _SheetHeader extends StatelessWidget {
   final JobModel job;
   final int step;
+  final List<String> labels;
   final VoidCallback onClose;
 
   const _SheetHeader({
     required this.job,
     required this.step,
+    required this.labels,
     required this.onClose,
   });
 
@@ -603,7 +673,7 @@ class _SheetHeader extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 20),
-          _StepIndicator(step: step),
+          _StepIndicator(step: step, labels: labels),
         ],
       ),
     );
@@ -614,15 +684,14 @@ class _SheetHeader extends StatelessWidget {
 
 class _StepIndicator extends StatelessWidget {
   final int step;
-  const _StepIndicator({required this.step});
-
-  static const _labels = ['Resume', 'Cover Letter', 'Review'];
+  final List<String> labels;
+  const _StepIndicator({required this.step, required this.labels});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (int i = 0; i < 3; i++) ...[
+        for (int i = 0; i < labels.length; i++) ...[
           if (i > 0)
             Expanded(
               child: Container(
@@ -633,7 +702,7 @@ class _StepIndicator extends StatelessWidget {
                     : const Color(0xFFE8EDF5),
               ),
             ),
-          _StepDot(index: i, current: step, label: _labels[i]),
+          _StepDot(index: i, current: step, label: labels[i]),
         ],
       ],
     );
@@ -2231,7 +2300,308 @@ class _ManualCoverCard extends StatelessWidget {
   }
 }
 
-// ── Step 3: Review ─────────────────────────────────────────────────────────────
+// ── Step 3: Screening Questions ────────────────────────────────────────────────
+
+class _ScreeningStep extends StatelessWidget {
+  final List<ScreeningQuestion> questions;
+  final Map<int, String> answers;
+  final void Function(int questionId, String answer) onAnswerChanged;
+
+  const _ScreeningStep({
+    required this.questions,
+    required this.answers,
+    required this.onAnswerChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Screening Questions',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'The employer requires answers to these questions',
+          style: TextStyle(fontSize: 13, color: AppColors.grey500),
+        ),
+        const SizedBox(height: 20),
+        ...questions.map((q) => _QuestionCard(
+              question: q,
+              answer: answers[q.id] ?? '',
+              onChanged: (v) => onAnswerChanged(q.id, v),
+            )),
+        const SizedBox(height: 32),
+      ],
+    );
+  }
+}
+
+class _QuestionCard extends StatelessWidget {
+  final ScreeningQuestion question;
+  final String answer;
+  final ValueChanged<String> onChanged;
+
+  const _QuestionCard({
+    required this.question,
+    required this.answer,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.grey200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  question.questionText,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textDark,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              if (question.isRequired)
+                Container(
+                  margin: const EdgeInsets.only(left: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: const Text(
+                    'Required',
+                    style: TextStyle(fontSize: 10, color: Colors.red),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildInput(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInput() {
+    return switch (question.questionType) {
+      'yes_no' => _YesNoInput(answer: answer, onChanged: onChanged),
+      'multiple_choice' => _ChoiceInput(
+          options: question.multipleChoiceOptions,
+          answer: answer,
+          multiSelect: false,
+          onChanged: onChanged,
+        ),
+      'checkbox' => _ChoiceInput(
+          options: question.multipleChoiceOptions,
+          answer: answer,
+          multiSelect: true,
+          onChanged: onChanged,
+        ),
+      _ => _TextInput(answer: answer, onChanged: onChanged),
+    };
+  }
+}
+
+class _TextInput extends StatelessWidget {
+  final String answer;
+  final ValueChanged<String> onChanged;
+  const _TextInput({required this.answer, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: TextEditingController(text: answer),
+      onChanged: onChanged,
+      maxLines: 3,
+      minLines: 2,
+      style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+      decoration: InputDecoration(
+        hintText: 'Type your answer…',
+        hintStyle: TextStyle(fontSize: 13, color: AppColors.grey400),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: AppColors.grey300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: AppColors.grey300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: AppColors.primary),
+        ),
+      ),
+    );
+  }
+}
+
+class _YesNoInput extends StatelessWidget {
+  final String answer;
+  final ValueChanged<String> onChanged;
+  const _YesNoInput({required this.answer, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: ['Yes', 'No'].map((opt) {
+        final selected = answer == opt;
+        return Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: GestureDetector(
+            onTap: () => onChanged(opt),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.primary.withValues(alpha: 0.1)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? AppColors.primary : AppColors.grey300,
+                  width: selected ? 1.5 : 1,
+                ),
+              ),
+              child: Text(
+                opt,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight:
+                      selected ? FontWeight.w600 : FontWeight.w400,
+                  color: selected ? AppColors.primary : AppColors.grey600,
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _ChoiceInput extends StatelessWidget {
+  final List<String> options;
+  final String answer;
+  final bool multiSelect;
+  final ValueChanged<String> onChanged;
+
+  const _ChoiceInput({
+    required this.options,
+    required this.answer,
+    required this.multiSelect,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = answer.isEmpty
+        ? <String>{}
+        : answer.split(',').map((s) => s.trim()).toSet();
+
+    return Column(
+      children: options.map((opt) {
+        final isSelected = selected.contains(opt);
+        return GestureDetector(
+          onTap: () {
+            if (multiSelect) {
+              final next = Set<String>.from(selected);
+              if (isSelected) {
+                next.remove(opt);
+              } else {
+                next.add(opt);
+              }
+              onChanged(next.join(', '));
+            } else {
+              onChanged(opt);
+            }
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? AppColors.primary.withValues(alpha: 0.08)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color:
+                    isSelected ? AppColors.primary : AppColors.grey300,
+                width: isSelected ? 1.5 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: multiSelect
+                        ? BoxShape.rectangle
+                        : BoxShape.circle,
+                    borderRadius:
+                        multiSelect ? BorderRadius.circular(4) : null,
+                    color: isSelected ? AppColors.primary : Colors.white,
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.grey400,
+                    ),
+                  ),
+                  child: isSelected
+                      ? const Icon(Icons.check,
+                          size: 12, color: Colors.white)
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    opt,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textDark,
+                      fontWeight: isSelected
+                          ? FontWeight.w500
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+// ── Step 4: Review ─────────────────────────────────────────────────────────────
 
 class _ReviewStep extends StatelessWidget {
   final JobModel job;
@@ -2558,6 +2928,7 @@ class _ReviewRow extends StatelessWidget {
 
 class _BottomBar extends StatelessWidget {
   final int step;
+  final int maxStep;
   final bool canProceed;
   final bool isSubmitting;
   final VoidCallback? onBack;
@@ -2566,6 +2937,7 @@ class _BottomBar extends StatelessWidget {
 
   const _BottomBar({
     required this.step,
+    required this.maxStep,
     required this.canProceed,
     required this.isSubmitting,
     this.onBack,
@@ -2606,7 +2978,7 @@ class _BottomBar extends StatelessWidget {
                 ),
               ),
             const Spacer(),
-            if (step < 2)
+            if (step < maxStep)
               GestureDetector(
                 onTap: canProceed ? onNext : null,
                 child: AnimatedContainer(

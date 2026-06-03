@@ -144,6 +144,14 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     );
   }
 
+  Future<String?> resendOtp({
+    required String email,
+    required String purpose,
+  }) async {
+    final result = await _repo.resendOtp(email: email, purpose: purpose);
+    return result.fold((f) => f.message, (_) => null);
+  }
+
   Future<String?> forgotPassword({required String email}) async {
     final result = await _repo.forgotPassword(email: email);
     return result.fold((f) => f.message, (_) => null);

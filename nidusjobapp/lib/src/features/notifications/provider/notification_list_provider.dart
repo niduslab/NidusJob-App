@@ -182,6 +182,18 @@ class NotificationListNotifier extends Notifier<NotificationListState> {
       },
     );
   }
+
+  Future<String?> deleteAll() async {
+    final result = await _repo.deleteAll();
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        state = state.copyWith(items: [], unread: 0, hasMore: false);
+        ref.read(notificationUnreadProvider.notifier).clear();
+        return null;
+      },
+    );
+  }
 }
 
 final notificationListProvider =

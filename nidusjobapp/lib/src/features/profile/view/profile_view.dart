@@ -24,6 +24,7 @@ import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_prov
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/provider/following_companies_provider.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
@@ -264,6 +265,8 @@ class ProfileView extends ConsumerWidget {
                 onAppliedTap: () => context.push(AppliedJobsView.routePath),
                 onFollowingTap: () =>
                     context.push(FollowingCompaniesView.routePath),
+                onSavedCompaniesTap: () =>
+                    context.push(SavedCompaniesView.routePath),
               ),
 
               const SizedBox(height: 120),
@@ -3139,6 +3142,19 @@ class _EditPersonalInfoPageState
     setState(() => _imagePath = result.files.single.path);
   }
 
+  Future<void> _removePhoto() async {
+    if (_imagePath != null) {
+      setState(() => _imagePath = null);
+      return;
+    }
+    final err = await ref.read(profileProvider.notifier).deleteAvatar();
+    if (!mounted) return;
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+    }
+  }
+
   Future<void> _pickDob() async {
     final picked = await showDatePicker(
       context: context,
@@ -3279,6 +3295,19 @@ class _EditPersonalInfoPageState
               style: AppTextStyles.captionSmall,
             ),
           ),
+          if (_imagePath != null || widget.profile?.profileImage != null)
+            Center(
+              child: TextButton(
+                onPressed: _removePhoto,
+                child: Text(
+                  'Remove Photo',
+                  style: TextStyle(
+                    color: Colors.red.shade400,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 20),
 
           // Basic Information
@@ -3599,6 +3628,7 @@ class _MyActivitySection extends StatelessWidget {
   final VoidCallback onSavedTap;
   final VoidCallback onAppliedTap;
   final VoidCallback onFollowingTap;
+  final VoidCallback onSavedCompaniesTap;
 
   const _MyActivitySection({
     required this.savedCount,
@@ -3607,6 +3637,7 @@ class _MyActivitySection extends StatelessWidget {
     required this.onSavedTap,
     required this.onAppliedTap,
     required this.onFollowingTap,
+    required this.onSavedCompaniesTap,
   });
 
   @override
@@ -3675,6 +3706,15 @@ class _MyActivitySection extends StatelessWidget {
                     ? 'Not following any companies'
                     : 'Following $followingCount ${followingCount == 1 ? 'company' : 'companies'}',
             onTap: onFollowingTap,
+            isFirst: false,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.bookmark_border_rounded,
+            iconColor: const Color(0xFF8B5CF6),
+            label: 'Saved Companies',
+            subtitle: 'View companies you saved',
+            onTap: onSavedCompaniesTap,
             isFirst: false,
           ),
         ],

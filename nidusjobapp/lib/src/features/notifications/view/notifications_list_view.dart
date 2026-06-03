@@ -69,6 +69,36 @@ class _NotificationsListViewState
     }
   }
 
+  Future<void> _confirmDeleteAll(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete all notifications'),
+        content:
+            const Text('This will permanently delete all your notifications.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete all',
+                style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final err =
+          await ref.read(notificationListProvider.notifier).deleteAll();
+      if (err != null) {
+        messenger.showSnackBar(SnackBar(content: Text(err)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(notificationListProvider);
@@ -84,6 +114,12 @@ class _NotificationsListViewState
                   ref.read(notificationListProvider.notifier).markAllRead(),
               child: const Text('Mark all read',
                   style: TextStyle(color: AppColors.primary, fontSize: 13)),
+            ),
+          if (state.items.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: 'Delete all',
+              onPressed: () => _confirmDeleteAll(context),
             ),
         ],
       ),

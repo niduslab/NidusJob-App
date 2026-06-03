@@ -228,6 +228,46 @@ class CreditPackage {
       );
 }
 
+// ── Per-Job Plans (GET /payment/subscription/per-job-plans/) ──────────────────
+
+class PerJobPlan {
+  final int id;
+  final String name;
+  final String description;
+  final double finalPrice;
+  final int jobLimit;
+  final int durationDays;
+  final List<String> features;
+
+  const PerJobPlan({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.finalPrice,
+    required this.jobLimit,
+    required this.durationDays,
+    required this.features,
+  });
+
+  factory PerJobPlan.fromJson(Map<String, dynamic> json) {
+    final rawFeatures = json['features'] as List<dynamic>? ?? [];
+    final features = rawFeatures.map((f) {
+      if (f is String) return f;
+      if (f is Map<String, dynamic>) return f['name'] as String? ?? '';
+      return '';
+    }).where((s) => s.isNotEmpty).toList();
+    return PerJobPlan(
+      id: (json['id'] as int?) ?? 0,
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      finalPrice: double.tryParse(json['final_price']?.toString() ?? '') ?? 0.0,
+      jobLimit: (json['job_limit'] as int?) ?? 1,
+      durationDays: (json['duration_days'] as int?) ?? 30,
+      features: features,
+    );
+  }
+}
+
 // ── Coupon Result (POST /payment/coupon/apply/) ────────────────────────────────
 
 class CouponResult {

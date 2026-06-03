@@ -38,6 +38,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
   Timer? _timer;
   int _remainingSeconds = 120;
   bool _loading = false;
+  bool _resendLoading = false;
 
   @override
   void initState() {
@@ -86,19 +87,38 @@ class _OtpViewState extends ConsumerState<OtpView> {
   }
 
   Future<void> _resend() async {
+    if (_resendLoading) return;
     setState(() {
-      _remainingSeconds = 120;
+      _resendLoading = true;
       for (final c in _controllers) {
         c.clear();
       }
     });
+
+    String? error;
+    if (widget.args.purpose == 'password_reset') {
+      error = await ref
+          .read(authProvider.notifier)
+          .forgotPassword(email: widget.args.email);
+    } else {
+      error = await ref.read(authProvider.notifier).resendOtp(
+        email: widget.args.email,
+        purpose: widget.args.purpose,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _resendLoading = false;
+      _remainingSeconds = 120;
+    });
     _startTimer();
     _focusNodes[0].requestFocus();
 
-    if (widget.args.purpose == 'password_reset') {
-      await ref
-          .read(authProvider.notifier)
-          .forgotPassword(email: widget.args.email);
+    if (error != null) {
+      context.showErrorSnackBar(error);
+    } else {
+      context.showSuccessSnackBar('OTP resent to ${widget.args.email}');
     }
   }
 
@@ -316,15 +336,24 @@ class _OtpViewState extends ConsumerState<OtpView> {
                   ),
                   if (_remainingSeconds == 0)
                     GestureDetector(
-                      onTap: _resend,
-                      child: const Text(
-                        'Resend OTP',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      onTap: _resendLoading ? null : _resend,
+                      child: _resendLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : const Text(
+                              'Resend OTP',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                 ],
               ),

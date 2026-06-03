@@ -156,4 +156,55 @@ class ApplicationsRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // DELETE /jobs/applications/{id}/
+  FutureEither<String> withdrawApplication(String applicationId) async {
+    try {
+      final resp = await _dio.delete(
+        ApplicationsEndpoints.withdrawApplication(applicationId),
+      );
+      final message = resp.data is Map
+          ? (resp.data['message'] as String? ?? 'Application withdrawn.')
+          : 'Application withdrawn.';
+      return right(message);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/applications/check/?job_id=
+  FutureEither<bool> checkIfApplied(String jobId) async {
+    try {
+      final resp = await _dio.get(
+        ApplicationsEndpoints.checkApplied,
+        queryParameters: {'job_id': jobId},
+      );
+      final applied = resp.data['applied'] as bool? ?? false;
+      return right(applied);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /jobs/applications/{id}/screening-answers/submit/
+  FutureEither<void> submitScreeningAnswers(
+    String applicationId,
+    List<Map<String, dynamic>> answers,
+  ) async {
+    try {
+      await _dio.post(
+        ApplicationsEndpoints.submitScreeningAnswers(applicationId),
+        data: {'answers': answers},
+      );
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

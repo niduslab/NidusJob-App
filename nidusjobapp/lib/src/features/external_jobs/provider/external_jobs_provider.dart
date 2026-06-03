@@ -25,6 +25,19 @@ class ExternalJobsNotifier
       (r) => (items: r.jobs, hasMore: r.hasMore),
     );
   }
+
+  Future<String?> removeJob(String id) async {
+    final optimistic = state.items.where((j) => j.id != id).toList();
+    replaceItems(optimistic);
+    final result = await _repo.deleteExternalJob(id);
+    return result.fold(
+      (f) {
+        refresh();
+        return f.message;
+      },
+      (_) => null,
+    );
+  }
 }
 
 final externalJobsProvider = NotifierProvider<ExternalJobsNotifier,

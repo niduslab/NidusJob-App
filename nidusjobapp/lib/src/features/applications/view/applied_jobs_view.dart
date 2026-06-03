@@ -31,6 +31,8 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
 
   // ID of the application currently being boosted (shows spinner on its card)
   String? _boostingId;
+  // ID of the application currently being withdrawn
+  String? _withdrawingId;
 
   @override
   void initState() {
@@ -130,6 +132,33 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
         jobTitle: app.jobTitle,
         onConfirm: () => _doBoost(app),
       ),
+    );
+  }
+
+  void _showWithdrawConfirm(ApplicationModel app) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _WithdrawConfirmSheet(
+        jobTitle: app.jobTitle,
+        onConfirm: () => _doWithdraw(app),
+      ),
+    );
+  }
+
+  Future<void> _doWithdraw(ApplicationModel app) async {
+    setState(() => _withdrawingId = app.id);
+    final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+    final result = await repo.withdrawApplication(app.id);
+    if (!mounted) return;
+    setState(() => _withdrawingId = null);
+    result.fold(
+      (failure) => context.showErrorSnackBar(failure.message),
+      (_) {
+        context.showSuccessSnackBar('Application withdrawn successfully.');
+        ref.read(applicationsProvider.notifier).refresh();
+      },
     );
   }
 
@@ -281,6 +310,8 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
             );
           }
           final item = state.items[i];
+          final withdrawable =
+              item.status == 'submitted' || item.status == 'under_review';
           return _AppCard(
             app: item,
             onTap: () => _openDetail(item),
@@ -288,6 +319,8 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
             onSmartGuideTap: () => _openSmartGuide(item),
             onBoostTap: () => _showBoostConfirm(item),
             isBoostLoading: _boostingId == item.id,
+            onWithdrawTap: withdrawable ? () => _showWithdrawConfirm(item) : null,
+            isWithdrawLoading: _withdrawingId == item.id,
           );
         },
       ),
@@ -424,6 +457,8 @@ class _AppCard extends StatelessWidget {
   final VoidCallback onSmartGuideTap;
   final VoidCallback onBoostTap;
   final bool isBoostLoading;
+  final VoidCallback? onWithdrawTap;
+  final bool isWithdrawLoading;
 
   const _AppCard({
     required this.app,
@@ -432,6 +467,8 @@ class _AppCard extends StatelessWidget {
     required this.onSmartGuideTap,
     required this.onBoostTap,
     this.isBoostLoading = false,
+    this.onWithdrawTap,
+    this.isWithdrawLoading = false,
   });
 
   @override
@@ -473,6 +510,32 @@ class _AppCard extends StatelessWidget {
               isBoosted: app.isBoosted,
               boostedUntil: app.boostedUntil,
             ),
+            if (onWithdrawTap != null) ...[
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: isWithdrawLoading ? null : onWithdrawTap,
+                child: Center(
+                  child: isWithdrawLoading
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.grey400,
+                          ),
+                        )
+                      : Text(
+                          'Withdraw Application',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.grey500,
+                            decoration: TextDecoration.underline,
+                            decorationColor: AppColors.grey400,
+                          ),
+                        ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1234,6 +1297,100 @@ class _BoostConfirmSheet extends StatelessWidget {
                     onConfirm();
                   },
                   child: const Text('Yes, Boost',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Withdraw confirmation sheet ───────────────────────────────────────────────
+
+class _WithdrawConfirmSheet extends StatelessWidget {
+  final String jobTitle;
+  final VoidCallback onConfirm;
+
+  const _WithdrawConfirmSheet({required this.jobTitle, required this.onConfirm});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+          24, 20, 24, MediaQuery.of(context).viewInsets.bottom + 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+                color: AppColors.grey300,
+                borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.undo_rounded, color: Colors.red, size: 28),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Withdraw Application',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Are you sure you want to withdraw your application for "$jobTitle"? This cannot be undone.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+          ),
+          const SizedBox(height: 28),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: const BorderSide(color: AppColors.grey300),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Keep It',
+                      style: TextStyle(color: AppColors.grey600)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: Colors.red.shade600,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onConfirm();
+                  },
+                  child: const Text('Yes, Withdraw',
                       style: TextStyle(
                           fontWeight: FontWeight.w700, color: Colors.white)),
                 ),

@@ -572,6 +572,19 @@ class ProfileRepository {
     }
   }
 
+  // ── Delete Avatar ─────────────────────────────────────────────────────────────
+
+  FutureEither<void> deleteAvatar() async {
+    try {
+      await _dio.post(ProfileEndpoints.deleteAvatar);
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // ── AI CV Parser ─────────────────────────────────────────────────────────────
 
   FutureEither<Map<String, dynamic>> parseCvAndCreateProfile({

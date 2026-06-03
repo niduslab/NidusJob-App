@@ -83,6 +83,17 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
     return err;
   }
 
+  Future<String?> deleteAvatar() async {
+    final result = await _repo.deleteAvatar();
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        ref.invalidateSelf();
+        return null;
+      },
+    );
+  }
+
   Future<String?> parseCvAndCreateProfile(String filePath) async {
     final result = await _repo.parseCvAndCreateProfile(filePath: filePath);
     return result.fold(

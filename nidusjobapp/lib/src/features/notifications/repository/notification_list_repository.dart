@@ -10,6 +10,7 @@ class _NotificationListEndpoints {
   static const list = '/jobs/notifications/';
   static String single(int id) => '/jobs/notifications/$id/';
   static const markAllRead = '/jobs/notifications/mark-all-read/';
+  static const deleteAll = '/jobs/notifications/delete-all/';
 }
 
 class NotificationListRepository {
@@ -69,6 +70,17 @@ class NotificationListRepository {
   FutureEither<void> delete(int id) async {
     try {
       await _dio.delete(_NotificationListEndpoints.single(id));
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  FutureEither<void> deleteAll() async {
+    try {
+      await _dio.delete(_NotificationListEndpoints.deleteAll);
       return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));

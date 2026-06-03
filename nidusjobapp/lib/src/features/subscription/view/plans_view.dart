@@ -42,6 +42,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
       if (!mounted) return;
       ref.read(plansProvider.notifier).refresh();
       ref.read(creditPackagesProvider.notifier).refresh();
+      ref.read(perJobPlansProvider.notifier).refresh();
       _loadRcOffering();
     });
   }
@@ -143,6 +144,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
             );
           },
         ),
+        _buildPerJobPlansSection(),
       ],
     );
   }
@@ -203,6 +205,73 @@ class _PlansViewState extends ConsumerState<PlansView> {
       );
     } finally {
       if (mounted) setState(() => _purchasing = false);
+    }
+  }
+
+  // ── Per-Job Plans section (appended to pricing tab) ──────────────────────────
+
+  Widget _buildPerJobPlansSection() {
+    final async = ref.watch(perJobPlansProvider);
+    return async.when(
+      loading: () => const SizedBox.shrink(),
+      error: (e, _) => const SizedBox.shrink(),
+      data: (plans) {
+        if (plans.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 32),
+            const Text(
+              'Pay Per Job',
+              style: TextStyle(
+                color: AppColors.black87,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'One-time plans for individual job applications',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            ...plans.asMap().entries.map((e) {
+              final plan = e.value;
+              return Padding(
+                padding: EdgeInsets.only(
+                    bottom: e.key < plans.length - 1 ? 12 : 0),
+                child: _PerJobPlanCard(
+                  plan: plan,
+                  purchasing: _purchasing,
+                  onBuy: () => _handleBuyPerJobPlan(plan),
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _handleBuyPerJobPlan(PerJobPlan plan) async {
+    setState(() => _purchasing = true);
+    final err = await ref.read(perJobPlansProvider.notifier).purchase(plan.id);
+    if (!mounted) {
+      setState(() => _purchasing = false);
+      return;
+    }
+    setState(() => _purchasing = false);
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+    } else {
+      ref.read(subscriptionProvider.notifier).refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Per-job plan activated!'),
+          backgroundColor: AppColors.primary,
+        ),
+      );
     }
   }
 
@@ -1040,6 +1109,104 @@ class _EmptyCard extends StatelessWidget {
         child: Text(message,
             style:
                 const TextStyle(fontSize: 14, color: AppColors.grey500)),
+      ),
+    );
+  }
+}
+
+// ── Per-Job Plan Card ─────────────────────────────────────────────────────────
+
+class _PerJobPlanCard extends StatelessWidget {
+  final PerJobPlan plan;
+  final bool purchasing;
+  final VoidCallback onBuy;
+
+  const _PerJobPlanCard({
+    required this.plan,
+    required this.purchasing,
+    required this.onBuy,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.grey200, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.black87,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${plan.jobLimit} job${plan.jobLimit == 1 ? '' : 's'} · ${plan.durationDays} days',
+                  style: const TextStyle(
+                      fontSize: 13, color: AppColors.grey500),
+                ),
+                if (plan.description.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    plan.description,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.grey400),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '\$${plan.finalPrice.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 34,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primaryDark,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: purchasing ? null : onBuy,
+                  child: purchasing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Buy', style: TextStyle(fontSize: 13)),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

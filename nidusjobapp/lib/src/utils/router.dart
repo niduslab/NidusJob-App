@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -171,6 +172,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: FollowingCompaniesView.routePath,
         builder: (ctx, _) => const FollowingCompaniesView(),
+      ),
+      GoRoute(
+        path: SavedCompaniesView.routePath,
+        builder: (ctx, _) => const SavedCompaniesView(),
       ),
       GoRoute(
         path: CompanyDetailView.routePath,

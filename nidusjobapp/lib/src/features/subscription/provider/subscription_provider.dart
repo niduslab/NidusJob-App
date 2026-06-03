@@ -22,6 +22,17 @@ class SubscriptionNotifier
       (data) => AsyncData(data),
     );
   }
+
+  Future<String?> cancelSubscription() async {
+    final result = await _repo.cancelSubscription();
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        refresh();
+        return null;
+      },
+    );
+  }
 }
 
 final subscriptionProvider =
@@ -102,4 +113,34 @@ class CreditPackagesNotifier extends AsyncNotifier<List<CreditPackage>> {
 final creditPackagesProvider =
     AsyncNotifierProvider<CreditPackagesNotifier, List<CreditPackage>>(
   CreditPackagesNotifier.new,
+);
+
+class PerJobPlansNotifier extends AsyncNotifier<List<PerJobPlan>> {
+  late SubscriptionRepository _repo;
+
+  @override
+  Future<List<PerJobPlan>> build() async {
+    _repo = SubscriptionRepository(dio: ref.read(dioProvider));
+    final result = await _repo.getPerJobPlans();
+    return result.fold((_) => [], (data) => data);
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    final result = await _repo.getPerJobPlans();
+    state = result.fold(
+      (f) => AsyncError(f.message, StackTrace.current),
+      (data) => AsyncData(data),
+    );
+  }
+
+  Future<String?> purchase(int planId) async {
+    final result = await _repo.purchasePerJobPlan(planId);
+    return result.fold((f) => f.message, (_) => null);
+  }
+}
+
+final perJobPlansProvider =
+    AsyncNotifierProvider<PerJobPlansNotifier, List<PerJobPlan>>(
+  PerJobPlansNotifier.new,
 );

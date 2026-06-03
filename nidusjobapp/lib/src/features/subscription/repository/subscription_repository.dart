@@ -128,6 +128,57 @@ class SubscriptionRepository {
     }
   }
 
+  // POST /payment/subscription/cancel/
+  FutureEither<void> cancelSubscription() async {
+    try {
+      await _dio.post(SubscriptionEndpoints.cancelSubscription);
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /payment/subscription/per-job-plans/
+  FutureEither<List<PerJobPlan>> getPerJobPlans() async {
+    try {
+      final resp = await _dio.get(SubscriptionEndpoints.perJobPlans);
+      List<dynamic> rawList = [];
+      if (resp.data is List) {
+        rawList = resp.data as List<dynamic>;
+      } else if (resp.data is Map) {
+        final data = resp.data as Map<String, dynamic>;
+        rawList = (data['plans'] as List<dynamic>?) ?? (data['data'] as List<dynamic>?) ?? [];
+      }
+      return right(rawList
+          .cast<Map<String, dynamic>>()
+          .map(PerJobPlan.fromJson)
+          .toList());
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /payment/subscription/per-job/purchase/
+  FutureEither<String> purchasePerJobPlan(int planId) async {
+    try {
+      final resp = await _dio.post(
+        SubscriptionEndpoints.perJobPurchase,
+        data: {'plan_id': planId},
+      );
+      final gatewayUrl =
+          (resp.data as Map<String, dynamic>)['gateway_url'] as String? ?? '';
+      return right(gatewayUrl);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // GET /payment/history/ + GET /payment/subscription/history/ (parallel)
   // Payment response: { success, count, payments: PaymentRecord[] }
   // History response: { success, transactions: { count, data: SubscriptionTransaction[] } }

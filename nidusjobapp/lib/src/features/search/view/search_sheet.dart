@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
 // ── Popular & autocomplete data ───────────────────────────────────────────────
 
@@ -204,6 +206,10 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   List<String> _autocomplete = [];
   bool _filtersOpen = false;
 
+  // API-loaded data (fall back to hardcoded if unavailable)
+  List<String> _apiHistory = [];
+  List<String> _apiPopular = [];
+
   // Filter display labels (converted to API values on submit)
   String _jobType = '';
   String _experience = '';
@@ -242,8 +248,25 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       });
     });
 
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _focusNode.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusNode.requestFocus();
+      _loadApiData();
+    });
+  }
+
+  Future<void> _loadApiData() async {
+    final repo = SearchRepository(dio: ref.read(dioProvider));
+    final results = await Future.wait([
+      repo.getSearchHistory(),
+      repo.getPopularQueries(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      final history = results[0].fold((_) => <String>[], (l) => l);
+      final popular = results[1].fold((_) => <String>[], (l) => l);
+      if (history.isNotEmpty) _apiHistory = history;
+      if (popular.isNotEmpty) _apiPopular = popular;
+    });
   }
 
   @override
@@ -761,10 +784,19 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   }
 
   Widget _buildSuggestions() {
+    // Merge in-memory recents with API history (dedup, recents first)
+    final combinedHistory = [
+      ..._recents,
+      ..._apiHistory.where((h) => !_recents.contains(h)),
+    ].take(8).toList();
+
+    final popularList =
+        _apiPopular.isNotEmpty ? _apiPopular : _kPopularSearches;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_recents.isNotEmpty) ...[
+        if (combinedHistory.isNotEmpty) ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -774,22 +806,26 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                       fontWeight: FontWeight.w700,
                       color: AppColors.grey500,
                       letterSpacing: 0.6)),
-              GestureDetector(
-                onTap: () => setState(() => _recents.clear()),
-                child: Text('Clear',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey400,
-                        fontWeight: FontWeight.w500)),
-              ),
+              if (_recents.isNotEmpty)
+                GestureDetector(
+                  onTap: () => setState(() => _recents.clear()),
+                  child: Text('Clear',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.grey400,
+                          fontWeight: FontWeight.w500)),
+                ),
             ],
           ),
           const SizedBox(height: 8),
-          ..._recents.map((term) => _RecentRow(
+          ...combinedHistory.map((term) => _RecentRow(
                 term: term,
                 onTap: () => _submit(term),
                 onFill: () => _fillQuery(term),
-                onDelete: () => setState(() => _recents.remove(term)),
+                onDelete: () => setState(() {
+                  _recents.remove(term);
+                  _apiHistory.remove(term);
+                }),
               )),
           const SizedBox(height: 22),
         ],
@@ -803,7 +839,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _kPopularSearches
+          children: popularList
               .map((term) => _PopularChip(
                     term: term,
                     onTap: () => _fillQuery(term),

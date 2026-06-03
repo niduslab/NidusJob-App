@@ -83,4 +83,23 @@ class CompanyRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // GET /auth/profile/saved-companies/
+  FutureEither<List<CompanyModel>> getSavedCompanies() async {
+    try {
+      final resp = await _dio.get(
+        CompanyEndpoints.savedCompanies,
+        queryParameters: {'page_size': 100},
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final raw = (body['data'] as List<dynamic>?) ??
+          (body['results'] as List<dynamic>?) ?? [];
+      final data = raw
+          .map((e) => CompanyModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return right(data);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

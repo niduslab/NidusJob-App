@@ -61,6 +61,36 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
     }
   }
 
+  Future<void> _deleteJob(ExternalJobModel job) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove external job'),
+        content: Text(
+            'Remove "${job.jobTitle}" at ${job.companyName} from your saved jobs?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child:
+                const Text('Remove', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final err =
+          await ref.read(externalJobsProvider.notifier).removeJob(job.id);
+      if (err != null && mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(externalJobsProvider);
@@ -119,6 +149,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
           return _ExternalJobCard(
             job: state.items[i],
             onTap: () => _openUrl(state.items[i].originalJobUrl),
+            onDelete: () => _deleteJob(state.items[i]),
           );
         },
       ),
@@ -131,8 +162,9 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
 class _ExternalJobCard extends StatelessWidget {
   final ExternalJobModel job;
   final VoidCallback onTap;
+  final VoidCallback onDelete;
 
-  const _ExternalJobCard({required this.job, required this.onTap});
+  const _ExternalJobCard({required this.job, required this.onTap, required this.onDelete});
 
   @override
   Widget build(BuildContext context) {
@@ -223,8 +255,19 @@ class _ExternalJobCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Icon(Icons.open_in_new_rounded,
-                size: 20, color: AppColors.grey400),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.open_in_new_rounded,
+                    size: 20, color: AppColors.grey400),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onTap: onDelete,
+                  child: Icon(Icons.delete_outline,
+                      size: 20, color: AppColors.grey400),
+                ),
+              ],
+            ),
           ],
         ),
       ),

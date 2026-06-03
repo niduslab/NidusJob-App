@@ -113,6 +113,23 @@ class AuthRepository {
     }
   }
 
+  FutureEither<void> resendOtp({
+    required String email,
+    required String purpose,
+  }) async {
+    try {
+      await _dio.post(AuthEndpoints.resendOtp, data: {
+        'email': email,
+        'purpose': purpose,
+      });
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   FutureEither<Map<String, dynamic>> forgotPassword({
     required String email,
   }) async {
