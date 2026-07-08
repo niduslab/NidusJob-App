@@ -322,37 +322,21 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       initialChildSize: 0.92,
       minChildSize: 0.5,
       maxChildSize: 0.95,
-      builder: (_, scrollCtrl) => Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _submit(_searchCtrl.text),
-          backgroundColor: AppColors.primary,
-          elevation: 4,
-          label: const Row(
-            children: [
-              Text('Show Jobs',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold)),
-              SizedBox(width: 8),
-              Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-            ],
+      builder: (_, scrollCtrl) {
+        final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-        ),
-        body: AnimatedPadding(
-          duration: const Duration(milliseconds: 150),
-          curve: Curves.easeOut,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: Column(
+          child: Stack(
             children: [
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: Column(
+                children: [
                 // Handle
                 Container(
                   margin: const EdgeInsets.only(top: 12, bottom: 8),
@@ -629,9 +613,32 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
               ],
             ),
           ),
-        ),
+          Positioned(
+            bottom: bottomInset + 16,
+            right: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'search_show_jobs',
+              onPressed: () => _submit(_searchCtrl.text),
+              backgroundColor: AppColors.primary,
+              elevation: 4,
+              label: const Row(
+                children: [
+                  Text('Show Jobs',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold)),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  },
+);
   }
 
   Widget _buildFilterPanel() {

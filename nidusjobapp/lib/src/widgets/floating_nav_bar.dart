@@ -44,20 +44,6 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
   static const _animDuration = Duration(milliseconds: 320);
   static const _animCurve = Curves.easeOutCubic;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(suppressGlobalChatProvider.notifier).suppress();
-    });
-  }
-
-  @override
-  void dispose() {
-    ref.read(suppressGlobalChatProvider.notifier).show();
-    super.dispose();
-  }
-
   void _handleTap(int index) {
     if (widget.currentIndex == index) return;
     if (widget.onTap != null) {

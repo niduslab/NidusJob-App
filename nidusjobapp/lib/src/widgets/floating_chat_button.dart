@@ -5,17 +5,17 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 
-/// Set to true on pages that place their own chat button (e.g., job detail).
-/// The global bubble in MaterialApp.builder watches this and hides itself.
-class _SuppressChatNotifier extends Notifier<bool> {
+/// Current visible route path. Updated by _CurrentRouteObserver after each
+/// navigation completes (post-frame), so app.dart can show/hide the FAB
+/// without rebuilding mid-navigation (which causes GoRouter assertion errors).
+class _CurrentRouteNotifier extends Notifier<String> {
   @override
-  bool build() => false;
-  void suppress() => state = true;
-  void show() => state = false;
+  String build() => '/splash';
+  void update(String path) => state = path;
 }
 
-final suppressGlobalChatProvider =
-    NotifierProvider<_SuppressChatNotifier, bool>(_SuppressChatNotifier.new);
+final currentRoutePathProvider =
+    NotifierProvider<_CurrentRouteNotifier, String>(_CurrentRouteNotifier.new);
 
 /// True once the user is authenticated. Updated by _RouterNotifier so that
 /// the global chat bubble is never shown on auth screens — without watching

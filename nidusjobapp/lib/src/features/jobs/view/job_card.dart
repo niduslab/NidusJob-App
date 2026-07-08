@@ -222,14 +222,7 @@ class _JobCardState extends State<JobCard> {
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
-                  children: [
-                    ...widget.job.skills.take(4).map((s) => JobSkillChip(label: s)),
-                    if (widget.job.skills.length > 4)
-                      JobSkillChip(
-                        label: '+${widget.job.skills.length - 4}',
-                        isOverflow: true,
-                      ),
-                  ],
+                  children: widget.job.skills.map((s) => JobSkillChip(label: s)).toList(),
                 ),
               ),
             ],

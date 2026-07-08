@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -474,8 +476,9 @@ class _AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final step = _stepIndex(app.status);
-    final isNegative =
-        app.status == 'rejected' || app.status == 'withdrawn';
+    final isTerminal = app.status == 'rejected' ||
+        app.status == 'accepted' ||
+        app.status == 'withdrawn';
 
     return GestureDetector(
       onTap: onTap,
@@ -492,7 +495,10 @@ class _AppCard extends StatelessWidget {
           children: [
             _buildHeader(),
             const SizedBox(height: 16),
-            _ProgressStepper(step: step, isNegative: isNegative),
+            if (isTerminal)
+              _TerminalStatusBar(status: app.status)
+            else
+              _ProgressStepper(step: step, status: app.status),
             const SizedBox(height: 14),
             _StatusBox(
               message: _statusMessage(app.status),
@@ -620,17 +626,29 @@ enum _DotStatus { completed, active, pending }
 
 class _ProgressStepper extends StatelessWidget {
   final int step; // 0=Applied, 1=In Review, 2=Interview
-  final bool isNegative;
+  final String status;
 
-  const _ProgressStepper({required this.step, this.isNegative = false});
+  const _ProgressStepper({required this.step, required this.status});
 
-  static const _labels = ['Applied', 'In Review', 'Interview'];
+  String get _step1Label => switch (status) {
+        'shortlisted' || 'silver_candidate' => 'Shortlisted',
+        'under_review' => 'Under Review',
+        _ => 'In Review',
+      };
+
+  // 0=none, 1=soft glow (under_review), 2=strong glow (shortlisted)
+  int get _glowLevel => switch (status) {
+        'shortlisted' || 'silver_candidate' => 2,
+        'under_review' => 1,
+        _ => 0,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final activeColor = isNegative ? AppColors.grey400 : AppColors.primary;
+    const activeColor = AppColors.primary;
     const dotDiameter = 10.0;
     const dotRadius = dotDiameter / 2;
+    final labels = ['Applied', _step1Label, 'Interview'];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,10 +674,11 @@ class _ProgressStepper extends StatelessWidget {
                         : _DotStatus.pending,
                 activeColor: activeColor,
                 diameter: dotDiameter,
+                glowLevel: i == step ? _glowLevel : 0,
               ),
               const SizedBox(height: 5),
               Text(
-                _labels[i],
+                labels[i],
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight:
@@ -679,11 +698,14 @@ class _StepDot extends StatelessWidget {
   final _DotStatus status;
   final Color activeColor;
   final double diameter;
+  // 0=none, 1=soft glow, 2=strong glow
+  final int glowLevel;
 
   const _StepDot({
     required this.status,
     required this.activeColor,
     this.diameter = 10,
+    this.glowLevel = 0,
   });
 
   @override
@@ -701,6 +723,16 @@ class _StepDot extends StatelessWidget {
             color: Colors.white,
             shape: BoxShape.circle,
             border: Border.all(color: activeColor, width: 2.5),
+            boxShadow: glowLevel > 0
+                ? [
+                    BoxShadow(
+                      color: activeColor.withValues(
+                          alpha: glowLevel == 2 ? 0.55 : 0.3),
+                      blurRadius: glowLevel == 2 ? 10 : 6,
+                      spreadRadius: glowLevel == 2 ? 3.0 : 1.5,
+                    ),
+                  ]
+                : null,
           ),
         ),
       _DotStatus.pending => Container(
@@ -712,6 +744,77 @@ class _StepDot extends StatelessWidget {
           ),
         ),
     };
+  }
+}
+
+// ── Terminal status bar (rejected / accepted / withdrawn) ─────────────────────
+
+class _TerminalStatusBar extends StatelessWidget {
+  final String status;
+  const _TerminalStatusBar({required this.status});
+
+  bool get _isAccepted => status == 'accepted';
+
+  Color get _color => _isAccepted ? AppColors.primary : AppColors.grey400;
+
+  String get _label => switch (status) {
+        'accepted' => 'Accepted',
+        'withdrawn' => 'Withdrawn',
+        _ => 'Rejected',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final lineColor =
+        _isAccepted ? AppColors.primary.withValues(alpha: 0.35) : AppColors.grey300;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Container(height: 2, color: lineColor),
+          ),
+        ),
+        Column(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: _color,
+                shape: BoxShape.circle,
+                boxShadow: _isAccepted
+                    ? [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.45),
+                          blurRadius: 10,
+                          spreadRadius: 3,
+                        ),
+                      ]
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              _label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: _color,
+              ),
+            ),
+          ],
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Container(height: 2, color: lineColor),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1120,36 +1223,9 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        // Smart Guide button
+        // Smart Guide button — AI ring highlights the AI feature
         Expanded(
-          child: GestureDetector(
-            onTap: onSmartGuideTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.2)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.auto_awesome_rounded,
-                      size: 14, color: AppColors.primary),
-                  const SizedBox(width: 5),
-                  Text(
-                    'Smart Guide',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          child: _AiRingButton(onTap: onSmartGuideTap),
         ),
         const SizedBox(width: 8),
         // Boost button
@@ -1212,6 +1288,114 @@ class _ActionRow extends StatelessWidget {
       ],
     );
   }
+}
+
+// ── AI ring button (Smart Guide) ─────────────────────────────────────────────
+
+class _AiRingButton extends StatefulWidget {
+  final VoidCallback onTap;
+  const _AiRingButton({required this.onTap});
+
+  @override
+  State<_AiRingButton> createState() => _AiRingButtonState();
+}
+
+class _AiRingButtonState extends State<_AiRingButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 3),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (context, child) => CustomPaint(
+          painter: _AiRingPainter(progress: _ctrl.value),
+          child: child,
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.auto_awesome_rounded,
+                  size: 14, color: AppColors.primary),
+              const SizedBox(width: 5),
+              Text(
+                'Smart Guide',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiRingPainter extends CustomPainter {
+  final double progress;
+  const _AiRingPainter({required this.progress});
+
+  static const _colors = [
+    Color(0xFF00D4FF), // cyan
+    Color(0xFF7B2FFF), // purple
+    Color(0xFF25D97C), // green — matches app accent
+    Color(0xFF00D4FF), // wrap back to cyan
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 2.0;
+    const cornerRadius = 8.0;
+    final rect = Rect.fromLTWH(
+      strokeWidth / 2,
+      strokeWidth / 2,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
+    );
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..shader = SweepGradient(
+        colors: _colors,
+        startAngle: 0,
+        endAngle: 2 * math.pi,
+        transform: GradientRotation(2 * math.pi * progress),
+      ).createShader(rect);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(cornerRadius)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_AiRingPainter old) => old.progress != progress;
 }
 
 // ── Boost confirmation sheet ──────────────────────────────────────────────────

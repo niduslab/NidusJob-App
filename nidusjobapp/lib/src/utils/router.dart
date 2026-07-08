@@ -55,12 +55,17 @@ final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
   final navigatorKey = ref.watch(navigatorKeyProvider);
-  return GoRouter(
+  late final GoRouter router;
+  final routeObserver = _CurrentRouteObserver(
+    onChanged: (path) => ref.read(currentRoutePathProvider.notifier).update(path),
+    getPath: () => router.routerDelegate.currentConfiguration.uri.path,
+  );
+  router = GoRouter(
     navigatorKey: navigatorKey,
     refreshListenable: notifier,
     redirect: notifier.redirect,
     initialLocation: SplashView.routePath,
-    observers: [TalkerRouteObserver(talker)],
+    observers: [TalkerRouteObserver(talker), routeObserver],
     routes: [
       GoRoute(
         path: SplashView.routePath,
@@ -234,7 +239,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
     ],
   );
+  return router;
 });
+
+/// Tracks the active route path and updates [currentRoutePathProvider] after
+/// each navigation event. Uses addPostFrameCallback so the provider write
+/// never happens mid-navigation (which would trigger GoRouter assertion errors).
+class _CurrentRouteObserver extends NavigatorObserver {
+  final void Function(String) onChanged;
+  final String Function() getPath;
+
+  _CurrentRouteObserver({required this.onChanged, required this.getPath});
+
+  void _notify() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      onChanged(getPath());
+    });
+  }
+
+  @override
+  void didPush(Route route, Route? previousRoute) => _notify();
+  @override
+  void didPop(Route route, Route? previousRoute) => _notify();
+  @override
+  void didReplace({Route? newRoute, Route? oldRoute}) => _notify();
+  @override
+  void didRemove(Route route, Route? previousRoute) => _notify();
+}
 
 class _RouterNotifier extends ChangeNotifier {
   final Ref _ref;

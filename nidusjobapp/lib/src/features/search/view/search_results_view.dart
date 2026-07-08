@@ -7,6 +7,8 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
 class SearchResultsView extends ConsumerStatefulWidget {
   const SearchResultsView({super.key});
@@ -55,6 +57,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
     });
 
     final state = ref.watch(searchProvider);
+    final unreadNotifs = ref.watch(notificationUnreadProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -125,16 +128,30 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
             icon: const Icon(Icons.tune_rounded, color: AppColors.black87, size: 22),
             onPressed: () => SearchSheet.show(context),
           ),
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded,
-                color: AppColors.black87, size: 22),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Notifications coming soon'),
-                backgroundColor: AppColors.primaryDark,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+          GestureDetector(
+            onTap: () => context.push(NotificationsListView.routePath),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded,
+                      color: AppColors.black87, size: 22),
+                  if (unreadNotifs > 0)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

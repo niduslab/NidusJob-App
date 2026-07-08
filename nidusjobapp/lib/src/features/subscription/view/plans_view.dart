@@ -1154,14 +1154,14 @@ class _PerJobPlanCard extends StatelessWidget {
                 Text(
                   '${plan.jobLimit} job${plan.jobLimit == 1 ? '' : 's'} · ${plan.durationDays} days',
                   style: const TextStyle(
-                      fontSize: 13, color: AppColors.grey500),
+                      fontSize: 13, color: AppColors.textMuted),
                 ),
                 if (plan.description.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
                     plan.description,
                     style: const TextStyle(
-                        fontSize: 12, color: AppColors.grey400),
+                        fontSize: 12, color: AppColors.textMuted),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1174,7 +1174,7 @@ class _PerJobPlanCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${plan.finalPrice.toStringAsFixed(2)}',
+                '৳${plan.finalPrice.toStringAsFixed(2)}',
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,

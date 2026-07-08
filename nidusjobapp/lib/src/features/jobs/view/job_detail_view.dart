@@ -10,12 +10,15 @@ import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart'
 import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
+import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
 class JobDetailView extends ConsumerStatefulWidget {
   static const routePath = '/jobs/detail';
@@ -31,6 +34,7 @@ class JobDetailView extends ConsumerStatefulWidget {
 class _JobDetailViewState extends ConsumerState<JobDetailView> {
   JobModel? _detailJob;
   bool _loadingDetail = false;
+  bool _applyCheckLoading = false;
   bool _skillsExpanded = false;
   late bool _isSaved;
 
@@ -292,6 +296,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     // Match data only comes from the recommendation endpoint
     final matchPercent = widget.job.matchPercent;
     final scoreBreakdown = widget.job.scoreBreakdown;
+    final unreadNotifs = ref.watch(notificationUnreadProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -308,14 +313,31 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               Share.share(url, subject: '${job.title} at ${job.company}');
             },
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.notifications_none_rounded,
-              size: 22,
-              color: AppColors.black87,
-            ),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Notifications coming soon')),
+          GestureDetector(
+            onTap: () => context.push(NotificationsListView.routePath),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded,
+                      size: 22, color: AppColors.black87),
+                  if (unreadNotifs > 0)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           IconButton(
@@ -471,15 +493,30 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             child: _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
-              onApply: () {
-                JobApplySheet.show(context, j).then((applied) {
-                  if (applied && mounted) {
-                    setState(() => (_detailJob ?? widget.job).isApplied = true);
-                    ref
-                        .read(recommendedJobsProvider.notifier)
-                        .markApplied(widget.job.id);
-                  }
-                });
+              loading: _applyCheckLoading,
+              onApply: () async {
+                setState(() => _applyCheckLoading = true);
+                final appRepo = ApplicationsRepository(dio: ref.read(dioProvider));
+                final result = await appRepo.checkIfApplied(widget.job.id);
+                if (!context.mounted) return;
+                setState(() => _applyCheckLoading = false);
+
+                final alreadyApplied = result.fold((_) => false, (v) => v);
+                if (alreadyApplied) {
+                  setState(() => (_detailJob ?? widget.job).isApplied = true);
+                  ref.read(recommendedJobsProvider.notifier).markApplied(widget.job.id);
+                  context.showErrorSnackBar('You have already applied to this job.');
+                  return;
+                }
+
+                final applied = await JobApplySheet.show(context, j);
+                if (!mounted) return;
+                if (applied) {
+                  setState(() => (_detailJob ?? widget.job).isApplied = true);
+                  ref
+                      .read(recommendedJobsProvider.notifier)
+                      .markApplied(widget.job.id);
+                }
               },
             ),
           ),
@@ -729,12 +766,14 @@ class _EduChip extends StatelessWidget {
 class _ApplyButton extends StatelessWidget {
   final bool isApplied;
   final bool isAccepting;
+  final bool loading;
   final VoidCallback onApply;
 
   const _ApplyButton({
     required this.isApplied,
     required this.isAccepting,
     required this.onApply,
+    this.loading = false,
   });
 
   @override
@@ -757,14 +796,16 @@ class _ApplyButton extends StatelessWidget {
       label = 'Apply Now';
     }
 
+    final disabled = isApplied || !isAccepting || loading;
+
     return GestureDetector(
-      onTap: (isApplied || !isAccepting) ? null : onApply,
+      onTap: disabled ? null : onApply,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(40),
-          boxShadow: isApplied
+          boxShadow: disabled
               ? null
               : [
                   BoxShadow(
@@ -775,23 +816,37 @@ class _ApplyButton extends StatelessWidget {
                   ),
                 ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isApplied
-                        ? const Color(0xFF6B7280)
-                        : Colors.white,
-                    letterSpacing: 0.3)),
-            const SizedBox(width: 8),
-            Icon(icon,
-                color: isApplied ? const Color(0xFF6B7280) : Colors.white,
-                size: 20),
-          ],
-        ),
+        child: loading
+            ? const SizedBox(
+                width: 72,
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isApplied
+                              ? const Color(0xFF6B7280)
+                              : Colors.white,
+                          letterSpacing: 0.3)),
+                  const SizedBox(width: 8),
+                  Icon(icon,
+                      color: isApplied ? const Color(0xFF6B7280) : Colors.white,
+                      size: 20),
+                ],
+              ),
       ),
     );
   }
@@ -947,6 +1002,7 @@ class _KeyInsightsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasApplied = insights?.hasApplied ?? false;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -966,6 +1022,22 @@ class _KeyInsightsCard extends StatelessWidget {
               const Text('Key Insights',
                   style: TextStyle(
                       fontSize: 17, fontWeight: FontWeight.w600)),
+              if (hasApplied) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.successLight,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('Applied',
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF16A34A))),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 16),
@@ -1025,8 +1097,7 @@ class _KeyInsightsCard extends StatelessWidget {
             ),
             onPressed: onUnlock,
             child: const Text('Unlock Now →',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 14)),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           ),
         ),
       ],
@@ -1039,216 +1110,422 @@ class _KeyInsightsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Competition Overview
-        if (ji != null) ...[
-          Text('Competition Overview',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.grey700)),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                  child: _StatTile(
-                      label: 'Total Apps',
-                      value: '${ji.totalApplications}')),
-              Expanded(
-                  child: _StatTile(
-                      label: 'Avg ATS', value: '${ji.avgAtsScore}%')),
-              Expanded(
-                  child: _StatTile(
-                      label: 'Shortlisted',
-                      value: '${ji.shortlistedCount}')),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                  child: _StatTile(
-                      label: 'Interviews',
-                      value: '${ji.interviewScheduledCount}')),
-              Expanded(
-                  child: _StatTile(
-                      label: 'Pr. Views',
-                      value: '${ji.profileViewsCount}')),
-              Expanded(
-                  child: _StatTile(
-                      label: 'Apps/Pos',
-                      value: '${ji.applicationsPerPosition.toStringAsFixed(1)}×')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _CompetitionBadge(level: ji.competitionLevel),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '${ji.recentApplications24h} new in 24h  •  ${ji.recentApplications7d} in 7d',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          if (ji.positionsCount > 0 || ji.daysUntilDeadline != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (ji.positionsCount > 0) ...[
-                  Icon(Icons.work_outline_rounded,
-                      size: 14, color: AppColors.grey400),
-                  const SizedBox(width: 4),
-                  Text('${ji.positionsCount} position${ji.positionsCount > 1 ? 's' : ''}',
-                      style: TextStyle(
-                          fontSize: 12, color: AppColors.grey600)),
-                ],
-                if (ji.positionsCount > 0 && ji.daysUntilDeadline != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text('·',
-                        style: TextStyle(
-                            fontSize: 12, color: AppColors.grey400)),
-                  ),
-                if (ji.daysUntilDeadline != null) ...[
-                  Icon(Icons.event_rounded,
-                      size: 14, color: AppColors.grey400),
-                  const SizedBox(width: 4),
-                  Text(
-                    ji.applicationDeadline != null
-                        ? '${_shortMonth(ji.applicationDeadline!)} ${ji.applicationDeadline!.day} (${ji.daysUntilDeadline}d left)'
-                        : '${ji.daysUntilDeadline}d left',
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.grey600),
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ],
-        // Your Performance (only if applied)
+        if (ji != null) _buildJobOverview(ji),
         if (yi != null && data.hasApplied) ...[
-          const SizedBox(height: 20),
-          const Divider(height: 1, color: AppColors.grey200),
-          const SizedBox(height: 16),
-          Text('Your Performance',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.grey700)),
+          if (ji != null) ...[
+            const SizedBox(height: 20),
+            const Divider(height: 1, color: AppColors.grey200),
+            const SizedBox(height: 16),
+          ],
+          _buildYourProfile(yi, ji),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildJobOverview(JobInsightsData ji) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('Job Overview'),
+        const SizedBox(height: 10),
+        _InsightTile(
+          icon: Icons.local_fire_department_outlined,
+          label: 'Competition',
+          trailing: _CompetitionBadge(level: ji.competitionLevel),
+        ),
+        _InsightTile(
+          icon: Icons.trending_up_rounded,
+          label: 'Applicants / Position',
+          trailing: Text(
+            ji.applicationsPerPosition.toStringAsFixed(1),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ),
+        if (ji.avgAtsScore > 0)
+          _InsightTile(
+            icon: Icons.gps_fixed_rounded,
+            label: 'Avg ATS Score',
+            trailing: Text(
+              '${ji.avgAtsScore}%',
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+        if (ji.avgApplicantExperience > 0)
+          _InsightTile(
+            icon: Icons.school_outlined,
+            label: 'Avg Experience',
+            trailing: Text(
+              '${ji.avgApplicantExperience.toStringAsFixed(1)} yrs',
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+        const SizedBox(height: 14),
+        const _SectionLabel('Applicant Counts'),
+        const SizedBox(height: 10),
+        _ApplicantCountChart(ji: ji),
+      ],
+    );
+  }
+
+  Widget _buildYourProfile(YourInsightsData yi, JobInsightsData? ji) {
+    final expMax = math.max(
+          yi.yourExperienceYears,
+          ji?.avgApplicantExperience ?? 0.0,
+        ) *
+        1.35;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionLabel('Your Profile'),
+        const SizedBox(height: 10),
+        _InsightTile(
+          icon: Icons.electric_bolt_rounded,
+          label: 'Status',
+          trailing: _StatusBadge(status: yi.applicationStatus),
+        ),
+        _InsightTile(
+          icon: Icons.calendar_month_outlined,
+          label: 'Applied On',
+          trailing: Text(
+            yi.appliedDate != null ? _fmtDate(yi.appliedDate!) : '—',
+            style:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ),
+        _InsightTile(
+          icon: Icons.schedule_rounded,
+          label: 'Days Since Applied',
+          trailing: Text(
+            '${yi.daysSinceApplied} day${yi.daysSinceApplied == 1 ? '' : 's'}',
+            style:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ),
+        _InsightTile(
+          icon: Icons.visibility_outlined,
+          label: 'Profile Viewed',
+          trailing: yi.profileViewed
+              ? const _SmallBadge('Yes', Color(0xFF16A34A), AppColors.successLight)
+              : const _SmallBadge('Not yet', AppColors.grey600, AppColors.grey100),
+        ),
+        _InsightTile(
+          icon: Icons.calendar_today_outlined,
+          label: 'Viewed At',
+          trailing: Text(
+            yi.profileViewedAt != null ? _fmtDate(yi.profileViewedAt!) : '—',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: yi.profileViewedAt != null ? null : AppColors.grey400,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (yi.yourAtsMatchScore > 0 || yi.avgAtsOfOthers > 0) ...[
+          _ComparisonBars(
+            title: 'ATS Score (%)',
+            delta: yi.yourAtsVsAvg,
+            deltaUnit: '% vs avg',
+            rows: [
+              if (yi.yourAtsMatchScore > 0)
+                _BarData('You', yi.yourAtsMatchScore.toDouble(), 100.0, true),
+              if (yi.avgAtsOfOthers > 0)
+                _BarData('Others Avg', yi.avgAtsOfOthers.toDouble(), 100.0,
+                    false),
+            ],
+          ),
           const SizedBox(height: 12),
-          _InsightRow(
-            icon: Icons.how_to_reg_rounded,
-            label: 'Status',
-            value: yi.statusDisplay,
-            valueColor: _statusColor(yi.applicationStatus),
-          ),
-          const SizedBox(height: 8),
-          _InsightRow(
-            icon: Icons.analytics_outlined,
-            label: 'Your ATS',
-            value: _atsLabel(yi.yourAtsMatchScore, yi.yourAtsVsAvg),
-            valueColor: yi.yourAtsVsAvg >= 0
-                ? const Color(0xFF16A34A)
-                : AppColors.error,
-          ),
-          const SizedBox(height: 8),
-          _InsightRow(
-            icon: Icons.people_outline_rounded,
-            label: 'Others Avg',
-            value: '${yi.avgAtsOfOthers}%',
-            valueColor: AppColors.grey600,
-          ),
-          if (yi.yourExperienceYears > 0) ...[
-            const SizedBox(height: 8),
-            _InsightRow(
-              icon: Icons.work_outline_rounded,
-              label: 'Experience',
-              value: _expLabel(yi.yourExperienceYears, yi.yourExperienceVsAvg),
-              valueColor: yi.yourExperienceVsAvg >= 0
-                  ? const Color(0xFF16A34A)
-                  : AppColors.error,
-            ),
-          ],
-          if (yi.profileViewed) ...[
-            const SizedBox(height: 8),
-            _InsightRow(
-              icon: Icons.visibility_outlined,
-              label: 'Profile',
-              value: yi.profileViewedAt != null
-                  ? 'Viewed ${_shortMonth(yi.profileViewedAt!)} ${yi.profileViewedAt!.day}'
-                  : 'Viewed by employer',
-              valueColor: AppColors.primaryDark,
-            ),
-          ],
-          const SizedBox(height: 8),
-          _InsightRow(
-            icon: Icons.schedule_rounded,
-            label: 'Applied',
-            value: _appliedLabel(yi.appliedDate, yi.daysSinceApplied),
-            valueColor: AppColors.grey600,
+        ],
+        if (yi.yourExperienceYears > 0 ||
+            (ji?.avgApplicantExperience ?? 0) > 0) ...[
+          _ComparisonBars(
+            title: 'Experience (yrs)',
+            delta: yi.yourExperienceVsAvg.round(),
+            deltaUnit: ' yrs vs avg',
+            rows: [
+              if (yi.yourExperienceYears > 0)
+                _BarData('You', yi.yourExperienceYears, expMax, true),
+              if ((ji?.avgApplicantExperience ?? 0) > 0)
+                _BarData('Avg', ji!.avgApplicantExperience, expMax, false),
+            ],
+            formatValue: (v) => '${v.toStringAsFixed(1)} yrs',
           ),
         ],
       ],
     );
   }
 
-  static Color _statusColor(String status) => switch (status.toLowerCase()) {
-        'shortlisted' => const Color(0xFF16A34A),
-        'rejected' => AppColors.error,
-        'interview_scheduled' || 'interview scheduled' =>
-          const Color(0xFF2563EB),
-        'hired' => const Color(0xFF7C3AED),
-        _ => AppColors.grey600,
-      };
-
-  static String _atsLabel(int score, int delta) {
-    final sign = delta >= 0 ? '+' : '';
-    return '$score% ($sign$delta vs avg)';
-  }
-
-  static String _expLabel(double years, double delta) {
-    final sign = delta >= 0 ? '+' : '';
-    return '${years.toStringAsFixed(1)} yrs ($sign${delta.toStringAsFixed(1)} vs avg)';
-  }
-
-  static String _appliedLabel(DateTime? date, int daysSince) {
-    if (date == null) return '${daysSince}d ago';
+  static String _fmtDate(DateTime d) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year} (${daysSince}d ago)';
-  }
-
-  static String _shortMonth(DateTime date) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return months[date.month - 1];
+    return '${months[d.month - 1]} ${d.day}, ${d.year}';
   }
 }
 
-class _StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-  const _StatTile({required this.label, required this.value});
+// ── Key Insights helper widgets ───────────────────────────────────────────────
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
 
   @override
   Widget build(BuildContext context) {
+    return Text(text,
+        style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.grey700));
+  }
+}
+
+class _InsightTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget trailing;
+
+  const _InsightTile({
+    required this.icon,
+    required this.label,
+    required this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: AppColors.grey400),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label,
+                style:
+                    const TextStyle(fontSize: 13, color: AppColors.grey600)),
+          ),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusBadge extends StatelessWidget {
+  final String status;
+  const _StatusBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, label) = switch (status.toLowerCase()) {
+      'shortlisted' => (AppColors.successLight, const Color(0xFF16A34A), 'Shortlisted'),
+      'rejected' => (AppColors.errorSurface, AppColors.errorDark, 'Rejected'),
+      'interview_scheduled' => (const Color(0xFFDBEAFE), const Color(0xFF2563EB), 'Interview Scheduled'),
+      'hired' => (const Color(0xFFEDE9FE), const Color(0xFF7C3AED), 'Hired'),
+      'under_review' => (const Color(0xFFDBEAFE), const Color(0xFF2563EB), 'Under Review'),
+      'withdrawn' => (const Color(0xFFFFF7ED), const Color(0xFFD97706), 'Withdrawn'),
+      _ => (AppColors.grey100, AppColors.grey600, 'Submitted'),
+    };
+    return _SmallBadge(label, fg, bg);
+  }
+}
+
+class _SmallBadge extends StatelessWidget {
+  final String label;
+  final Color fg;
+  final Color bg;
+  const _SmallBadge(this.label, this.fg, this.bg);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+    );
+  }
+}
+
+class _BarData {
+  final String label;
+  final double value;
+  final double max;
+  final bool isPrimary;
+  const _BarData(this.label, this.value, this.max, this.isPrimary);
+}
+
+class _ComparisonBars extends StatelessWidget {
+  final String title;
+  final int delta;
+  final String deltaUnit;
+  final List<_BarData> rows;
+  final String Function(double)? formatValue;
+
+  const _ComparisonBars({
+    required this.title,
+    required this.delta,
+    required this.deltaUnit,
+    required this.rows,
+    this.formatValue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final sign = delta >= 0 ? '+' : '';
+    final fmtVal = formatValue ?? (double v) => '${v.round()}%';
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value,
-            style: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 2),
-        Text(label,
-            style:
-                TextStyle(fontSize: 11, color: AppColors.grey500)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.grey700)),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: delta >= 0
+                    ? AppColors.successLight
+                    : AppColors.errorSurface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text('$sign$delta$deltaUnit',
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: delta >= 0
+                          ? const Color(0xFF16A34A)
+                          : AppColors.errorDark)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ...rows.map((r) {
+          final fillRatio =
+              (r.max > 0 ? r.value / r.max : 0.0).clamp(0.0, 1.0);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 62,
+                  child: Text(r.label,
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.grey600)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Container(
+                      height: 14,
+                      color: AppColors.grey100,
+                      child: FractionallySizedBox(
+                        widthFactor: fillRatio,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: r.isPrimary
+                                ? AppColors.primaryDark
+                                : const Color(0xFF9CA3AF),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 52,
+                  child: Text(fmtVal(r.value),
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          );
+        }),
       ],
+    );
+  }
+}
+
+class _ApplicantCountChart extends StatelessWidget {
+  final JobInsightsData ji;
+  const _ApplicantCountChart({required this.ji});
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = [
+      ('Total', ji.totalApplications),
+      ('Views', ji.profileViewsCount),
+      ('Shortlisted', ji.shortlistedCount),
+      ('Interviews', ji.interviewScheduledCount),
+      ('24 h', ji.recentApplications24h),
+      ('7 days', ji.recentApplications7d),
+    ];
+    final maxVal =
+        bars.map((b) => b.$2).reduce(math.max).toDouble();
+    final displayMax = maxVal < 1 ? 1.0 : maxVal;
+    const chartH = 90.0;
+
+    return SizedBox(
+      height: chartH + 36,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: bars.map((b) {
+          final ratio = b.$2 / displayMax;
+          final barH =
+              math.max(ratio * chartH, b.$2 > 0 ? 4.0 : 0.0);
+          return Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (b.$2 > 0)
+                  Text('${b.$2}',
+                      style: const TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF374151))),
+                const SizedBox(height: 2),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Container(
+                    height: barH,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryDark.withValues(alpha: 0.75),
+                      borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(b.$1,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 9, color: AppColors.grey500)),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }
@@ -1264,17 +1541,17 @@ class _CompetitionBadge extends StatelessWidget {
     final String label;
     switch (level.toLowerCase()) {
       case 'high':
-        bg = const Color(0xFFFEE2E2);
-        fg = const Color(0xFFDC2626);
-        label = '🔴 High Competition';
+        bg = AppColors.errorSurface;
+        fg = AppColors.errorDark;
+        label = 'High';
       case 'low':
-        bg = const Color(0xFFDCFCE7);
+        bg = AppColors.successLight;
         fg = const Color(0xFF16A34A);
-        label = '🟢 Low Competition';
+        label = 'Low';
       default:
         bg = const Color(0xFFFFF7ED);
         fg = const Color(0xFFD97706);
-        label = '🟡 Medium Competition';
+        label = 'Medium';
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1283,43 +1560,8 @@ class _CompetitionBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(label,
-          style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
-    );
-  }
-}
-
-class _InsightRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color valueColor;
-  const _InsightRow(
-      {required this.icon,
-      required this.label,
-      required this.value,
-      required this.valueColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.grey400),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 70,
-          child: Text(label,
-              style:
-                  TextStyle(fontSize: 13, color: AppColors.grey600)),
-        ),
-        Expanded(
-          child: Text(value,
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: valueColor)),
-        ),
-      ],
+          style:
+              TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
     );
   }
 }

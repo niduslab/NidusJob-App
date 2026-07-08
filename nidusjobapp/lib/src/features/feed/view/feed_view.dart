@@ -513,7 +513,7 @@ class _FeedViewState extends ConsumerState<FeedView>
                 ),
                 child: AnimatedBuilder(
                   animation: _stickyCtrl,
-                  builder: (_, __) => Column(
+                  builder: (_, _) => Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // ── Profile row ──

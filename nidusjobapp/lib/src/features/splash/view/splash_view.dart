@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/onboarding/view/onboarding_view.dart';
-import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashView extends ConsumerStatefulWidget {
@@ -29,9 +28,6 @@ class _SplashViewState extends ConsumerState<SplashView>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(suppressGlobalChatProvider.notifier).suppress();
-    });
     _ctrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2200),
@@ -82,7 +78,6 @@ class _SplashViewState extends ConsumerState<SplashView>
 
   @override
   void dispose() {
-    ref.read(suppressGlobalChatProvider.notifier).show();
     _ctrl.dispose();
     super.dispose();
   }

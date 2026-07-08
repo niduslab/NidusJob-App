@@ -14,6 +14,20 @@ import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
+// Routes where the global chat FAB must NOT appear:
+// - auth / onboarding / legal pages (not logged in or irrelevant)
+// - messaging pages (have their own chat UI)
+// - the 4 main shell tabs (FloatingNavBar provides the chat FAB there)
+// - job detail (has its own floating Apply button at the same bottom-right position)
+const _noFabPaths = <String>{
+  '/splash', '/onboarding', '/how-it-works',
+  '/login', '/signup', '/otp', '/forgot-password', '/reset-password',
+  '/terms', '/privacy-policy',
+  '/messages', '/messages/thread',
+  '/', '/jobs/all', '/companies', '/settings',
+  '/jobs/detail',
+};
+
 class Applications extends ConsumerStatefulWidget {
   const Applications({super.key});
 
@@ -81,22 +95,23 @@ class _ApplicationsState extends ConsumerState<Applications> {
           behavior: SnackBarBehavior.floating,
         ),
       ),
-      // Global chat bubble — visible on screens without the FloatingNavBar.
-      // FloatingNavBar suppresses this and provides the FAB itself at equal spacing.
+      // Global chat bubble — shown only on authenticated content pages.
+      // Hidden on: auth/splash/legal pages, messaging pages, and the 4 main
+      // shell tabs (which have their own chat FAB inside FloatingNavBar).
       builder: (context, child) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: Consumer(
           builder: (context, ref, _) {
-            final suppress = ref.watch(suppressGlobalChatProvider);
             final isLoggedIn = ref.watch(isLoggedInForChatProvider);
-            // Mirror the same hMargin formula used by FloatingNavBar.
+            final currentPath = ref.watch(currentRoutePathProvider);
             final t =
                 (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
             final hMargin = 40.0 * t;
+            final showFab = isLoggedIn && !_noFabPaths.contains(currentPath);
             return Stack(
               children: [
                 child!,
-                if (isLoggedIn && !suppress)
+                if (showFab)
                   Positioned(
                     bottom: 24,
                     right: hMargin,

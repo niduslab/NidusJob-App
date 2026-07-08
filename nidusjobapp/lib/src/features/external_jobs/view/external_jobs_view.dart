@@ -67,7 +67,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
       builder: (ctx) => AlertDialog(
         title: const Text('Remove external job'),
         content: Text(
-            'Remove "${job.jobTitle}" at ${job.companyName} from your saved jobs?'),
+            'Do you want to remove "${job.jobTitle}" at ${job.companyName}?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
