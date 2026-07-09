@@ -930,12 +930,16 @@ class _AiResumeCard extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                'Generate AI Tailored Resume',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark,
+                              const Flexible(
+                                child: Text(
+                                  'Generate AI Tailored Resume',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textDark,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -943,12 +947,14 @@ class _AiResumeCard extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          const Text(
                             'Optimized specifically for this job',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF9EA3AE),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1795,12 +1801,16 @@ class _AiCoverCard extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                'Generate with AI',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark,
+                              const Flexible(
+                                child: Text(
+                                  'Generate with AI',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textDark,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -1814,6 +1824,8 @@ class _AiCoverCard extends StatelessWidget {
                               fontSize: 12,
                               color: Color(0xFF9EA3AE),
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1960,12 +1972,16 @@ class _AdditionalInfoField extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text(
-              'Additional Information',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
+            const Flexible(
+              child: Text(
+                'Additional Information',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 6),
@@ -2117,12 +2133,16 @@ class _AiCoverStateContent extends StatelessWidget {
               children: [
                 Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
                 const SizedBox(width: 6),
-                Text(
-                  'AI generated — you may edit before submitting',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.primary.withValues(alpha: 0.8),
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    'AI generated — you may edit before submitting',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.primary.withValues(alpha: 0.8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],

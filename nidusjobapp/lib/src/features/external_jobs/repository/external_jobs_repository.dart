@@ -47,6 +47,36 @@ class ExternalJobsRepository {
     }
   }
 
+  // POST /auth/profile/external-saved-jobs/
+  FutureEither<ExternalJobModel> createExternalJob({
+    required String jobTitle,
+    required String originalJobUrl,
+    required String companyName,
+    String? jobDescription,
+  }) async {
+    try {
+      final resp = await _dio.post(
+        ExternalJobsEndpoints.externalSavedJobs,
+        data: {
+          'job_title': jobTitle,
+          'original_job_url': originalJobUrl,
+          'company_name': companyName,
+          if (jobDescription != null && jobDescription.isNotEmpty)
+            'job_description': jobDescription,
+        },
+      );
+      final body = resp.data;
+      final jobData = body is Map<String, dynamic>
+          ? ((body['data'] as Map<String, dynamic>?) ?? body)
+          : body as Map<String, dynamic>;
+      return right(ExternalJobModel.fromJson(jobData));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // DELETE /auth/profile/external-saved-jobs/{id}/
   FutureEither<void> deleteExternalJob(String id) async {
     try {

@@ -21,6 +21,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
@@ -198,6 +199,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (ctx, _) => const PrivacyPolicyView(),
       ),
       GoRoute(
+        path: ReturnRefundPolicyView.routePath,
+        builder: (ctx, _) => const ReturnRefundPolicyView(),
+      ),
+      GoRoute(
         path: ChangePasswordView.routePath,
         builder: (ctx, _) => const ChangePasswordView(),
       ),
@@ -304,6 +309,7 @@ class _RouterNotifier extends ChangeNotifier {
     HowItWorksView.routePath,
     TermsView.routePath,
     PrivacyPolicyView.routePath,
+    ReturnRefundPolicyView.routePath,
   };
 
   String? redirect(BuildContext context, GoRouterState state) {

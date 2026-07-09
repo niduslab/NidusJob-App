@@ -46,6 +46,25 @@ class _FeedViewState extends ConsumerState<FeedView>
     'QA Engineer', 'Content Writer', 'Business Analyst',
   ];
 
+  // Maps spinner role labels to the Category filter labels used in SearchSheet.
+  static const _categoryFilterMap = {
+    'AI Engineer':       'AI Engineer',
+    'Product Designer':  'Design',
+    'UI/UX Designer':    'Design',
+    'Sales Executive':   'Business',
+    'Web Developer':     'Development',
+    'Designer':          'Design',
+    'Project Manager':   'Business',
+    'Marketing Intern':  'Marketing',
+    'Python Developer':  'Development',
+    'Data Scientist':    'AI',
+    'DevOps Engineer':   'IT & Software',
+    'Mobile Developer':  'Development',
+    'QA Engineer':       'IT & Software',
+    'Content Writer':    'Marketing',
+    'Business Analyst':  'Business',
+  };
+
   final _orbitKey = GlobalKey<SpinnerOrbitState>();
   final _searchBarKey = GlobalKey();
   final _scrollCtrl = ScrollController();
@@ -176,8 +195,10 @@ class _FeedViewState extends ConsumerState<FeedView>
                 key: _orbitKey,
                 size: orbitSize,
                 categories: _categories,
-                onCategorySelected: (cat) =>
-                    SearchSheet.show(context, prefill: cat),
+                onCategorySelected: (cat) => SearchSheet.show(
+                  context,
+                  preselectedCategory: _categoryFilterMap[cat],
+                ),
               ),
             ),
             // ── Bottom fade so chips dissolve into the white card ──

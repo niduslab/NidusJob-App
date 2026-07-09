@@ -7,6 +7,7 @@ import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
@@ -179,6 +180,12 @@ class SettingsView extends ConsumerWidget {
                   icon: Icons.privacy_tip_outlined,
                   label: 'Privacy Policy',
                   onTap: () => context.push(PrivacyPolicyView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.assignment_return_outlined,
+                  label: 'Return & Refund Policy',
+                  onTap: () =>
+                      context.push(ReturnRefundPolicyView.routePath),
                 ),
                 const SizedBox(height: 24),
                 _SectionLabel('Account'),

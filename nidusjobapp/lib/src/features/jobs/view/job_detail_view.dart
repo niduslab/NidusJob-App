@@ -41,6 +41,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   KeyInsightsModel? _keyInsights;
   bool _loadingInsights = false;
   bool _insightsLocked = false;
+  bool _isInsightsOpen = false;
 
   MatchAnalysisModel? _matchAnalysis;
   bool _loadingAnalysis = false;
@@ -53,7 +54,6 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     super.initState();
     _isSaved = widget.job.isSaved;
     _fetchDetail();
-    _loadKeyInsights();
   }
 
   Future<void> _loadKeyInsights() async {
@@ -423,16 +423,22 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                           scoreBreakdown: scoreBreakdown,
                         ),
                       ],
-                      // Key Insights — auto-loaded, shows competition + personal stats
-                      if (_loadingInsights || _keyInsights != null || _insightsLocked) ...[
-                        const SizedBox(height: 24),
-                        _KeyInsightsCard(
-                          isLoading: _loadingInsights,
-                          isLocked: _insightsLocked,
-                          insights: _keyInsights,
-                          onUnlock: () => context.go(PlansView.routePath),
-                        ),
-                      ],
+                      // Key Insights — lazy-loaded on first expand (matches web behaviour)
+                      const SizedBox(height: 24),
+                      _KeyInsightsCard(
+                        isOpen: _isInsightsOpen,
+                        isLoading: _loadingInsights,
+                        isLocked: _insightsLocked,
+                        insights: _keyInsights,
+                        onToggle: () {
+                          final opening = !_isInsightsOpen;
+                          setState(() => _isInsightsOpen = opening);
+                          if (opening && _keyInsights == null && !_loadingInsights && !_insightsLocked) {
+                            _loadKeyInsights();
+                          }
+                        },
+                        onUnlock: () => context.go(PlansView.routePath),
+                      ),
                       // Match Analysis — on-demand AI analysis
                       const SizedBox(height: 24),
                       _MatchAnalysisCard(
@@ -548,21 +554,25 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           ),
         ),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(j.company,
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5)),
-            if (j.location.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(j.location,
-                  style: TextStyle(
-                      fontSize: 14, color: AppColors.grey600)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(j.company,
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5)),
+              if (j.location.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(j.location,
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.grey600,
+                        height: 1.25)),
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );
@@ -988,15 +998,19 @@ class _MatchScorePainter extends CustomPainter {
 // ── Key Insights card ─────────────────────────────────────────────────────────
 
 class _KeyInsightsCard extends StatelessWidget {
+  final bool isOpen;
   final bool isLoading;
   final bool isLocked;
   final KeyInsightsModel? insights;
+  final VoidCallback onToggle;
   final VoidCallback onUnlock;
 
   const _KeyInsightsCard({
+    required this.isOpen,
     required this.isLoading,
     required this.isLocked,
     required this.insights,
+    required this.onToggle,
     required this.onUnlock,
   });
 
@@ -1005,7 +1019,6 @@ class _KeyInsightsCard extends StatelessWidget {
     final hasApplied = insights?.hasApplied ?? false;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -1014,41 +1027,59 @@ class _KeyInsightsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.bar_chart_rounded,
-                  size: 20, color: AppColors.primaryDark),
-              const SizedBox(width: 8),
-              const Text('Key Insights',
-                  style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w600)),
-              if (hasApplied) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.successLight,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text('Applied',
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  const Icon(Icons.bar_chart_rounded,
+                      size: 20, color: AppColors.primaryDark),
+                  const SizedBox(width: 8),
+                  const Text('Key Insights',
                       style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF16A34A))),
-                ),
-              ],
-            ],
+                          fontSize: 17, fontWeight: FontWeight.w600)),
+                  if (hasApplied) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.successLight,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text('Applied',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF16A34A))),
+                    ),
+                  ],
+                  const Spacer(),
+                  AnimatedRotation(
+                    turns: isOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 22, color: AppColors.grey500),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 16),
-          if (isLoading)
-            _buildSkeleton()
-          else if (isLocked)
-            _buildLocked()
-          else if (insights != null)
-            _buildContent(insights!)
-          else
-            const SizedBox.shrink(),
+          if (isOpen) ...[
+            const Divider(height: 1, color: AppColors.grey200),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: isLoading
+                  ? _buildSkeleton()
+                  : isLocked
+                      ? _buildLocked()
+                      : insights != null
+                          ? _buildContent(insights!)
+                          : const SizedBox.shrink(),
+            ),
+          ],
         ],
       ),
     );

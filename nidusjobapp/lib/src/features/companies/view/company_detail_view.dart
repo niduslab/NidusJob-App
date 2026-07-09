@@ -201,7 +201,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                   ),
                   SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                      padding: const EdgeInsets.fromLTRB(24, 48, 24, 60),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.end,

@@ -173,22 +173,33 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
 
 class SearchSheet extends ConsumerStatefulWidget {
   final String? prefill;
+  final String? preselectedCategory;
   final BuildContext outerContext;
 
   const SearchSheet({
     super.key,
     this.prefill,
+    this.preselectedCategory,
     required this.outerContext,
   });
 
-  static void show(BuildContext context, {String? prefill}) {
+  static void show(
+    BuildContext context, {
+    String? prefill,
+    String? preselectedCategory,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (_) => UncontrolledProviderScope(
         container: ProviderScope.containerOf(context),
-        child: SearchSheet(prefill: prefill, outerContext: context),
+        child: SearchSheet(
+          prefill: prefill,
+          preselectedCategory: preselectedCategory,
+          outerContext: context,
+        ),
       ),
     );
   }
@@ -233,6 +244,10 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     _searchCtrl = TextEditingController(text: widget.prefill ?? '');
     _query = widget.prefill ?? '';
     _locationCtrl = TextEditingController();
+    if (widget.preselectedCategory != null) {
+      _category = widget.preselectedCategory!;
+      _filtersOpen = true;
+    }
 
     _searchCtrl.addListener(() {
       final q = _searchCtrl.text;
@@ -323,7 +338,8 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (_, scrollCtrl) {
-        final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+        final sysBar = MediaQuery.viewPaddingOf(context).bottom;
         return Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -559,6 +575,11 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
+                                if (_payRange.isNotEmpty)
+                                  _FilterPill(
+                                      label: _payRange,
+                                      onRemove: () =>
+                                          setState(() => _payRange = '')),
                                 if (_jobType.isNotEmpty)
                                   _FilterPill(
                                       label: _jobType,
@@ -591,7 +612,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                 Expanded(
                   child: SingleChildScrollView(
                     controller: scrollCtrl,
-                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
+                    padding: EdgeInsets.fromLTRB(24, 8, 24, 100 + sysBar),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -614,7 +635,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             ),
           ),
           Positioned(
-            bottom: bottomInset + 16,
+            bottom: bottomInset + sysBar + 16,
             right: 16,
             child: FloatingActionButton.extended(
               heroTag: 'search_show_jobs',
@@ -1021,29 +1042,28 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w500)),
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: onRemove,
-            child:
-                Icon(Icons.close_rounded, size: 14, color: AppColors.grey500),
-          ),
-        ],
+    return GestureDetector(
+      onTap: onRemove,
+      child: Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(width: 4),
+            Icon(Icons.close_rounded, size: 13, color: AppColors.primary),
+          ],
+        ),
       ),
     );
   }
