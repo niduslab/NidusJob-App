@@ -1721,12 +1721,20 @@ class _SkeletonCard extends StatelessWidget {
 
 // ── Hiring Companies (feed section) ──────────────────────────────────────
 
+// Card is square; height is always derived as cardWidth / this ratio — never hardcoded.
+const double _kCompanyCardAspectRatio = 1.0;
+// Card occupies 33% of screen width, giving ~2.5 visible cards on any phone.
+const double _kCompanyCardWidthFraction = 0.33;
+
 class _CompaniesHiringSection extends ConsumerWidget {
   const _CompaniesHiringSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(companiesPreviewProvider);
+    final cardWidth =
+        MediaQuery.sizeOf(context).width * _kCompanyCardWidthFraction;
+    final listHeight = cardWidth / _kCompanyCardAspectRatio;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1760,18 +1768,18 @@ class _CompaniesHiringSection extends ConsumerWidget {
         const SizedBox(height: 16),
         async.when(
           loading: () => SizedBox(
-            height: 120,
+            height: listHeight,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: 5,
-              itemBuilder: (context, index) => _CompanyCardSkeleton(),
+              itemBuilder: (context, index) => const _CompanyCardSkeleton(),
             ),
           ),
           error: (e, s) => const SizedBox.shrink(),
           data: (companies) => companies.isEmpty
               ? const SizedBox.shrink()
               : SizedBox(
-                  height: 120,
+                  height: listHeight,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     clipBehavior: Clip.none,
@@ -1780,6 +1788,7 @@ class _CompaniesHiringSection extends ConsumerWidget {
                       final company = companies[index];
                       return _CompanyFeedCard(
                         company: company,
+                        cardWidth: cardWidth,
                         onTap: () => context.push(
                           CompanyDetailView.routePath,
                           extra: company,
@@ -1796,68 +1805,77 @@ class _CompaniesHiringSection extends ConsumerWidget {
 
 class _CompanyFeedCard extends StatelessWidget {
   final CompanyModel company;
+  final double cardWidth;
   final VoidCallback onTap;
 
-  const _CompanyFeedCard({required this.company, required this.onTap});
+  const _CompanyFeedCard({
+    required this.company,
+    required this.cardWidth,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final logoSize = cardWidth * 0.38;
+
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 125,
-        margin: const EdgeInsets.only(right: 16),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200, width: 1.5),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: company.logoUrl != null
-                    ? Image.network(
-                        company.logoUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (ctx, e, s) => _fallback(company.name),
-                      )
-                    : _fallback(company.name),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              company.name,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (company.openPositions > 0) ...[
-              const SizedBox(height: 2),
-              Text(
-                '${company.openPositions} jobs',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
+      child: AspectRatio(
+        aspectRatio: _kCompanyCardAspectRatio,
+        child: Container(
+          margin: const EdgeInsets.only(right: 16),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.grey.shade200, width: 1.5),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: logoSize,
+                height: logoSize,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: company.logoUrl != null
+                      ? Image.network(
+                          company.logoUrl!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (ctx, e, s) => _fallback(company.name),
+                        )
+                      : _fallback(company.name),
                 ),
               ),
+              const SizedBox(height: 8),
+              Text(
+                company.name,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              if (company.openPositions > 0) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '${company.openPositions} jobs',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1876,15 +1894,19 @@ class _CompanyFeedCard extends StatelessWidget {
 }
 
 class _CompanyCardSkeleton extends StatelessWidget {
+  const _CompanyCardSkeleton();
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 125,
-      margin: const EdgeInsets.only(right: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200, width: 1.5),
+    return AspectRatio(
+      aspectRatio: _kCompanyCardAspectRatio,
+      child: Container(
+        margin: const EdgeInsets.only(right: 16),
+        decoration: BoxDecoration(
+          color: AppColors.grey100,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200, width: 1.5),
+        ),
       ),
     );
   }

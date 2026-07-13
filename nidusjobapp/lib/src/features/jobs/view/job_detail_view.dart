@@ -13,6 +13,8 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
+import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
@@ -582,43 +584,60 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       (j.applicantCount != null && j.applicantCount! > 0);
 
   Widget _buildCompanyRow(JobModel j, String? logoUrl) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-              color: AppColors.grey100, shape: BoxShape.circle),
-          child: ClipOval(
-            child: logoUrl != null
-                ? Image.network(logoUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _logoFallback(j.company))
-                : _logoFallback(j.company),
+    final effectiveSlug = j.companySlug ?? j.companyId?.toString();
+    final canNavigate = effectiveSlug != null;
+    return GestureDetector(
+      onTap: canNavigate
+          ? () => context.push(
+                CompanyDetailView.routePath,
+                extra: CompanyModel(
+                  id: j.companyId ?? 0,
+                  slug: effectiveSlug!,
+                  name: j.company,
+                  logoUrl: logoUrl,
+                ),
+              )
+          : null,
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+                color: AppColors.grey100, shape: BoxShape.circle),
+            child: ClipOval(
+              child: logoUrl != null
+                  ? Image.network(logoUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _logoFallback(j.company))
+                  : _logoFallback(j.company),
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(j.company,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5)),
-              if (j.location.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(j.location,
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.grey600,
-                        height: 1.25)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(j.company,
+                    style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5)),
+                if (j.location.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(j.location,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.grey600,
+                          height: 1.25)),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+          if (canNavigate)
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.grey400),
+        ],
+      ),
     );
   }
 

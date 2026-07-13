@@ -41,5 +41,5 @@ class AppColors {
   static const Color boostedGold2  = Color(0xFFF7EF8A);
   static const Color boostedGold3  = Color(0xFFD2AC47);
   static const Color boostedGold4  = Color(0xFFEDC967);
-  static const Color boostedText   = Color(0xFF6B4E00);
+  static const Color boostedText   = Color(0xFF3E2A00);
 }

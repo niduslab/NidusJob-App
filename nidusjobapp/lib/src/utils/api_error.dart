@@ -102,7 +102,8 @@ class ApiError {
   // e.g. "{'non_field_errors': [ErrorDetail(string='Start date cannot be in the future.', code='invalid')]}"
   // → "Start date cannot be in the future."
   static String? _extractFromPythonRepr(String s) {
-    final match = RegExp(r"ErrorDetail\(string='([^']+)'").firstMatch(s);
+    final match = RegExp(r'ErrorDetail\(string="([^"]+)"').firstMatch(s) ??
+        RegExp(r"ErrorDetail\(string='([^']+)'").firstMatch(s);
     return match?.group(1);
   }
 }

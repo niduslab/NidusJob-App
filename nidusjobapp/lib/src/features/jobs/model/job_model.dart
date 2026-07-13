@@ -3,6 +3,8 @@ class JobModel {
   final String? jobSlug; // used to fetch single job detail
   final String title;
   final String company;
+  final int? companyId;
+  final String? companySlug;
   final String? companyLogoUrl;
   final String location;
   final String? workType; // "On-site" | "Remote" | "Hybrid"
@@ -36,6 +38,8 @@ class JobModel {
     this.jobSlug,
     required this.title,
     required this.company,
+    this.companyId,
+    this.companySlug,
     this.companyLogoUrl,
     required this.location,
     this.workType,
@@ -168,6 +172,8 @@ class JobModel {
       jobSlug: slug,
       title: json['job_title'] as String? ?? '',
       company: json['company_name'] as String? ?? '',
+      companyId: json['company_id'] as int?,
+      companySlug: json['company_slug'] as String?,
       companyLogoUrl: logoUrl,
       location: displayLocation,
       workType: workType,
@@ -247,6 +253,8 @@ class JobModel {
       jobSlug: json['job_slug'] as String?,
       title: json['job_title'] as String? ?? '',
       company: json['company_name'] as String? ?? '',
+      companyId: json['company_id'] as int?,
+      companySlug: json['company_slug'] as String?,
       companyLogoUrl: logoUrl,
       location: displayLocation,
       workType: workType,

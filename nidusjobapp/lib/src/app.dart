@@ -19,6 +19,9 @@ import 'package:talker_flutter/talker_flutter.dart';
 // - messaging pages (have their own chat UI)
 // - the 4 main shell tabs (FloatingNavBar provides the chat FAB there)
 // - job detail (has its own floating Apply button at the same bottom-right position)
+/// Root-level key so snackbars can be shown above any overlay (e.g. modal sheets).
+final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 const _noFabPaths = <String>{
   '/splash', '/onboarding', '/how-it-works',
   '/login', '/signup', '/otp', '/forgot-password', '/reset-password',
@@ -81,6 +84,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
     });
 
     final app = MaterialApp.router(
+      scaffoldMessengerKey: scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       title: 'NidusJob',
       routerConfig: router,

@@ -123,7 +123,6 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
 
   bool get _canProceed {
     if (_step == 0) {
-      if (_resumeChoice == _ResumeChoice.skip) return true;
       if (_resumeChoice == _ResumeChoice.ai) {
         return _aiResumeState == _AiAssetState.done && _aiResumeBytes != null;
       }
@@ -368,6 +367,20 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     });
   }
 
+  void _showOverlayError(String message) {
+    if (!mounted) return;
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _ErrorOverlay(
+        message: message,
+        onRemove: () {
+          if (entry.mounted) entry.remove();
+        },
+      ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(entry);
+  }
+
   Future<void> _submit() async {
     setState(() => _isSubmitting = true);
 
@@ -406,15 +419,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     await result.fold(
       (failure) async {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(failure.message),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: Colors.red.shade600,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        );
+        _showOverlayError(failure.message);
       },
       (applicationId) async {
         // Submit screening answers if the job had questions and we got an ID.
@@ -818,24 +823,10 @@ class _ResumeStep extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Resume is optional — your profile will be used if skipped',
+          'Select or upload a resume to submit your application',
           style: TextStyle(fontSize: 13, color: AppColors.grey500),
         ),
         const SizedBox(height: 20),
-        _OptionCard(
-          selected: resumeChoice == _ResumeChoice.skip,
-          onTap: () => onChoiceChanged(_ResumeChoice.skip),
-          leadingBg: resumeChoice == _ResumeChoice.skip
-              ? AppColors.primary.withValues(alpha: 0.09)
-              : const Color(0xFFF5F7FA),
-          leadingIcon: Icons.person_outline_rounded,
-          leadingIconColor: resumeChoice == _ResumeChoice.skip
-              ? AppColors.primary
-              : AppColors.grey400,
-          title: 'Use My Profile',
-          subtitle: 'Your profile info will be used for this application',
-        ),
-        const SizedBox(height: 12),
         _AiResumeCard(
           selected: resumeChoice == _ResumeChoice.ai,
           aiState: aiState,
@@ -3426,6 +3417,84 @@ class _AiErrorRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ErrorOverlay extends StatefulWidget {
+  final String message;
+  final VoidCallback onRemove;
+
+  const _ErrorOverlay({required this.message, required this.onRemove});
+
+  @override
+  State<_ErrorOverlay> createState() => _ErrorOverlayState();
+}
+
+class _ErrorOverlayState extends State<_ErrorOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 280));
+    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _slide = Tween(begin: const Offset(0, 0.3), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _ctrl.forward();
+    Future.delayed(const Duration(milliseconds: 3500), _dismiss);
+  }
+
+  void _dismiss() {
+    if (!mounted) return;
+    _ctrl.reverse().then((_) => widget.onRemove());
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom + 24;
+    return Positioned(
+      bottom: bottom,
+      left: 16,
+      right: 16,
+      child: FadeTransition(
+        opacity: _opacity,
+        child: SlideTransition(
+          position: _slide,
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.red.shade600,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 10,
+                      offset: Offset(0, 4)),
+                ],
+              ),
+              child: Text(
+                widget.message,
+                style:
+                    const TextStyle(color: Colors.white, fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
