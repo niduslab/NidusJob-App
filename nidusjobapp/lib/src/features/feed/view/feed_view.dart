@@ -1218,11 +1218,11 @@ class _AiNodePainter extends CustomPainter {
 
 // ── Quick actions section ─────────────────────────────────────────────────────
 
-class _QuickActionsSection extends StatelessWidget {
+class _QuickActionsSection extends ConsumerWidget {
   const _QuickActionsSection();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1242,7 +1242,9 @@ class _QuickActionsSection extends StatelessWidget {
             _ActionItem(
               icon: Icons.star_outline_rounded,
               label: 'Suggest\nJobs',
-              onTap: () => context.push(RecommendedJobsView.routePath),
+              onTap: () => context.push(RecommendedJobsView.routePath).then((_) {
+                if (context.mounted) ref.read(recommendedJobsProvider.notifier).refresh();
+              }),
             ),
             _ActionItem(
               icon: Icons.bookmark_border_rounded,
@@ -1333,7 +1335,9 @@ class _RecommendedSection extends ConsumerWidget {
               const Text('Recommended Jobs',
                   style: AppTextStyles.heading2),
               GestureDetector(
-                onTap: () => context.push(RecommendedJobsView.routePath),
+                onTap: () => context.push(RecommendedJobsView.routePath).then((_) {
+                  if (context.mounted) ref.read(recommendedJobsProvider.notifier).refresh();
+                }),
                 child: Text('See All',
                     style: TextStyle(
                         fontSize: 15,
