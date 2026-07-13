@@ -28,6 +28,8 @@ class JobModel {
   bool isSaved;
   bool isApplied;
   bool isAcceptingApplications;
+  final bool isExternalApplication;
+  final String? externalApplicationUrl;
 
   JobModel({
     required this.id,
@@ -59,6 +61,8 @@ class JobModel {
     this.isSaved = false,
     this.isApplied = false,
     this.isAcceptingApplications = true,
+    this.isExternalApplication = false,
+    this.externalApplicationUrl,
   });
 
   String get salaryDisplay {
@@ -177,6 +181,8 @@ class JobModel {
       applicantCount: json['total_applications'] as int?,
       badgeText: badgeText,
       scoreBreakdown: scoreBreakdown,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 
@@ -265,6 +271,8 @@ class JobModel {
       isApplied: (json['is_applied'] as bool?) ?? false,
       isAcceptingApplications:
           (json['is_accepting_applications'] as bool?) ?? true,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 
@@ -300,6 +308,7 @@ class JobModel {
     final isBoosted = json['is_boosted'] as bool? ?? false;
     final badgeText = isBoosted ? 'Boosted' : daysAgo <= 3 ? 'New' : null;
 
+    final appMethod = json['application_method'] as String?;
     return JobModel(
       id: json['job_id'].toString(),
       jobSlug: json['job_slug'] as String?,
@@ -315,8 +324,10 @@ class JobModel {
       badgeText: badgeText,
       isSaved: json['is_saved'] as bool? ?? false,
       isApplied: json['is_applied'] as bool? ?? false,
-      isAcceptingApplications:
-          (json['application_method'] as String?) != 'closed',
+      isAcceptingApplications: appMethod != 'closed',
+      isExternalApplication: appMethod == 'external' ||
+          (json['is_external_application'] as bool? ?? false),
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 
@@ -392,6 +403,8 @@ class JobModel {
       isApplied: json['is_applied'] as bool? ?? false,
       isAcceptingApplications:
           json['is_accepting_applications'] as bool? ?? true,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 
@@ -422,6 +435,8 @@ class JobModel {
       applicantCount: json['applicant_count'] as int?,
       badgeText: json['badge'] as String?,
       isSaved: (json['is_saved'] as bool?) ?? false,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 

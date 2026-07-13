@@ -144,6 +144,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
       backgroundColor: Colors.transparent,
       builder: (_) => _WithdrawConfirmSheet(
         jobTitle: app.jobTitle,
+        status: app.status,
         onConfirm: () => _doWithdraw(app),
       ),
     );
@@ -313,7 +314,11 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
           }
           final item = state.items[i];
           final withdrawable =
-              item.status == 'submitted' || item.status == 'under_review';
+              item.status == 'submitted' ||
+              item.status == 'under_review' ||
+              item.status == 'shortlisted' ||
+              item.status == 'silver_candidate' ||
+              item.status == 'interview_scheduled';
           return _AppCard(
             app: item,
             onTap: () => _openDetail(item),
@@ -1497,9 +1502,14 @@ class _BoostConfirmSheet extends StatelessWidget {
 
 class _WithdrawConfirmSheet extends StatelessWidget {
   final String jobTitle;
+  final String status;
   final VoidCallback onConfirm;
 
-  const _WithdrawConfirmSheet({required this.jobTitle, required this.onConfirm});
+  const _WithdrawConfirmSheet({
+    required this.jobTitle,
+    required this.status,
+    required this.onConfirm,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1545,6 +1555,41 @@ class _WithdrawConfirmSheet extends StatelessWidget {
             style: const TextStyle(
                 fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
           ),
+          if (status == 'shortlisted' ||
+              status == 'silver_candidate' ||
+              status == 'interview_scheduled') ...[
+            const SizedBox(height: 12),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border:
+                    Border.all(color: Colors.orange.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.info_outline_rounded,
+                      size: 15, color: Colors.orange),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      status == 'interview_scheduled'
+                          ? 'You have an upcoming interview scheduled. Withdrawing will cancel it.'
+                          : 'You\'ve been shortlisted — the employer has expressed interest in you.',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.orange,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 28),
           Row(
             children: [

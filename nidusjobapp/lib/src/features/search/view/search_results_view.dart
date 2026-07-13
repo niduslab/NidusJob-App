@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
@@ -342,7 +343,7 @@ class _JobCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // Row 2: time posted + skills
+            // Row 2: time posted + external chip
             Row(
               children: [
                 Icon(Icons.access_time_rounded,
@@ -353,6 +354,10 @@ class _JobCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 12, color: AppColors.grey500),
                 ),
+                if (job.isExternalApplication) ...[
+                  const SizedBox(width: 8),
+                  const ExternalJobChip(),
+                ],
               ],
             ),
             if (job.skills.isNotEmpty) ...[

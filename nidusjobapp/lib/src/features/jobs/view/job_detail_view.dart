@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -499,8 +500,50 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             child: _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
+              isExternal: j.isExternalApplication,
               loading: _applyCheckLoading,
               onApply: () async {
+                // External application — show confirmation then launch browser
+                if (j.isExternalApplication &&
+                    j.externalApplicationUrl != null) {
+                  final proceed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Leaving NidusJob'),
+                      content: Text(
+                        "You're about to apply on ${j.company}'s website. "
+                        "NidusJob won't process or track this application.",
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: Text(
+                            'Continue',
+                            style: TextStyle(color: AppColors.primaryDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (proceed != true || !mounted) return;
+                  final uri = Uri.tryParse(j.externalApplicationUrl!);
+                  if (uri == null) return;
+                  // Fire-and-forget click tracking
+                  JobRepository(dio: ref.read(dioProvider))
+                      .trackExternalLinkClick(j.id, j.externalApplicationUrl!);
+                  if (await canLaunchUrl(uri)) {
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  } else if (context.mounted) {
+                    context.showErrorSnackBar('Could not open the link.');
+                  }
+                  return;
+                }
+
+                // Internal application — existing 3-step sheet flow
                 setState(() => _applyCheckLoading = true);
                 final appRepo = ApplicationsRepository(dio: ref.read(dioProvider));
                 final result = await appRepo.checkIfApplied(widget.job.id);
@@ -776,6 +819,7 @@ class _EduChip extends StatelessWidget {
 class _ApplyButton extends StatelessWidget {
   final bool isApplied;
   final bool isAccepting;
+  final bool isExternal;
   final bool loading;
   final VoidCallback onApply;
 
@@ -783,6 +827,7 @@ class _ApplyButton extends StatelessWidget {
     required this.isApplied,
     required this.isAccepting,
     required this.onApply,
+    this.isExternal = false,
     this.loading = false,
   });
 
@@ -800,6 +845,10 @@ class _ApplyButton extends StatelessWidget {
       bg = AppColors.grey400;
       icon = Icons.block_outlined;
       label = 'Closed';
+    } else if (isExternal) {
+      bg = AppColors.primaryDark;
+      icon = Icons.open_in_new_rounded;
+      label = 'Apply Externally';
     } else {
       bg = AppColors.primaryDark;
       icon = Icons.arrow_forward_rounded;

@@ -315,12 +315,14 @@ class JobRepository {
   }
 
   // POST /jobs/external-links/track-click/
-  Future<void> trackExternalLinkClick(String externalLinkId) async {
+  Future<void> trackExternalLinkClick(String jobId, String externalUrl) async {
     try {
-      await _dio.post(
-        JobEndpoints.trackExternalLink,
-        data: {'external_link_id': externalLinkId},
-      );
+      await _dio.post(JobEndpoints.trackExternalLink, data: {
+        'external_url': externalUrl,
+        'purpose': 'job_application',
+        'job_id': int.tryParse(jobId),
+        'context_data': {'source': 'job_detail_page', 'device': 'mobile'},
+      });
     } catch (_) {
       // Non-critical analytics — swallow errors silently
     }
