@@ -66,14 +66,15 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     if (!mounted) return;
     result.fold(
       (f) {
-        final isLocked = f.message.toLowerCase().contains('permission') ||
-            f.message.toLowerCase().contains('access') ||
-            f.message.toLowerCase().contains('403') ||
-            f.message.toLowerCase().contains('upgrade');
+        final isPermission = f.message.toLowerCase().contains('permission') ||
+            f.message.toLowerCase().contains('plan') ||
+            f.code == '403';
         setState(() {
           _loadingInsights = false;
-          _insightsLocked = isLocked;
+          _insightsLocked = isPermission;
+          if (!isPermission) _isInsightsOpen = false;
         });
+        if (!isPermission) context.showErrorSnackBar(f.message);
       },
       (insights) => setState(() {
         _loadingInsights = false;
@@ -424,7 +425,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                           scoreBreakdown: scoreBreakdown,
                         ),
                       ],
-                      // Key Insights — lazy-loaded on first expand (matches web behaviour)
+                      // Key Insights — lazy-loaded on first expand
                       const SizedBox(height: 24),
                       _KeyInsightsCard(
                         isOpen: _isInsightsOpen,
@@ -438,7 +439,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                             _loadKeyInsights();
                           }
                         },
-                        onUnlock: () => context.go(PlansView.routePath),
+                        onUnlock: () => context.push(PlansView.routePath),
                       ),
                       // Match Analysis — on-demand AI analysis
                       const SizedBox(height: 24),
@@ -1155,11 +1156,10 @@ class _KeyInsightsCard extends StatelessWidget {
   Widget _buildLocked() {
     return Column(
       children: [
-        const Icon(Icons.lock_outline_rounded,
-            size: 28, color: AppColors.grey400),
+        const Icon(Icons.lock_outline_rounded, size: 28, color: AppColors.grey400),
         const SizedBox(height: 8),
         Text(
-          'Subscribe to unlock competition data and see how you rank among applicants.',
+          'Key Insights are not included in your current plan.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: AppColors.grey600),
         ),
@@ -1171,8 +1171,7 @@ class _KeyInsightsCard extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryDark,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               elevation: 0,
             ),
             onPressed: onUnlock,

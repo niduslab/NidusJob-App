@@ -67,7 +67,6 @@ class AuthInterceptor extends Interceptor {
     final status = err.response?.statusCode;
     final detail = (err.response?.data?['detail'] as String?) ?? '';
     return status == 401 ||
-        status == 403 ||
         (status == 500 &&
             detail.contains('Authentication credentials were not provided'));
   }
