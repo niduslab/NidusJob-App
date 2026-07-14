@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -59,8 +60,8 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sendTypingStopped();
     _closeChat();
-    ref.read(wsServiceProvider).setActiveChat(null);
     _wsSub?.cancel();
     _typingClearTimer?.cancel();
     _textCtrl.dispose();
@@ -69,12 +70,19 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   }
 
   // ── App lifecycle (§3.3: background → close_chat, resume → open_chat) ──
+  //
+  // `hidden` is included alongside `paused`/`detached` because on iOS the app
+  // can enter `hidden` (visible but not in the foreground) without going all
+  // the way to `paused` — treating it the same way ensures we stop being
+  // "open" on the server whenever the chat screen isn't actually on-screen.
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+        _sendTypingStopped();
         _closeChat();
       case AppLifecycleState.resumed:
         _openChat();
@@ -116,13 +124,14 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   }
 
   void _openChat() {
-    ref.read(wsServiceProvider)
-      ..setActiveChat(_otherUserId)
-      ..send({'type': 'open_chat', 'chat_with': _otherUserId});
+    if (kDebugMode) debugPrint('[Chat] open_chat → user=$_otherUserId');
+    ref.read(wsServiceProvider).openChat(_otherUserId);
   }
 
-  void _closeChat() =>
-      ref.read(wsServiceProvider).send({'type': 'close_chat', 'chat_with': _otherUserId});
+  void _closeChat() {
+    if (kDebugMode) debugPrint('[Chat] close_chat → user=$_otherUserId');
+    ref.read(wsServiceProvider).closeChat();
+  }
 
   void _markThreadRead() {
     final threadUnread =
@@ -166,8 +175,16 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     final myId = ref.read(authProvider).whenOrNull(data: (u) => u?.id);
     setState(() {
       if (msg.senderId == myId) {
-        _messages.removeWhere(
-            (m) => m.isPending && m.content == msg.content && !m.isFile);
+        // Reconcile the optimistic bubble with the server echo. File sends
+        // are matched by name+size (content is empty), text sends by content.
+        _messages.removeWhere((m) {
+          if (!m.isPending) return false;
+          if (m.isFile != msg.isFile) return false;
+          if (msg.isFile) {
+            return m.fileName == msg.fileName && m.fileSize == msg.fileSize;
+          }
+          return m.content == msg.content;
+        });
       }
       _messages.add(msg);
     });
@@ -196,8 +213,8 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     setState(() => _isTyping = isTyping);
     if (isTyping) {
       if (wasNearBottom) _scrollToBottom();
-      // Safety net: hide the indicator if we never get a "stopped" event.
-      _typingClearTimer = Timer(const Duration(seconds: 4), () {
+      // README §3.4: auto-hide after ~5s without a fresh `true`.
+      _typingClearTimer = Timer(const Duration(seconds: 5), () {
         if (mounted) setState(() => _isTyping = false);
       });
     }
@@ -449,6 +466,15 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
               ),
             ),
             const SizedBox(height: 8),
+            if (msg.messageType == 'text' && msg.content.isNotEmpty)
+              _ContextOption(
+                icon: Icons.content_copy_rounded,
+                label: 'Copy',
+                onTap: () {
+                  Navigator.pop(context);
+                  _copyMessage(msg);
+                },
+              ),
             _ContextOption(
               icon: Icons.reply_rounded,
               label: 'Reply',
@@ -516,6 +542,24 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
         ),
       ),
     );
+  }
+
+  void _copyMessage(ChatMessageModel msg) {
+    Clipboard.setData(ClipboardData(text: msg.content));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Copied to clipboard'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+  }
+
+  void _sendTypingStopped() {
+    ref.read(wsServiceProvider).send({
+      'type': 'typing',
+      'recipient_id': _otherUserId,
+      'is_typing': false,
+    });
   }
 
   void _scrollToBottom({bool animated = true}) {
@@ -1436,7 +1480,9 @@ class _Timestamp extends StatelessWidget {
             Icon(
               message.isPending
                   ? Icons.access_time_rounded
-                  : Icons.done_all_rounded,
+                  : message.isRead
+                      ? Icons.done_all_rounded
+                      : Icons.done_rounded,
               size: 12,
               color: message.isPending
                   ? Colors.white54
@@ -1473,24 +1519,55 @@ class _InputBar extends StatefulWidget {
 }
 
 class _InputBarState extends State<_InputBar> {
-  Timer? _typingTimer;
-  bool _sentTyping = false;
+  // README §3.4 cadence:
+  //   - fire `true` on first keystroke
+  //   - refresh `true` every ~3s while typing continues
+  //   - fire `false` when input is cleared or the user goes idle (~2s)
+  Timer? _idleTimer;
+  Timer? _refreshTimer;
+  bool _isTyping = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    // Catches programmatic clears (e.g. after sending a message).
+    if (widget.controller.text.isEmpty && _isTyping) _stopTyping();
+  }
 
   void _onTextChanged(String value) {
-    if (value.isNotEmpty && !_sentTyping) {
-      _sentTyping = true;
-      widget.onTypingChanged(true);
+    if (value.isEmpty) {
+      _stopTyping();
+      return;
     }
-    _typingTimer?.cancel();
-    _typingTimer = Timer(const Duration(seconds: 2), () {
-      _sentTyping = false;
-      widget.onTypingChanged(false);
-    });
+    if (!_isTyping) {
+      _isTyping = true;
+      widget.onTypingChanged(true);
+      _refreshTimer?.cancel();
+      _refreshTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (_isTyping) widget.onTypingChanged(true);
+      });
+    }
+    _idleTimer?.cancel();
+    _idleTimer = Timer(const Duration(seconds: 2), _stopTyping);
+  }
+
+  void _stopTyping() {
+    _idleTimer?.cancel();
+    _refreshTimer?.cancel();
+    if (!_isTyping) return;
+    _isTyping = false;
+    widget.onTypingChanged(false);
   }
 
   @override
   void dispose() {
-    _typingTimer?.cancel();
+    widget.controller.removeListener(_onControllerChanged);
+    _idleTimer?.cancel();
+    _refreshTimer?.cancel();
     super.dispose();
   }
 

@@ -24,6 +24,13 @@ class WsService {
   // Tracks the currently open chat so open_chat can be re-sent after reconnect.
   int? _activeChatUserId;
 
+  // Holds a chat id whose `close_chat` failed to reach the server (e.g. because
+  // the socket was momentarily disconnected while the user was leaving the
+  // chat screen). Re-flushed on the next successful reconnect so the server
+  // never keeps a stale "chat is open" entry that would auto-mark incoming
+  // messages as read.
+  int? _pendingCloseChatUserId;
+
   static const _maxRetries = 20;
   static const _retryDelay = Duration(seconds: 3);
   static const _pingInterval = Duration(seconds: 30);
@@ -48,14 +55,46 @@ class WsService {
   }
 
   void send(Map<String, dynamic> payload) {
-    try {
-      _channel?.sink.add(jsonEncode(payload));
-    } catch (_) {}
+    _trySend(payload);
   }
 
-  /// Call when entering a chat screen. Re-sent automatically after reconnect.
-  void setActiveChat(int? userId) {
+  /// Returns true if the payload was actually pushed onto the socket. Callers
+  /// that carry read-state intent (open_chat / close_chat) inspect the result
+  /// to decide whether to queue a retry.
+  bool _trySend(Map<String, dynamic> payload) {
+    final ch = _channel;
+    if (ch == null) return false;
+    try {
+      ch.sink.add(jsonEncode(payload));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Enter a chat: remember state and tell the server. Re-sent on reconnect.
+  void openChat(int userId) {
     _activeChatUserId = userId;
+    // If we had a queued close for this same user, entering the chat again
+    // supersedes it — the server will see the fresh open_chat next.
+    if (_pendingCloseChatUserId == userId) {
+      _pendingCloseChatUserId = null;
+    }
+    _trySend({'type': 'open_chat', 'chat_with': userId});
+  }
+
+  /// Leave a chat: clear state and tell the server. If the socket is down at
+  /// this moment, remember the id so the close is re-flushed after reconnect
+  /// — otherwise the server would keep the thread flagged as "open" and
+  /// auto-read every subsequent incoming message.
+  void closeChat() {
+    final previous = _activeChatUserId;
+    _activeChatUserId = null;
+    if (previous == null) return;
+    final ok = _trySend({'type': 'close_chat', 'chat_with': previous});
+    if (!ok) {
+      _pendingCloseChatUserId = previous;
+    }
   }
 
   Future<void> _doConnect() async {
@@ -100,11 +139,32 @@ class WsService {
       _pingTimer?.cancel();
       _pingTimer = Timer.periodic(_pingInterval, (_) => send({'type': 'ping'}));
 
-      // After connect: request fresh counters and re-open active chat if any.
+      // After connect: request fresh counters, flush any dropped close_chat,
+      // and re-open the active chat if any.
+      //
+      // `_activeChatUserId` is cleared on lifecycle paused/detached and on
+      // dispose, so reconnects while backgrounded don't silently restore the
+      // "chat is open" state on the server. `_pendingCloseChatUserId` covers
+      // the opposite direction: if the user left the chat while the socket
+      // was momentarily down, the close_chat that dispose tried to send was
+      // dropped — re-send it now so the server stops auto-marking incoming
+      // messages as read.
       Future.delayed(const Duration(milliseconds: 500), () {
         send({'type': 'get_unread_counts'});
+        final pendingClose = _pendingCloseChatUserId;
+        if (pendingClose != null && pendingClose != _activeChatUserId) {
+          if (kDebugMode) {
+            debugPrint('[WS] flush pending close_chat → user=$pendingClose');
+          }
+          _trySend({'type': 'close_chat', 'chat_with': pendingClose});
+          _pendingCloseChatUserId = null;
+        }
         if (_activeChatUserId != null) {
-          send({'type': 'open_chat', 'chat_with': _activeChatUserId});
+          if (kDebugMode) {
+            debugPrint(
+                '[WS] auto-restore open_chat → user=$_activeChatUserId');
+          }
+          _trySend({'type': 'open_chat', 'chat_with': _activeChatUserId});
         }
       });
 
