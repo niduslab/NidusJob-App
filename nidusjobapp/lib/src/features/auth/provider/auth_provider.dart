@@ -4,6 +4,7 @@ import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dar
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
+import 'package:nidusjob_mobile/src/services/fcm/fcm_service.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,6 +63,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         await _persist(user);
         state = AsyncData(user);
         RevenueCatService.identifyUser(user.id.toString());
+        FcmService.reRegisterToken(ref.read(dioProvider));
         return (error: null, code: null);
       },
     );
@@ -103,6 +105,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         await _persist(user);
         state = AsyncData(user);
         RevenueCatService.identifyUser(user.id.toString());
+        FcmService.reRegisterToken(ref.read(dioProvider));
         return null;
       },
     );

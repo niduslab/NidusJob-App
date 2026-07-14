@@ -21,12 +21,18 @@ class AuthInterceptor extends Interceptor {
       return handler.next(err);
     }
 
+    // Prevent infinite loop: if this request was already retried, give up.
+    if (err.requestOptions.extra['_retried'] == true) {
+      return handler.next(err);
+    }
+
     // Another refresh is already in flight — wait for it, then retry or fail.
     if (_refreshCompleter != null) {
       final success = await _refreshCompleter!.future;
       if (success) {
         try {
-          return handler.resolve(await _dio.fetch(err.requestOptions));
+          final retryOptions = err.requestOptions..extra['_retried'] = true;
+          return handler.resolve(await _dio.fetch(retryOptions));
         } on DioException catch (retryErr) {
           return handler.next(retryErr);
         }
@@ -55,7 +61,9 @@ class AuthInterceptor extends Interceptor {
         _refreshCompleter!.complete(true);
         _refreshCompleter = null;
         try {
-          handler.resolve(await _dio.fetch(err.requestOptions));
+          final retryOptions = err.requestOptions
+            ..extra['_retried'] = true;
+          handler.resolve(await _dio.fetch(retryOptions));
         } on DioException catch (retryErr) {
           handler.next(retryErr);
         }
@@ -72,5 +80,6 @@ class AuthInterceptor extends Interceptor {
   }
 
   bool _isRefreshEndpoint(DioException err) =>
-      err.requestOptions.path.contains('/auth/login/token/refresh/');
+      err.requestOptions.path.contains('/auth/login/token/refresh/') ||
+      err.requestOptions.path.contains('/auth/logout/');
 }

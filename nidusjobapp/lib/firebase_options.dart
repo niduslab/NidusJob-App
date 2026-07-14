@@ -1,10 +1,3 @@
-// GENERATED — Replace this file by running:
-//   dart pub global activate flutterfire_cli
-//   flutterfire configure --project=YOUR_FIREBASE_PROJECT_ID
-//
-// Until then, Firebase features are disabled at runtime (initialization is
-// caught and swallowed so the rest of the app still works).
-
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
@@ -16,29 +9,18 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        return ios;
+        throw UnsupportedError('iOS not configured yet');
       default:
         throw UnsupportedError(
             'Unsupported platform: $defaultTargetPlatform');
     }
   }
 
-  // Replace with values from your Firebase Console (Project settings > Your apps).
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'YOUR_ANDROID_API_KEY',
-    appId: '1:000000000000:android:0000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'YOUR-FIREBASE-PROJECT-ID',
-    storageBucket: 'YOUR-FIREBASE-PROJECT-ID.appspot.com',
-  );
-
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'YOUR_IOS_API_KEY',
-    appId: '1:000000000000:ios:0000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'YOUR-FIREBASE-PROJECT-ID',
-    storageBucket: 'YOUR-FIREBASE-PROJECT-ID.appspot.com',
-    iosClientId: 'YOUR_IOS_CLIENT_ID',
-    iosBundleId: 'com.nidusjob.nidusjob_mobile',
+    apiKey: 'AIzaSyC9OO_XVmsfoVgYuxTpZtNNBG9O8lwZNTg',
+    appId: '1:699441751885:android:b7d43a3f1242f50fd4b904',
+    messagingSenderId: '699441751885',
+    projectId: 'nidusjobapp',
+    storageBucket: 'nidusjobapp.firebasestorage.app',
   );
 }

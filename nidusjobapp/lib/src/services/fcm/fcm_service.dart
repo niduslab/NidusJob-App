@@ -8,7 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/services/fcm/notification_router.dart';
 
-const _kChannelId = 'nidusjob_notifications';
+const _kChannelId = 'default';
 const _kChannelName = 'NidusJob Notifications';
 const _kChannelDesc = 'Job updates, messages, and alerts from NidusJob';
 
@@ -17,7 +17,7 @@ const _kChannelDesc = 'Job updates, messages, and alerts from NidusJob';
 Future<void> registerFcmToken(String token, Dio dio) async {
   try {
     await dio.post(
-      '/auth/push-token/',
+      '/push/devices/register/',
       data: {
         'token': token,
         'platform':
@@ -34,6 +34,15 @@ class FcmService {
 
   static final _localNotifications = FlutterLocalNotificationsPlugin();
   static GlobalKey<NavigatorState>? _navigatorKey;
+  static bool isAvailable = false;
+
+  /// Re-registers the current FCM token with the backend.
+  /// Call after a successful login so the token is stored against the user.
+  static Future<void> reRegisterToken(Dio dio) async {
+    if (!isAvailable) return;
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token != null) await registerFcmToken(token, dio);
+  }
 
   /// Call once from [main] after Firebase.initializeApp().
   static Future<void> initialize({
@@ -46,6 +55,7 @@ class FcmService {
     await _requestPermissions();
     await _setupTokenHandling(dio);
     _setupMessageHandlers();
+    isAvailable = true;
   }
 
   // ── Local notifications ────────────────────────────────────────────────
@@ -127,6 +137,7 @@ class FcmService {
   /// Call after the first frame in [Applications.initState] to handle the
   /// case where the app was launched from a terminated state via a tap.
   static Future<void> handleInitialMessage() async {
+    if (!isAvailable) return;
     final message = await FirebaseMessaging.instance.getInitialMessage();
     if (message == null) return;
     // Brief delay so GoRouter is ready to accept pushes.

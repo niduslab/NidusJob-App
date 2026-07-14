@@ -1,14 +1,13 @@
 {
-  "__INSTRUCTIONS__": "Replace this entire file with the real google-services.json downloaded from your Firebase Console project settings (Project settings > Your apps > Android app > Download google-services.json). The package name must be com.nidusjob.nidusjob_mobile.",
   "project_info": {
-    "project_number": "000000000000",
-    "project_id": "YOUR-FIREBASE-PROJECT-ID",
-    "storage_bucket": "YOUR-FIREBASE-PROJECT-ID.appspot.com"
+    "project_number": "699441751885",
+    "project_id": "nidusjobapp",
+    "storage_bucket": "nidusjobapp.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+        "mobilesdk_app_id": "1:699441751885:android:b7d43a3f1242f50fd4b904",
         "android_client_info": {
           "package_name": "com.nidusjob.nidusjob_mobile"
         }
@@ -16,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "YOUR_ANDROID_API_KEY"
+          "current_key": "AIzaSyC9OO_XVmsfoVgYuxTpZtNNBG9O8lwZNTg"
         }
       ],
       "services": {

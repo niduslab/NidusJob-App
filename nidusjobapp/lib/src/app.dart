@@ -57,8 +57,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
         );
       }
 
-      // FCM disabled — uncomment when Firebase is configured:
-      // await FcmService.handleInitialMessage();
+      await FcmService.handleInitialMessage();
     });
   }
 
