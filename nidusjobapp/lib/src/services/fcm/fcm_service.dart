@@ -5,7 +5,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
+import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/services/fcm/notification_router.dart';
 
 const _kChannelId = 'default';
@@ -150,6 +155,35 @@ class FcmService {
   static void _navigate(Map<String, dynamic> data) {
     final context = _navigatorKey?.currentContext;
     if (context == null) return;
+
+    // Chat message FCM: deep-link directly to the conversation thread if we
+    // can find the ConversationModel; otherwise fall back to the messages list.
+    if (data['type'] == 'chat_message') {
+      final senderId = int.tryParse(data['sender_id']?.toString() ?? '');
+      if (senderId != null) {
+        try {
+          final container = ProviderScope.containerOf(context);
+          final conversations = container
+              .read(conversationsProvider)
+              .whenOrNull(data: (list) => list);
+          ConversationModel? conv;
+          if (conversations != null) {
+            conv = conversations.firstWhere(
+              (c) => c.userId == senderId,
+              orElse: () => throw StateError('not found'),
+            );
+          }
+          if (conv != null) {
+            GoRouter.of(context)
+                .push(ChatThreadView.routePath, extra: conv);
+            return;
+          }
+        } catch (_) {}
+      }
+      GoRouter.of(context).push(MessagesView.routePath);
+      return;
+    }
+
     final route = NotificationRouter.routeFor(data);
     GoRouter.of(context).push(route);
   }

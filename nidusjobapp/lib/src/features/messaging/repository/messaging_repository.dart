@@ -68,4 +68,21 @@ class MessagingRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  FutureEither<List<ChatMessageModel>> getPinnedMessages(
+      int otherUserId) async {
+    try {
+      final resp =
+          await _dio.get(MessagingEndpoints.pinned(otherUserId));
+      final list = (resp.data['data'] as List<dynamic>? ?? [])
+          .map((e) =>
+              ChatMessageModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return right(list);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

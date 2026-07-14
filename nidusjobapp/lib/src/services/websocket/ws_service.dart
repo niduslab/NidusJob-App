@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -18,9 +19,14 @@ class WsService {
   PersistCookieJar? _cookieJar;
   bool _active = false;
   int _retryCount = 0;
+  Timer? _pingTimer;
+
+  // Tracks the currently open chat so open_chat can be re-sent after reconnect.
+  int? _activeChatUserId;
 
   static const _maxRetries = 20;
   static const _retryDelay = Duration(seconds: 3);
+  static const _pingInterval = Duration(seconds: 30);
 
   Stream<Map<String, dynamic>> get events => _controller.stream;
   bool get isConnected => _channel != null;
@@ -35,6 +41,8 @@ class WsService {
 
   void disconnect() {
     _active = false;
+    _pingTimer?.cancel();
+    _pingTimer = null;
     _channel?.sink.close();
     _channel = null;
   }
@@ -45,19 +53,34 @@ class WsService {
     } catch (_) {}
   }
 
+  /// Call when entering a chat screen. Re-sent automatically after reconnect.
+  void setActiveChat(int? userId) {
+    _activeChatUserId = userId;
+  }
+
   Future<void> _doConnect() async {
     if (!_active) return;
     final wsBase =
         dotenv.env['WS_BASE_URL'] ?? 'wss://backend.nidusjob.com';
-    final wsUri = Uri.parse('$wsBase/ws/nidusjob/');
 
-    // Derive the https: equivalent so the cookie jar can look up the right domain.
     final httpBase =
         wsBase.replaceFirst('wss://', 'https://').replaceFirst('ws://', 'http://');
 
     try {
       final cookies =
           await _cookieJar!.loadForRequest(Uri.parse(httpBase));
+
+      // README §1: prefer ?token= query param (Flutter-recommended), fall back
+      // to Cookie header so the connection works even if the cookie name differs.
+      final accessToken = cookies
+          .where((c) => c.name == 'nidus_access')
+          .map((c) => c.value)
+          .firstOrNull;
+
+      final wsUri = Uri.parse('$wsBase/ws/nidusjob/').replace(
+        queryParameters: accessToken != null ? {'token': accessToken} : null,
+      );
+
       final cookieHeader =
           cookies.map((c) => '${c.name}=${c.value}').join('; ');
 
@@ -73,6 +96,18 @@ class WsService {
         onError: (_) => _onDisconnected(),
         cancelOnError: true,
       );
+
+      _pingTimer?.cancel();
+      _pingTimer = Timer.periodic(_pingInterval, (_) => send({'type': 'ping'}));
+
+      // After connect: request fresh counters and re-open active chat if any.
+      Future.delayed(const Duration(milliseconds: 500), () {
+        send({'type': 'get_unread_counts'});
+        if (_activeChatUserId != null) {
+          send({'type': 'open_chat', 'chat_with': _activeChatUserId});
+        }
+      });
+
       if (kDebugMode) debugPrint('[WS] Connected to $wsUri');
     } catch (e) {
       if (kDebugMode) debugPrint('[WS] Connect failed: $e');
@@ -89,8 +124,19 @@ class WsService {
   }
 
   void _onDisconnected() {
+    final closeCode = _channel?.closeCode;
+    _pingTimer?.cancel();
+    _pingTimer = null;
     _channel = null;
-    if (kDebugMode) debugPrint('[WS] Disconnected');
+
+    if (kDebugMode) debugPrint('[WS] Disconnected (code: $closeCode)');
+
+    if (closeCode == 4001) {
+      // Auth failure — signal provider to refresh the token.
+      _controller.add({'type': 'ws_auth_error'});
+      return; // Do not retry blindly; the provider will reconnect after refresh.
+    }
+
     _scheduleReconnect();
   }
 
@@ -122,6 +168,21 @@ final wsServiceProvider = Provider<WsService>((ref) {
   if (authState.whenOrNull(data: (u) => u) != null) {
     service.connect(ref.read(cookieJarProvider));
   }
+
+  // Handle 4001 auth errors: refresh token then reconnect.
+  service.events.listen((event) {
+    if (event['type'] == 'ws_auth_error') {
+      final cookieJar = ref.read(cookieJarProvider);
+      AuthRepository(dio: ref.read(dioProvider), cookieJar: cookieJar)
+          .refreshAccessToken()
+          .then((_) {
+        if (ref.read(authProvider).whenOrNull(data: (u) => u) != null) {
+          service._active = false; // allow re-entry into connect()
+          service.connect(cookieJar);
+        }
+      });
+    }
+  });
 
   ref.onDispose(service.disconnect);
   return service;

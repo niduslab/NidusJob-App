@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/repository/messaging_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
@@ -56,14 +58,72 @@ class ConversationsNotifier
     final repo = MessagingRepository(dio: ref.read(dioProvider));
     final result = await repo.getConversations();
     state = result.fold(
-      (f) => AsyncValue.error(f.message, StackTrace.empty),
-      AsyncValue.data,
+      (f) {
+        if (kDebugMode) debugPrint('[Conversations] fetch failed: ${f.message}');
+        return AsyncValue.error(f.message, StackTrace.empty);
+      },
+      (list) {
+        if (kDebugMode) {
+          debugPrint('[Conversations] fetch ok — ${list.length} items: '
+              '${list.map((c) => '${c.userId}(${c.userFullName})').join(', ')}');
+        }
+        return AsyncValue.data(list);
+      },
     );
   }
 
   void _listenWs() {
     ref.read(wsServiceProvider).events.listen((event) {
-      if (event['type'] == 'chat_message') _fetch();
+      if (event['type'] != 'chat_message') return;
+      final msgData = event['message'] as Map<String, dynamic>?;
+      if (msgData == null) return;
+
+      // thread_user_id is the "other user" in the conversation.
+      // Accept int or numeric-string just in case backend serialization differs.
+      final threadUserIdRaw = event['thread_user_id'];
+      final threadUserId = threadUserIdRaw is int
+          ? threadUserIdRaw
+          : int.tryParse(threadUserIdRaw?.toString() ?? '');
+      if (threadUserId == null) return;
+
+      // Only update when we have loaded data. If we're loading/errored,
+      // the in-progress/next fetch will pick this up.
+      final current = state;
+      if (current is! AsyncData<List<ConversationModel>>) return;
+      final list = current.value;
+
+      final idx = list.indexWhere((c) => c.userId == threadUserId);
+      if (idx == -1) {
+        // Unknown partner — need a full refresh to pull them in.
+        _fetch();
+        return;
+      }
+
+      final threadUnread = (event['thread_unread_count'] as int?) ?? 0;
+      final messageType = (msgData['message_type'] as String?) ?? 'text';
+      final content = (msgData['content'] as String?) ?? '';
+      final fileName = msgData['file_name'] as String?;
+      final timestampStr = (msgData['timestamp'] as String?) ?? '';
+      final timestamp = DateTime.tryParse(timestampStr) ?? DateTime.now();
+      final myId =
+          ref.read(authProvider).whenOrNull(data: (u) => u?.id);
+      final senderId = msgData['sender_id'] as int?;
+
+      final lastMessage =
+          messageType == 'file' ? 'File: ${fileName ?? ''}' : content;
+      final newUnread =
+          senderId == myId ? list[idx].unreadCount : threadUnread;
+
+      final updated = list[idx].copyWith(
+        lastMessage: lastMessage,
+        lastMessageTime: timestamp,
+        unreadCount: newUnread,
+      );
+
+      state = AsyncValue.data([
+        updated,
+        ...list.where((c) => c.userId != threadUserId),
+      ]);
     });
   }
 

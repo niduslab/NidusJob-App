@@ -16,7 +16,8 @@ class NotificationUnreadNotifier extends Notifier<int> {
 
   void _listenWs() {
     ref.read(wsServiceProvider).events.listen((event) {
-      if (event['type'] == 'notification') state++;
+      final t = event['type'] as String? ?? '';
+      if (t == 'notification' || t == 'send_notification') state++;
     });
   }
 
@@ -101,8 +102,11 @@ class NotificationListNotifier extends Notifier<NotificationListState> {
 
   void _listenWs() {
     ref.read(wsServiceProvider).events.listen((event) {
-      if (event['type'] != 'notification') return;
-      final data = event['data'] as Map<String, dynamic>?;
+      final t = event['type'] as String? ?? '';
+      if (t != 'notification' && t != 'send_notification') return;
+      // Backend may send 'data' (existing) or 'notification_data' (README spec).
+      final data = (event['data'] ?? event['notification_data'])
+          as Map<String, dynamic>?;
       if (data == null) return;
       final notif = NotificationModel.fromJson(data);
       state = state.copyWith(
