@@ -27,6 +27,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
   bool _isPasswordVisible = false;
   bool _loading = false;
   bool _googleLoading = false;
+  bool _linkedInLoading = false;
 
   void _onFocusChange(FocusNode node, TextEditingController controller) {
     if (node.hasFocus && controller.text.isNotEmpty) {
@@ -98,6 +99,15 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final error = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
     setState(() => _googleLoading = false);
+    if (error != null) messenger.showErrorSnackBar(error);
+  }
+
+  Future<void> _loginWithLinkedIn() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _linkedInLoading = true);
+    final error = await ref.read(authProvider.notifier).loginWithLinkedIn();
+    if (!mounted) return;
+    setState(() => _linkedInLoading = false);
     if (error != null) messenger.showErrorSnackBar(error);
   }
 
@@ -293,6 +303,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     child: _SocialButton(
                       label: 'LinkedIn',
                       icon: Icons.business_center_outlined,
+                      loading: _linkedInLoading,
+                      onTap: _linkedInLoading ? null : _loginWithLinkedIn,
                     ),
                   ),
                 ],

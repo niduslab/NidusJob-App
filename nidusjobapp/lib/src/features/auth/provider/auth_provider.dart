@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
+import 'package:nidusjob_mobile/src/features/auth/service/linkedin_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
 import 'package:nidusjob_mobile/src/services/fcm/fcm_service.dart';
@@ -92,6 +93,39 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
 
     state = const AsyncLoading();
     final authResult = await _repo.socialLogin(code: result.code!);
+    return authResult.fold(
+      (failure) {
+        state = const AsyncData(null);
+        return failure.message;
+      },
+      (user) async {
+        if (user.userType == 'employer') {
+          state = const AsyncData(null);
+          return LocalErrors.employerNotSupported;
+        }
+        await _persist(user);
+        state = AsyncData(user);
+        RevenueCatService.identifyUser(user.id.toString());
+        FcmService.reRegisterToken(ref.read(dioProvider));
+        return null;
+      },
+    );
+  }
+
+  /// Triggers LinkedIn OAuth via a Custom Tab / ASWebAuthenticationSession,
+  /// captures the code from the app deep link, exchanges it with the backend,
+  /// and sets auth state on success.
+  /// Returns null on success or cancel, error message string on failure.
+  Future<String?> loginWithLinkedIn() async {
+    final result = await LinkedInAuthService.signIn();
+    if (result.cancelled) return null;
+    if (result.error != null) return result.error;
+
+    state = const AsyncLoading();
+    final authResult = await _repo.socialLogin(
+      code: result.code!,
+      provider: 'linkedin',
+    );
     return authResult.fold(
       (failure) {
         state = const AsyncData(null);

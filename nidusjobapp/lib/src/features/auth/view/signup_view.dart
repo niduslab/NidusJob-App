@@ -41,6 +41,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
   bool _agreed = false;
   bool _loading = false;
   bool _googleLoading = false;
+  bool _linkedInLoading = false;
 
   Country _selectedCountry = Country(
     phoneCode: '880',
@@ -157,6 +158,14 @@ class _SignupViewState extends ConsumerState<SignupView> {
     final error = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
     setState(() => _googleLoading = false);
+    if (error != null) context.showErrorSnackBar(error);
+  }
+
+  Future<void> _loginWithLinkedIn() async {
+    setState(() => _linkedInLoading = true);
+    final error = await ref.read(authProvider.notifier).loginWithLinkedIn();
+    if (!mounted) return;
+    setState(() => _linkedInLoading = false);
     if (error != null) context.showErrorSnackBar(error);
   }
 
@@ -454,6 +463,8 @@ class _SignupViewState extends ConsumerState<SignupView> {
                     child: _SocialButton(
                       label: 'LinkedIn',
                       icon: Icons.business_center_outlined,
+                      loading: _linkedInLoading,
+                      onTap: _linkedInLoading ? null : _loginWithLinkedIn,
                     ),
                   ),
                 ],
