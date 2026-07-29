@@ -93,7 +93,13 @@ class _FeedViewState extends ConsumerState<FeedView>
     );
     _scrollCtrl.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(notificationListProvider.notifier).refresh();
+      if (!mounted) return;
+      ref.read(notificationListProvider.notifier).refresh();
+      // subscriptionProvider is a non-autoDispose singleton (fetched once per
+      // session). Refetch on every dashboard open so a plan bought moments
+      // earlier — which may have activated server-side just after the one-shot
+      // post-purchase refresh — shows the correct tier instead of the stale one.
+      ref.read(subscriptionProvider.notifier).refresh();
     });
   }
 
