@@ -504,11 +504,18 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
               isExternal: j.isExternalApplication,
-              loading: _applyCheckLoading,
+              loading: _applyCheckLoading || (_loadingDetail && j.isExternalApplication),
               onApply: () async {
-                // External application — show confirmation then launch browser
-                if (j.isExternalApplication &&
-                    j.externalApplicationUrl != null) {
+                // External application — never fall through to the internal
+                // apply flow for these, even if the detail fetch (which
+                // carries the real external_application_url) hasn't
+                // resolved yet or failed.
+                if (j.isExternalApplication) {
+                  if (j.externalApplicationUrl == null) {
+                    context.showErrorSnackBar(
+                        'Could not load the application link. Please try again.');
+                    return;
+                  }
                   final proceed = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(

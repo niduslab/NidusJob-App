@@ -163,9 +163,16 @@ class JobModel {
     final jobId = json['job_id'].toString();
     final slug = _buildSlug(
       json['job_title'] as String? ?? '',
-      city,
+      city.isNotEmpty ? city : (country.isNotEmpty ? country : rawLocation),
       jobId,
     );
+
+    // This endpoint does not return `is_external_application` — derive it
+    // from `application_method` (same field the detail/search endpoints use).
+    final appMethod = json['application_method'] as String?;
+    final isExternal = appMethod == 'external' ||
+        appMethod == 'external_email' ||
+        (json['is_external_application'] as bool? ?? false);
 
     return JobModel(
       id: jobId,
@@ -187,7 +194,7 @@ class JobModel {
       applicantCount: json['total_applications'] as int?,
       badgeText: badgeText,
       scoreBreakdown: scoreBreakdown,
-      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      isExternalApplication: isExternal,
       externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
@@ -483,13 +490,28 @@ class JobModel {
     return '$min–$max Years';
   }
 
-  // Mirrors Django slugify: lowercase, spaces→hyphens, remove non-alnum-hyphen
-  static String _buildSlug(String title, String city, String id) {
-    String slugify(String s) => s
-        .toLowerCase()
-        .replaceAll(' ', '-')
-        .replaceAll(RegExp(r'[^a-z0-9-]'), '');
-    return '${slugify(title)}-${slugify(city)}-$id';
+  // Mirrors backend JobPost._slug_base(): slugify("$title-$location")[:180]-$id
+  // Combining title+location BEFORE slugifying (rather than slugifying each
+  // part separately) matters so consecutive hyphens/whitespace collapse the
+  // same way Django's slugify does — otherwise the slug this builds won't
+  // match the job's real slug and GET /jobs/posts/{slug}/ 404s.
+  static String _buildSlug(String title, String location, String id) {
+    final raw = [title, location].where((s) => s.isNotEmpty).join('-');
+    var base = _slugify(raw);
+    if (base.length > 180) base = base.substring(0, 180);
+    if (base.isEmpty) base = 'job';
+    return '$base-$id';
+  }
+
+  // Mirrors Django's django.utils.text.slugify (ascii path):
+  // lowercase, strip chars that aren't word chars/whitespace/hyphen,
+  // collapse whitespace/hyphen runs to a single hyphen, trim edges.
+  static String _slugify(String s) {
+    var v = s.toLowerCase();
+    v = v.replaceAll(RegExp(r'[^a-z0-9\s_-]'), '');
+    v = v.replaceAll(RegExp(r'[-\s]+'), '-');
+    v = v.replaceAll(RegExp(r'^[-_]+|[-_]+$'), '');
+    return v;
   }
 
   static String _stripHtml(String html) {

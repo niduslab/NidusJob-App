@@ -199,6 +199,7 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView>
             job: job,
             onTap: () => context.push(JobDetailView.routePath, extra: job),
             onSave: () => _onSave(job.id),
+            showExternalBadge: false,
           );
         },
       ),

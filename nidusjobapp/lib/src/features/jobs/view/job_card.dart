@@ -7,6 +7,7 @@ class JobCard extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onSave;
   final bool showFollow;
+  final bool showExternalBadge;
 
   const JobCard({
     super.key,
@@ -14,6 +15,7 @@ class JobCard extends StatefulWidget {
     required this.onTap,
     required this.onSave,
     this.showFollow = true,
+    this.showExternalBadge = true,
   });
 
   @override
@@ -188,7 +190,8 @@ class _JobCardState extends State<JobCard> {
                 JobTypeChip.jobType(widget.job.jobType),
                 if (widget.job.experienceLevel != null)
                   JobTypeChip.neutral(widget.job.experienceLevel!),
-                if (widget.job.isExternalApplication) const ExternalJobChip(),
+                if (widget.showExternalBadge && widget.job.isExternalApplication)
+                  const ExternalJobChip(),
               ],
             ),
 
