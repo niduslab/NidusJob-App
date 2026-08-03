@@ -599,7 +599,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                 CompanyDetailView.routePath,
                 extra: CompanyModel(
                   id: j.companyId ?? 0,
-                  slug: effectiveSlug!,
+                  slug: effectiveSlug,
                   name: j.company,
                   logoUrl: logoUrl,
                 ),

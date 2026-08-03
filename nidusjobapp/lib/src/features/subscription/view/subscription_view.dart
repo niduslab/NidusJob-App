@@ -64,6 +64,16 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
         // ── Plan Card ────────────────────────────────────────────────────
         if (sub != null) ...[
           _PlanCard(sub: sub),
+          if (sub.scheduledPlan != null) ...[
+            const SizedBox(height: 12),
+            _ScheduledDowngradeBanner(
+              targetName: sub.scheduledPlan!.tierDisplay.isNotEmpty
+                  ? sub.scheduledPlan!.tierDisplay
+                  : sub.scheduledPlan!.tier,
+              effectiveDate: sub.endDate,
+              onCancel: _cancelScheduledDowngrade,
+            ),
+          ],
           if (sub.isActive && !sub.isInGracePeriod) ...[
             const SizedBox(height: 8),
             _CancelSubscriptionButton(
@@ -90,6 +100,16 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
         _SectionLabel('Credits'),
         _CreditsGrid(credits: model.credits),
       ],
+    );
+  }
+
+  Future<void> _cancelScheduledDowngrade() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final err =
+        await ref.read(subscriptionProvider.notifier).cancelDowngrade();
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(content: Text(err ?? 'Scheduled downgrade cancelled')),
     );
   }
 
@@ -244,7 +264,7 @@ class _PlanCard extends StatelessWidget {
                   label: 'Amount Paid',
                   value: (double.tryParse(sub.amountPaid) ?? 0) == 0
                       ? 'Free'
-                      : '\$${sub.amountPaid}'),
+                      : '৳${sub.amountPaid}'),
             ],
           ),
         ],
@@ -572,6 +592,69 @@ class _UpgradeBannerCard extends StatelessWidget {
         'quarterly' => 'qtr',
         _ => cycle,
       };
+}
+
+// ── Scheduled Downgrade Banner ────────────────────────────────────────────────
+
+class _ScheduledDowngradeBanner extends StatelessWidget {
+  final String targetName;
+  final DateTime effectiveDate;
+  final VoidCallback onCancel;
+  const _ScheduledDowngradeBanner({
+    required this.targetName,
+    required this.effectiveDate,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.schedule_rounded,
+              size: 22, color: Colors.orange.shade800),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Downgrade to $targetName scheduled',
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.black87),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Takes effect ${_fmtDate(effectiveDate)}. You keep your current plan until then.',
+                  style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            child: Text('Cancel',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.orange.shade900)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ── Credits Grid ──────────────────────────────────────────────────────────────

@@ -18,6 +18,8 @@ import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/cv_scan/model/parsed_cv.dart';
+import 'package:nidusjob_mobile/src/features/cv_scan/view/cv_scan_flow.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
@@ -27,7 +29,10 @@ import 'package:nidusjob_mobile/src/features/companies/view/following_companies_
 import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/utils/cv_text_check.dart';
+import 'package:nidusjob_mobile/src/utils/quill_html.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/validators.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
@@ -191,7 +196,22 @@ class ProfileView extends ConsumerWidget {
                     profile.asData?.value?.oneClickProfileCreationDone ?? false,
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+
+              // ── Scan printed CV with camera ── (disabled, keep code for later)
+              // Padding(
+              //   padding: const EdgeInsets.symmetric(horizontal: 16),
+              //   child: OutlinedButton.icon(
+              //     onPressed: () => context.push(CvScanFlow.routePath),
+              //     icon: const Icon(Icons.document_scanner_outlined),
+              //     label: const Text('Scan printed CV with camera'),
+              //     style: OutlinedButton.styleFrom(
+              //       minimumSize: const Size.fromHeight(48),
+              //     ),
+              //   ),
+              // ),
+
+              // const SizedBox(height: 8),
 
               // ── About Section ──
               _AboutSection(
@@ -294,7 +314,7 @@ class _AboutSection extends ConsumerWidget {
           ? [
               _ItemRow(
                 icon: Icons.person_outline,
-                content: Text(
+                content: _QuillHtmlPreview(
                   summary!,
                   style: TextStyle(fontSize: 14, color: AppColors.grey700, height: 1.5),
                 ),
@@ -331,10 +351,7 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
   void initState() {
     super.initState();
     _ctrl = quill.QuillController.basic();
-    final existing = widget.existing;
-    if (existing != null && existing.isNotEmpty) {
-      _ctrl.document = quill.Document()..insert(0, existing);
-    }
+    _ctrl.document = QuillHtml.documentFromSaved(widget.existing);
   }
 
   @override
@@ -344,10 +361,10 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
   }
 
   Future<void> _save() async {
-    final text = _ctrl.document.toPlainText().trim();
-    if (text.isEmpty) return;
+    if (_ctrl.document.toPlainText().trim().isEmpty) return;
+    final html = QuillHtml.htmlFromDocument(_ctrl.document);
     setState(() { _loading = true; _error = null; });
-    final err = await ref.read(profileProvider.notifier).updateAbout(text);
+    final err = await ref.read(profileProvider.notifier).updateAbout(html);
     if (!mounted) return;
     if (err != null) {
       setState(() { _loading = false; _error = err; });
@@ -409,7 +426,7 @@ class _WorkExperienceSection extends ConsumerWidget {
                     ),
                     if (e.description != null && e.description!.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(e.description!,
+                      _QuillHtmlPreview(e.description!,
                           style: TextStyle(
                               fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
@@ -457,9 +474,7 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     _titleCtrl = TextEditingController(text: e?.jobTitle ?? '');
     _companyCtrl = TextEditingController(text: e?.companyName ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.description != null && e!.description!.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.description!);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.description);
     _employmentType = e?.employmentType;
     _isCurrent = e?.isCurrent ?? false;
     if (e?.startDate != null) _startDate = DateTime.tryParse(e!.startDate);
@@ -504,7 +519,7 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
     final endStr = _isCurrent ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
     final descText = _descCtrl.document.toPlainText().trim();
-    final desc = descText.isEmpty ? null : descText;
+    final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -644,7 +659,7 @@ class _EducationSection extends ConsumerWidget {
                     ),
                     if (e.description != null && e.description!.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(e.description!,
+                      _QuillHtmlPreview(e.description!,
                           style: TextStyle(
                               fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
@@ -694,9 +709,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
     _schoolCtrl = TextEditingController(text: e?.institutionName ?? '');
     _gradeCtrl = TextEditingController(text: e?.grade ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.description != null && e!.description!.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.description!);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.description);
     _degree = e?.degree;
     _selectedMajor = e?.major;
     _isCurrent = e?.isCurrent ?? false;
@@ -740,7 +753,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
     final endStr = _isCurrent ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
     final grade = _gradeCtrl.text.trim().isEmpty ? null : _gradeCtrl.text.trim();
     final descText = _descCtrl.document.toPlainText().trim();
-    final desc = descText.isEmpty ? null : descText;
+    final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -1549,7 +1562,7 @@ class _ProjectsSection extends ConsumerWidget {
                               fontStyle: FontStyle.italic)),
                     ],
                     const SizedBox(height: 4),
-                    Text(e.projectDescription,
+                    _QuillHtmlPreview(e.projectDescription,
                         style: TextStyle(
                             fontSize: 12, color: AppColors.grey700, height: 1.4)),
                   ],
@@ -1596,9 +1609,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.projectName ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.projectDescription != null && e!.projectDescription.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.projectDescription);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.projectDescription);
     _urlCtrl = TextEditingController(text: e?.projectUrl ?? '');
     _githubCtrl = TextEditingController(text: e?.githubUrl ?? '');
     _techInputCtrl = TextEditingController();
@@ -1639,8 +1650,8 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    final desc = _descCtrl.document.toPlainText().trim();
-    if (name.isEmpty || desc.isEmpty) {
+    final descPlain = _descCtrl.document.toPlainText().trim();
+    if (name.isEmpty || descPlain.isEmpty) {
       setState(() => _error = 'Name and description are required');
       return;
     }
@@ -1660,6 +1671,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
     setState(() { _loading = true; _error = null; });
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
     final endStr = _isOngoing ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
+    final desc = QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -1908,6 +1920,11 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       setState(() => _error = 'Enter expiration date or check "Does not expire"');
       return;
     }
+    final credUrl = _credUrlCtrl.text.trim();
+    if (credUrl.isNotEmpty && !Validators.isValidUrl(credUrl)) {
+      setState(() => _error = 'Enter a valid URL (including http:// or https://)');
+      return;
+    }
 
     setState(() { _loading = true; _error = null; });
     final issueStr = DateFormat('yyyy-MM-dd').format(_issueDate!);
@@ -1980,6 +1997,43 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
           const SizedBox(height: 12),
           TextField(controller: _credUrlCtrl, decoration: _inputDec('Credential URL (optional)')),
         ],
+      ),
+    );
+  }
+}
+
+/// Read-only rendering of a saved description field (About/summary, work
+/// experience, education, project). These are now stored as HTML — this
+/// renders that formatting instead of showing raw text/tags.
+class _QuillHtmlPreview extends StatelessWidget {
+  final String value;
+  final TextStyle style;
+
+  const _QuillHtmlPreview(this.value, {required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = quill.QuillController(
+      document: QuillHtml.documentFromSaved(value),
+      selection: const TextSelection.collapsed(offset: 0),
+      readOnly: true,
+    );
+    final paragraphStyle = quill.DefaultTextBlockStyle(
+      style,
+      quill.HorizontalSpacing.zero,
+      quill.VerticalSpacing.zero,
+      quill.VerticalSpacing.zero,
+      null,
+    );
+    return IgnorePointer(
+      child: quill.QuillEditor.basic(
+        controller: controller,
+        config: quill.QuillEditorConfig(
+          padding: EdgeInsets.zero,
+          showCursor: false,
+          scrollable: false,
+          customStyles: quill.DefaultStyles(paragraph: paragraphStyle),
+        ),
       ),
     );
   }
@@ -2261,6 +2315,7 @@ class _AIResumeBannerSectionState
     extends ConsumerState<_AIResumeBannerSection> {
   bool _expanded = false;
   bool _parsing = false;
+  bool _checkingFile = false;
   String? _selectedFileName;
   String? _selectedFilePath;
 
@@ -2285,9 +2340,28 @@ class _AIResumeBannerSectionState
       return;
     }
 
+    final path = result.files.single.path!;
+    setState(() => _checkingFile = true);
+    final hasText = await CvTextCheck.hasReadableText(path, ext);
+    if (!mounted) return;
+    setState(() => _checkingFile = false);
+
+    if (!hasText) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "This file doesn't have readable text — it looks like a "
+            'scanned image or an empty template. Please upload a '
+            'text-based CV.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _selectedFileName = result.files.single.name;
-      _selectedFilePath = result.files.single.path;
+      _selectedFilePath = path;
     });
   }
 
@@ -2297,25 +2371,28 @@ class _AIResumeBannerSectionState
       return;
     }
     setState(() => _parsing = true);
-    final error = await ref
-        .read(profileProvider.notifier)
-        .parseCvAndCreateProfile(_selectedFilePath!);
+    final result =
+        await ref.read(profileProvider.notifier).parseCv(_selectedFilePath!);
     if (!mounted) return;
     setState(() => _parsing = false);
 
-    if (error != null) {
+    if (result.error != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: Text(result.error!)));
       return;
     }
 
     setState(() => _expanded = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-            'Profile built from your CV! Your sections have been populated.'),
-      ),
+    final cv = ParsedCv.fromJson(result.data!);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CvScanFlow(initialCv: cv)),
     );
+    if (!mounted) return;
+    // The backend flips one_click_profile_creation_done as soon as parsing
+    // succeeds, regardless of whether the review below was saved — refetch
+    // so the "already used" banner state stays accurate either way.
+    ref.invalidate(profileProvider);
   }
 
   @override
@@ -2499,7 +2576,7 @@ class _AIResumeBannerSectionState
           ),
           const SizedBox(height: 20),
           GestureDetector(
-            onTap: _parsing ? null : _pickFile,
+            onTap: (_parsing || _checkingFile) ? null : _pickFile,
             child: Container(
               width: double.infinity,
               padding:
@@ -2516,38 +2593,54 @@ class _AIResumeBannerSectionState
                   width: 1.5,
                 ),
               ),
-              child: Column(
-                children: [
-                  Icon(
-                    _selectedFilePath != null
-                        ? Icons.description_outlined
-                        : Icons.cloud_upload_outlined,
-                    size: 34,
-                    color: _selectedFilePath != null
-                        ? _primaryDark
-                        : AppColors.grey400,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _selectedFilePath != null
-                        ? _selectedFileName!
-                        : 'Tap to select your English CV',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: _selectedFilePath != null
-                          ? _primaryDark
-                          : AppColors.black87,
+              child: _checkingFile
+                  ? const Column(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Checking file…',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Icon(
+                          _selectedFilePath != null
+                              ? Icons.description_outlined
+                              : Icons.cloud_upload_outlined,
+                          size: 34,
+                          color: _selectedFilePath != null
+                              ? _primaryDark
+                              : AppColors.grey400,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _selectedFilePath != null
+                              ? _selectedFileName!
+                              : 'Tap to select your English CV',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: _selectedFilePath != null
+                                ? _primaryDark
+                                : AppColors.black87,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Supports PDF, DOC, DOCX',
+                          style: AppTextStyles.captionSmall,
+                        ),
+                      ],
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Supports PDF, DOC, DOCX',
-                    style: AppTextStyles.captionSmall,
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -3072,14 +3165,36 @@ class _EditPersonalInfoPageState
     'Other',
     'Prefer not to say',
   ];
+  static const _genderLabelToValue = {
+    'Male': 'male',
+    'Female': 'female',
+    'Other': 'other',
+    'Prefer not to say': 'na',
+  };
+  static const _genderValueToLabel = {
+    'male': 'Male',
+    'female': 'Female',
+    'other': 'Other',
+    'na': 'Prefer not to say',
+  };
   static const _jobTypeOptions = [
     'Full-time',
     'Part-time',
     'Contract',
     'Internship',
-    'Remote',
     'Freelance',
+    'Temporary',
+    'Remote',
   ];
+  static const _jobTypeLabelToValue = {
+    'Full-time': 'full_time',
+    'Part-time': 'part_time',
+    'Contract': 'contract',
+    'Internship': 'internship',
+    'Freelance': 'freelance',
+    'Temporary': 'temporary',
+    'Remote': 'remote',
+  };
 
   @override
   void initState() {
@@ -3109,7 +3224,7 @@ class _EditPersonalInfoPageState
     _githubCtrl = TextEditingController(text: p?.githubUrl ?? '');
     _portfolioCtrl = TextEditingController(text: p?.portfolioUrl ?? '');
     _locationInputCtrl = TextEditingController();
-    _gender = p?.gender;
+    _gender = _genderValueToLabel[p?.gender] ?? p?.gender;
     if (p?.dateOfBirth != null) _dateOfBirth = DateTime.tryParse(p!.dateOfBirth!);
     _preferredJobTypes = List.from(p?.preferredJobTypes ?? []);
     _preferredLocations = List.from(p?.preferredLocations ?? []);
@@ -3197,7 +3312,7 @@ class _EditPersonalInfoPageState
           dateOfBirth: _dateOfBirth != null
               ? DateFormat('yyyy-MM-dd').format(_dateOfBirth!)
               : null,
-          gender: _gender,
+          gender: _genderLabelToValue[_gender] ?? _gender,
           address: _addressCtrl.text.trim(),
           city: _cityCtrl.text.trim(),
           stateProvince: _stateCtrl.text.trim(),
@@ -3224,7 +3339,7 @@ class _EditPersonalInfoPageState
   @override
   Widget build(BuildContext context) {
     return _FormPage(
-      title: 'Edit Personal Information',
+      title: 'Personal Info',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -3373,13 +3488,13 @@ class _EditPersonalInfoPageState
           TextField(
             controller: _currentSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Current Salary'),
+            decoration: _inputDec('Current Salary (Monthly)'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _expectedSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Expected Salary'),
+            decoration: _inputDec('Expected Salary (Monthly)'),
           ),
 
           const SizedBox(height: 20),
@@ -3446,11 +3561,12 @@ class _EditPersonalInfoPageState
           Wrap(
             spacing: 8,
             runSpacing: 4,
-            children: _jobTypeOptions.map((type) {
-              final selected = _preferredJobTypes.contains(type);
+            children: _jobTypeOptions.map((label) {
+              final value = _jobTypeLabelToValue[label]!;
+              final selected = _preferredJobTypes.contains(value);
               return FilterChip(
                 label: Text(
-                  type,
+                  label,
                   style: TextStyle(
                     fontSize: 12,
                     color: selected ? _primaryDark : AppColors.black87,
@@ -3459,9 +3575,9 @@ class _EditPersonalInfoPageState
                 selected: selected,
                 onSelected: (v) => setState(() {
                   if (v) {
-                    _preferredJobTypes.add(type);
+                    _preferredJobTypes.add(value);
                   } else {
-                    _preferredJobTypes.remove(type);
+                    _preferredJobTypes.remove(value);
                   }
                 }),
                 selectedColor: _primary.withValues(alpha: 0.15),

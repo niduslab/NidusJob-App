@@ -33,6 +33,18 @@ class SubscriptionNotifier
       },
     );
   }
+
+  // Clears a scheduled downgrade, then refetches. null = success, else message.
+  Future<String?> cancelDowngrade() async {
+    final result = await _repo.cancelDowngrade();
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        refresh();
+        return null;
+      },
+    );
+  }
 }
 
 final subscriptionProvider =
@@ -132,11 +144,6 @@ class PerJobPlansNotifier extends AsyncNotifier<List<PerJobPlan>> {
       (f) => AsyncError(f.message, StackTrace.current),
       (data) => AsyncData(data),
     );
-  }
-
-  Future<String?> purchase(int planId) async {
-    final result = await _repo.purchasePerJobPlan(planId);
-    return result.fold((f) => f.message, (_) => null);
   }
 }
 

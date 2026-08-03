@@ -14,6 +14,7 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
+import 'package:nidusjob_mobile/src/features/cv_scan/view/cv_scan_flow.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -31,6 +32,7 @@ import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dar
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/checkout_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
@@ -149,6 +151,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (ctx, _) => const ResumeView(),
       ),
       GoRoute(
+        path: CvScanFlow.routePath,
+        builder: (ctx, _) => const CvScanFlow(),
+      ),
+      GoRoute(
         path: JobDetailView.routePath,
         redirect: (ctx, state) =>
             state.extra is! JobModel ? FeedView.routePath : null,
@@ -221,6 +227,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: BillingHistoryView.routePath,
         builder: (ctx, _) => const BillingHistoryView(),
+      ),
+      GoRoute(
+        path: CheckoutView.routePath,
+        redirect: (ctx, state) =>
+            state.extra is! CheckoutArgs ? PlansView.routePath : null,
+        builder: (ctx, state) =>
+            CheckoutView(args: state.extra as CheckoutArgs),
       ),
       GoRoute(
         path: MessagesView.routePath,

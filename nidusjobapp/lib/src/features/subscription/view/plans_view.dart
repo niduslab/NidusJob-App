@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/rc_config.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
-import 'package:nidusjob_mobile/src/features/subscription/repository/subscription_repository.dart';
-import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
-import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/checkout_mixin.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/checkout_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
 
 class PlansView extends ConsumerStatefulWidget {
   static const routePath = '/settings/plans';
@@ -20,7 +17,7 @@ class PlansView extends ConsumerStatefulWidget {
   ConsumerState<PlansView> createState() => _PlansViewState();
 }
 
-class _PlansViewState extends ConsumerState<PlansView> {
+class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
   bool _isPricingTab = true;
 
   // 0 = monthly, 1 = quarterly, 2 = yearly
@@ -28,12 +25,6 @@ class _PlansViewState extends ConsumerState<PlansView> {
 
   final _cycles = ['Monthly', 'Quarterly', 'Yearly'];
   final _cycleKeys = ['monthly', 'quarterly', 'yearly'];
-
-  Map<String, Package> _rcPackages = {};
-  bool _rcLoading = true;
-
-  bool _purchasing = false;
-  bool _restoring = false;
 
   @override
   void initState() {
@@ -43,24 +34,10 @@ class _PlansViewState extends ConsumerState<PlansView> {
       ref.read(plansProvider.notifier).refresh();
       ref.read(creditPackagesProvider.notifier).refresh();
       ref.read(perJobPlansProvider.notifier).refresh();
-      _loadRcOffering();
+      // Needed so plan cards can mark the user's current plan.
+      ref.read(subscriptionProvider.notifier).refresh();
     });
   }
-
-  Future<void> _loadRcOffering() async {
-    final offering = await RevenueCatService.fetchJobSeekerOffering();
-    if (!mounted) return;
-    setState(() {
-      _rcPackages = offering != null
-          ? RevenueCatService.packageMap(offering)
-          : {};
-      _rcLoading = false;
-    });
-  }
-
-  // Looks up the RC Package matching a backend plan by product ID convention.
-  Package? _packageFor(SubscriptionPlan plan) =>
-      _rcPackages[RCConfig.productId(plan.tier, plan.billingCycle)];
 
   @override
   Widget build(BuildContext context) {
@@ -83,15 +60,12 @@ class _PlansViewState extends ConsumerState<PlansView> {
                   : _buildCreditsContent(),
             ),
           ),
-          // Restore purchases (required by Apple App Store guidelines)
-          _RestoreButton(
-            loading: _restoring,
-            onRestore: _handleRestore,
-          ),
         ],
       ),
     );
   }
+
+  // Checkout engine (runCheckout / verify poll / snack) lives in SslCheckoutMixin.
 
   // ── Pricing Tab ──────────────────────────────────────────────────────────────
 
@@ -116,28 +90,35 @@ class _PlansViewState extends ConsumerState<PlansView> {
             final filtered = plans
                 .where((p) => p.billingCycle == _cycleKeys[_billingIndex])
                 .toList();
-            final display =
-                filtered.isEmpty ? plans : filtered;
+            final display = filtered.isEmpty ? plans : filtered;
             if (display.isEmpty) {
               return const _EmptyCard(message: 'No plans available.');
             }
-            final popularIndex =
-                display.indexWhere((p) => !p.isFree);
+            // Current plan id (null = free/no paid sub) so cards can mark it.
+            final activePlanId = ref
+                .watch(subscriptionProvider)
+                .asData
+                ?.value
+                ?.subscription
+                ?.plan
+                .id;
+            final popularIndex = display.indexWhere((p) => !p.isFree);
             return Column(
               children: List.generate(display.length, (i) {
                 final plan = display[i];
-                final rcPkg = _packageFor(plan);
+                final isCurrent = activePlanId != null
+                    ? plan.id == activePlanId
+                    : plan.isFree;
                 return Padding(
                   padding:
                       EdgeInsets.only(bottom: i < display.length - 1 ? 16 : 0),
                   child: _PlanCard(
                     plan: plan,
                     isPopular: i == popularIndex && display.length > 1,
+                    isCurrentPlan: isCurrent,
                     cycleLabel: _cycleLabel,
-                    rcPackage: rcPkg,
-                    rcLoading: _rcLoading,
-                    purchasing: _purchasing,
-                    onBuy: () => _handleBuyPlan(plan, rcPkg),
+                    purchasing: checkoutBusy,
+                    onBuy: () => _handleBuyPlan(plan),
                   ),
                 );
               }),
@@ -160,52 +141,16 @@ class _PlansViewState extends ConsumerState<PlansView> {
     }
   }
 
-  Future<void> _handleBuyPlan(SubscriptionPlan plan, Package? rcPkg) async {
+  Future<void> _handleBuyPlan(SubscriptionPlan plan) async {
     if (plan.isFree) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You are already on the free plan.')),
-      );
+      checkoutSnack('You are already on the free plan.');
       return;
     }
-
-    if (rcPkg == null) {
-      // RC not yet configured for this product — offer no action
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Purchase not available yet. Please try again later or visit our website.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _purchasing = true);
-    try {
-      await RevenueCatService.purchase(rcPkg);
-      if (!mounted) return;
-      // Refresh backend subscription state — the RC webhook will have updated
-      // the Django subscription by the time the user is back on this screen.
-      ref.read(subscriptionProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Purchase successful! Activating your plan…'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      // User tapped cancel — no error message needed
-      if (PurchasesErrorHelper.getErrorCode(e) ==
-          PurchasesErrorCode.purchaseCancelledError) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Purchase failed.')),
-      );
-    } finally {
-      if (mounted) setState(() => _purchasing = false);
-    }
+    // Paid plans go through the dedicated checkout page (preview + coupon).
+    await context.push(
+      CheckoutView.routePath,
+      extra: CheckoutArgs.subscription(plan),
+    );
   }
 
   // ── Per-Job Plans section (appended to pricing tab) ──────────────────────────
@@ -242,7 +187,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
                     bottom: e.key < plans.length - 1 ? 12 : 0),
                 child: _PerJobPlanCard(
                   plan: plan,
-                  purchasing: _purchasing,
+                  purchasing: checkoutBusy,
                   onBuy: () => _handleBuyPerJobPlan(plan),
                 ),
               );
@@ -254,25 +199,11 @@ class _PlansViewState extends ConsumerState<PlansView> {
   }
 
   Future<void> _handleBuyPerJobPlan(PerJobPlan plan) async {
-    setState(() => _purchasing = true);
-    final err = await ref.read(perJobPlansProvider.notifier).purchase(plan.id);
-    if (!mounted) {
-      setState(() => _purchasing = false);
-      return;
-    }
-    setState(() => _purchasing = false);
-    if (err != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(err)));
-    } else {
-      ref.read(subscriptionProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Per-job plan activated!'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-    }
+    // Per-job has no coupon/preview on web — keep the one-tap checkout.
+    await runCheckout(
+      () => checkoutRepo.purchasePerJobPlan(plan.id),
+      successMsg: 'Per-job plan activated!',
+    );
   }
 
   // ── Credits Tab ───────────────────────────────────────────────────────────────
@@ -300,8 +231,7 @@ class _PlansViewState extends ConsumerState<PlansView> {
           loading: () => _CreditsShimmer(),
           error: (err, _) => _RetryCard(
             message: err.toString(),
-            onRetry: () =>
-                ref.read(creditPackagesProvider.notifier).refresh(),
+            onRetry: () => ref.read(creditPackagesProvider.notifier).refresh(),
           ),
           data: (packages) {
             if (packages.isEmpty) {
@@ -313,17 +243,14 @@ class _PlansViewState extends ConsumerState<PlansView> {
             return Column(
               children: List.generate(packages.length, (i) {
                 final pkg = packages[i];
-                final rcProdId =
-                    RCConfig.creditProductId(pkg.totalCredits);
-                final rcPkg = _rcPackages[rcProdId];
                 return Padding(
                   padding: EdgeInsets.only(
                       bottom: i < packages.length - 1 ? 16 : 0),
                   child: _CreditPackageCard(
                     package: pkg,
                     isHighlighted: i == highlightIdx,
-                    purchasing: _purchasing,
-                    onBuy: () => _handleBuyCredits(pkg, rcPkg),
+                    purchasing: checkoutBusy,
+                    onBuy: () => _handleBuyCredits(pkg),
                   ),
                 );
               }),
@@ -334,104 +261,11 @@ class _PlansViewState extends ConsumerState<PlansView> {
     );
   }
 
-  Future<void> _handleBuyCredits(CreditPackage pkg, Package? rcPkg) async {
-    if (rcPkg == null) {
-      // RC not yet configured; fall back to backend purchase
-      await _handleBuyCreditsBackend(pkg);
-      return;
-    }
-
-    setState(() => _purchasing = true);
-    try {
-      await RevenueCatService.purchase(rcPkg);
-      if (!mounted) return;
-      ref.read(subscriptionProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Credits purchased successfully!'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      if (PurchasesErrorHelper.getErrorCode(e) ==
-          PurchasesErrorCode.purchaseCancelledError) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Purchase failed.')),
-      );
-    } finally {
-      if (mounted) setState(() => _purchasing = false);
-    }
-  }
-
-  Future<void> _handleBuyCreditsBackend(CreditPackage pkg) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Purchase Credits'),
-        content: Text(
-            'Buy ${pkg.totalCredits} credits for ৳ ${pkg.finalPrice.toStringAsFixed(0)}?'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
+  Future<void> _handleBuyCredits(CreditPackage pkg) async {
+    await context.push(
+      CheckoutView.routePath,
+      extra: CheckoutArgs.credits(pkg),
     );
-    if (confirmed != true || !mounted) return;
-
-    final repo = SubscriptionRepository(dio: ref.read(dioProvider));
-    final result = await repo.purchaseCredits(pkg.id);
-    if (!mounted) return;
-    result.fold(
-      (f) => ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(f.message))),
-      (_) {
-        ref.read(subscriptionProvider.notifier).refresh();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Credits purchased successfully!')),
-        );
-      },
-    );
-  }
-
-  // ── Restore Purchases ─────────────────────────────────────────────────────────
-
-  Future<void> _handleRestore() async {
-    setState(() => _restoring = true);
-    try {
-      final info = await RevenueCatService.restorePurchases();
-      if (!mounted) return;
-      final hasPremium = RevenueCatService.hasJobSeekerPremium(info);
-      ref.read(subscriptionProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            hasPremium
-                ? 'Purchases restored! Your plan is active.'
-                : 'No previous purchases found.',
-          ),
-          backgroundColor: hasPremium ? AppColors.primary : null,
-        ),
-      );
-    } on PlatformException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message ?? 'Restore failed.')),
-      );
-    } finally {
-      if (mounted) setState(() => _restoring = false);
-    }
   }
 }
 
@@ -440,18 +274,16 @@ class _PlansViewState extends ConsumerState<PlansView> {
 class _PlanCard extends StatelessWidget {
   final SubscriptionPlan plan;
   final bool isPopular;
+  final bool isCurrentPlan;
   final String cycleLabel;
-  final Package? rcPackage;
-  final bool rcLoading;
   final bool purchasing;
   final VoidCallback onBuy;
 
   const _PlanCard({
     required this.plan,
     required this.isPopular,
+    required this.isCurrentPlan,
     required this.cycleLabel,
-    required this.rcPackage,
-    required this.rcLoading,
     required this.purchasing,
     required this.onBuy,
   });
@@ -459,8 +291,14 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFree = plan.isFree;
-    // Button is disabled while a purchase is in flight or RC is loading
-    final canBuy = !isFree && !purchasing && !rcLoading;
+    // Current free plan / current paid plan → not a fresh purchase.
+    // Free-current & paid-current: free is disabled ("Current Plan"),
+    // paid-current is tappable ("Renew Plan").
+    final isCurrentFree = isCurrentPlan && isFree;
+    final canBuy = !isCurrentFree && !purchasing;
+    final buttonLabel = isCurrentFree
+        ? 'Current Plan'
+        : (isCurrentPlan ? 'Renew Plan' : 'Get Started');
 
     return Stack(
       clipBehavior: Clip.none,
@@ -601,7 +439,7 @@ class _PlanCard extends StatelessWidget {
                     elevation: 0,
                   ),
                   onPressed: canBuy ? onBuy : null,
-                  child: purchasing && !isFree
+                  child: purchasing && !isCurrentFree
                       ? SizedBox(
                           width: 18,
                           height: 18,
@@ -613,11 +451,7 @@ class _PlanCard extends StatelessWidget {
                           ),
                         )
                       : Text(
-                          isFree
-                              ? 'Current Plan'
-                              : rcPackage == null && !rcLoading
-                                  ? 'Coming Soon'
-                                  : 'Get Started',
+                          buttonLabel,
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 14),
                         ),
@@ -857,51 +691,6 @@ class _CreditPackageCard extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-// ── Restore Button ────────────────────────────────────────────────────────────
-
-class _RestoreButton extends StatelessWidget {
-  final bool loading;
-  final VoidCallback onRestore;
-  const _RestoreButton({required this.loading, required this.onRestore});
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.restore_rounded,
-                size: 14, color: AppColors.grey400),
-            const SizedBox(width: 6),
-            GestureDetector(
-              onTap: loading ? null : onRestore,
-              child: loading
-                  ? const SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 1.5, color: AppColors.grey400),
-                    )
-                  : Text(
-                      'Restore Purchases',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey500,
-                        decoration: TextDecoration.underline,
-                        decorationColor: AppColors.grey400,
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

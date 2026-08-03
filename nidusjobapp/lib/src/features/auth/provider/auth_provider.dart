@@ -4,7 +4,6 @@ import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dar
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/linkedin_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
-import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
 import 'package:nidusjob_mobile/src/services/fcm/fcm_service.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
@@ -63,7 +62,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         }
         await _persist(user);
         state = AsyncData(user);
-        RevenueCatService.identifyUser(user.id.toString());
         FcmService.reRegisterToken(ref.read(dioProvider));
         return (error: null, code: null);
       },
@@ -74,7 +72,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     state = const AsyncLoading();
     await _repo.logout();
     await GoogleAuthService.signOut();
-    await RevenueCatService.logOut();
     await _persist(null);
     // Clear all cached user data before auth state goes null so the next
     // user never sees the previous user's data.
@@ -105,7 +102,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         }
         await _persist(user);
         state = AsyncData(user);
-        RevenueCatService.identifyUser(user.id.toString());
         FcmService.reRegisterToken(ref.read(dioProvider));
         return null;
       },
@@ -138,7 +134,6 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         }
         await _persist(user);
         state = AsyncData(user);
-        RevenueCatService.identifyUser(user.id.toString());
         FcmService.reRegisterToken(ref.read(dioProvider));
         return null;
       },
@@ -207,6 +202,26 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
       newPasswordConfirm: newPasswordConfirm,
     );
     return result.fold((f) => f.message, (_) => null);
+  }
+
+  /// Updates full name / phone number on the User model (account-level,
+  /// not the jobseeker profile). Returns null on success, error message on failure.
+  Future<String?> updateAccountInfo({
+    String? fullName,
+    String? phoneNumber,
+  }) async {
+    final result = await _repo.updateProfile(
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+    );
+    return result.fold(
+      (f) => f.message,
+      (user) async {
+        await _persist(user);
+        state = AsyncData(user);
+        return null;
+      },
+    );
   }
 
   Future<String?> changePassword({

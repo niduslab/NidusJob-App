@@ -167,7 +167,7 @@ class _PaymentTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${payment.amount}',
+                '৳${payment.amount}',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -259,7 +259,7 @@ class _TransactionTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${tx.amount}',
+                '৳${tx.amount}',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -269,7 +269,7 @@ class _TransactionTile extends StatelessWidget {
               if (double.tryParse(tx.prorationCredit) != null &&
                   double.parse(tx.prorationCredit) > 0)
                 Text(
-                  'Credit: \$${tx.prorationCredit}',
+                  'Credit: ৳${tx.prorationCredit}',
                   style: TextStyle(
                       fontSize: 11, color: AppColors.primary),
                 ),

@@ -80,16 +80,32 @@ class SubscriptionRepository {
     }
   }
 
-  // POST /payment/subscription/initiate/ → { gateway_url, transaction_id }
-  FutureEither<String> initiatePayment(int planId) async {
+  // Backend IPN URL for the SSLCOMMERZ SDK. baseUrl already ends in /api/v1.
+  String get ipnUrl =>
+      '${_dio.options.baseUrl}${SubscriptionEndpoints.sslcommerzIpn}';
+
+  // POST /payment/subscription/initiate/ → SSLCOMMERZ session (Path A).
+  // Pass [discountId] (a DiscountCoupon.id, not the code) to charge the
+  // coupon-discounted amount. If the result price is 0 the response comes back
+  // with requires_payment == false and the SDK must be skipped.
+  FutureEither<PaymentSessionModel> initiatePayment(
+    int planId, {
+    int? discountId,
+  }) async {
     try {
       final resp = await _dio.post(
         SubscriptionEndpoints.initiatePayment,
-        data: {'plan_id': planId},
+        data: {
+          'plan_id': planId,
+          'discount_id': ?discountId,
+          // Path A: the SDK creates the session on-device. Tell the backend NOT
+          // to call createSession (a second session with the same tran_id is
+          // rejected). Backend returns params only.
+          'create_session': false,
+        },
       );
-      final gatewayUrl =
-          (resp.data as Map<String, dynamic>)['gateway_url'] as String? ?? '';
-      return right(gatewayUrl);
+      return right(
+          PaymentSessionModel.fromJson(resp.data as Map<String, dynamic>));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -97,14 +113,41 @@ class SubscriptionRepository {
     }
   }
 
-  // POST /payment/subscription/credits/purchase/ → { success }
-  FutureEither<void> purchaseCredits(int packageId) async {
+  // POST /payment/subscription/credits/purchase/ → SSLCOMMERZ session.
+  // [discountId] is a DiscountCoupon.id (from applyCoupon), not the code.
+  FutureEither<PaymentSessionModel> purchaseCredits(
+    int packageId, {
+    int? discountId,
+  }) async {
     try {
-      await _dio.post(
+      final resp = await _dio.post(
         SubscriptionEndpoints.purchaseCredits,
-        data: {'package_id': packageId},
+        // create_session:false → Path A (SDK builds the session on-device).
+        data: {
+          'package_id': packageId,
+          'discount_id': ?discountId,
+          'create_session': false,
+        },
       );
-      return right(null);
+      return right(
+          PaymentSessionModel.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /payment/subscription/verify/ → confirm activation after SDK success.
+  // Idempotent; safe to call repeatedly while status is "pending".
+  FutureEither<VerifyResultModel> verifyPayment(String tranId) async {
+    try {
+      final resp = await _dio.post(
+        SubscriptionEndpoints.verifyPayment,
+        data: {'tran_id': tranId},
+      );
+      return right(
+          VerifyResultModel.fromJson(resp.data as Map<String, dynamic>));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -113,14 +156,68 @@ class SubscriptionRepository {
   }
 
   // POST /payment/coupon/apply/
-  FutureEither<CouponResult> applyCoupon(String couponCode, int planId) async {
+  // [planType] is "subscription" for plans or "credit_package" for credits
+  // (the backend uses plan_id as the package id in the credits case).
+  FutureEither<CouponResult> applyCoupon(
+    String couponCode,
+    int planId, {
+    String planType = 'subscription',
+  }) async {
     try {
       final resp = await _dio.post(
         SubscriptionEndpoints.applyCoupon,
-        data: {'coupon_code': couponCode, 'plan_id': planId},
+        data: {
+          'coupon_code': couponCode,
+          'plan_id': planId,
+          'plan_type': planType,
+        },
       );
       return right(
           CouponResult.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /payment/subscription/upgrade/preview/ → cost/action before switching.
+  FutureEither<UpgradePreviewResult> previewUpgrade(int planId) async {
+    try {
+      final resp = await _dio.post(
+        SubscriptionEndpoints.upgradePreview,
+        data: {'plan_id': planId},
+      );
+      return right(
+          UpgradePreviewResult.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /payment/subscription/downgrade/ → schedule downgrade at period end.
+  FutureEither<DowngradeResult> scheduleDowngrade(int planId) async {
+    try {
+      final resp = await _dio.post(
+        SubscriptionEndpoints.downgrade,
+        data: {'plan_id': planId},
+      );
+      return right(
+          DowngradeResult.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /payment/subscription/cancel-downgrade/ → clear a scheduled downgrade.
+  FutureEither<void> cancelDowngrade() async {
+    try {
+      await _dio.post(SubscriptionEndpoints.cancelDowngrade);
+      return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -162,16 +259,16 @@ class SubscriptionRepository {
     }
   }
 
-  // POST /payment/subscription/per-job/purchase/
-  FutureEither<String> purchasePerJobPlan(int planId) async {
+  // POST /payment/subscription/per-job/purchase/ → SSLCOMMERZ session.
+  FutureEither<PaymentSessionModel> purchasePerJobPlan(int planId) async {
     try {
       final resp = await _dio.post(
         SubscriptionEndpoints.perJobPurchase,
-        data: {'plan_id': planId},
+        // create_session:false → Path A (SDK builds the session on-device).
+        data: {'plan_id': planId, 'create_session': false},
       );
-      final gatewayUrl =
-          (resp.data as Map<String, dynamic>)['gateway_url'] as String? ?? '';
-      return right(gatewayUrl);
+      return right(
+          PaymentSessionModel.fromJson(resp.data as Map<String, dynamic>));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

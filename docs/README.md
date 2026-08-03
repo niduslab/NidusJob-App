@@ -11,6 +11,7 @@
 - [WebAPI_Reference.md](api/WebAPI_Reference.md) — Complete API surface derived from web frontend service files (axios config, all endpoints, request/response shapes)
 - [GoogleAuthBackendNote.md](api/GoogleAuthBackendNote.md) — Backend notes on Google OAuth (mobile vs web flow)
 - [GoogleSignIn.md](api/GoogleSignIn.md) — Flutter Google Sign-In implementation guide
+- [SSLCOMMERZ_MOBILE_BACKEND_CONTRACT.md](api/SSLCOMMERZ_MOBILE_BACKEND_CONTRACT.md) — Backend requirements for switching mobile payments from RevenueCat to the SSLCOMMERZ native Flutter SDK
 
 ## Testing
 - [AuthTestingGuide.md](testing/AuthTestingGuide.md) — Manual test cases for auth flows (register, OTP, login, reset)

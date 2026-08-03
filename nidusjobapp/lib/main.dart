@@ -10,7 +10,6 @@ import 'package:nidusjob_mobile/src/const/endpoints.dart';
 import 'package:nidusjob_mobile/src/network/auth_interceptor.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
-import 'package:nidusjob_mobile/src/features/subscription/service/revenuecat_service.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
@@ -57,7 +56,6 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load();
-  await RevenueCatService.initialize();
 
   final navigatorKey = GlobalKey<NavigatorState>();
 
