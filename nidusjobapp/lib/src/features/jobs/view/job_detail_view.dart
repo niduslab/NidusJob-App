@@ -23,6 +23,8 @@ import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
+bool _hasText(String? s) => s != null && s.trim().isNotEmpty;
+
 class JobDetailView extends ConsumerStatefulWidget {
   static const routePath = '/jobs/detail';
 
@@ -49,6 +51,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   MatchAnalysisModel? _matchAnalysis;
   bool _loadingAnalysis = false;
   String? _analysisError;
+  bool _analysisLocked = false;
 
   static const int _skillsMax = 8;
 
@@ -91,6 +94,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     setState(() {
       _loadingAnalysis = true;
       _analysisError = null;
+      _analysisLocked = false;
     });
     final repo = JobRepository(dio: ref.read(dioProvider));
     final result = await repo.runMatchAnalysis(jobId);
@@ -99,6 +103,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       (f) => setState(() {
         _loadingAnalysis = false;
         _analysisError = f.message;
+        _analysisLocked = f.code == 'QUOTA_EXCEEDED';
       }),
       (analysis) => setState(() {
         _loadingAnalysis = false;
@@ -117,6 +122,12 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     result.fold(
       (f) {
         setState(() => _loadingDetail = false);
+        if (f.code == '404') {
+          ref.read(recommendedJobsProvider.notifier).removeJob(widget.job.id);
+          context.showErrorSnackBar('This job is no longer available.');
+          if (context.canPop()) context.pop();
+          return;
+        }
         context.showErrorSnackBar(f.message);
       },
       (detail) => setState(() {
@@ -449,9 +460,12 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         analysis: _matchAnalysis,
                         isLoading: _loadingAnalysis,
                         error: _analysisError,
+                        locked: _analysisLocked,
                         onAnalyze: _runMatchAnalysis,
+                        onUnlock: () => context.push(PlansView.routePath),
                         onRetry: () => setState(() {
                           _analysisError = null;
+                          _analysisLocked = false;
                           _matchAnalysis = null;
                         }),
                       ),
@@ -504,25 +518,32 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
               isExternal: j.isExternalApplication,
+              isEmailApply: _hasText(j.externalApplicationEmail),
               loading: _applyCheckLoading || (_loadingDetail && j.isExternalApplication),
               onApply: () async {
                 // External application — never fall through to the internal
                 // apply flow for these, even if the detail fetch (which
-                // carries the real external_application_url) hasn't
+                // carries the real external_application_url/email) hasn't
                 // resolved yet or failed.
                 if (j.isExternalApplication) {
-                  if (j.externalApplicationUrl == null) {
+                  final email = j.externalApplicationEmail;
+                  final isEmailApply = _hasText(email);
+                  if (!isEmailApply && !_hasText(j.externalApplicationUrl)) {
                     context.showErrorSnackBar(
-                        'Could not load the application link. Please try again.');
+                        'Could not load the application details. Please try again.');
                     return;
                   }
                   final proceed = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('Leaving NidusJob'),
+                      title: Text(isEmailApply ? 'Apply via Email' : 'Leaving NidusJob'),
                       content: Text(
-                        "You're about to apply on ${j.company}'s website. "
-                        "NidusJob won't process or track this application.",
+                        isEmailApply
+                            ? "This will open your email app to compose a message to "
+                                "${j.company}. NidusJob won't process or track this "
+                                "application."
+                            : "You're about to apply on ${j.company}'s website. "
+                                "NidusJob won't process or track this application.",
                       ),
                       actions: [
                         TextButton(
@@ -540,6 +561,21 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                     ),
                   );
                   if (proceed != true || !mounted) return;
+
+                  if (isEmailApply) {
+                    final uri = Uri(
+                      scheme: 'mailto',
+                      path: email,
+                      queryParameters: {'subject': 'Application for ${j.title}'},
+                    );
+                    if (await canLaunchUrl(uri)) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    } else if (context.mounted) {
+                      context.showErrorSnackBar('No email app found on this device.');
+                    }
+                    return;
+                  }
+
                   final uri = Uri.tryParse(j.externalApplicationUrl!);
                   if (uri == null) return;
                   // Fire-and-forget click tracking
@@ -847,6 +883,7 @@ class _ApplyButton extends StatelessWidget {
   final bool isApplied;
   final bool isAccepting;
   final bool isExternal;
+  final bool isEmailApply;
   final bool loading;
   final VoidCallback onApply;
 
@@ -855,6 +892,7 @@ class _ApplyButton extends StatelessWidget {
     required this.isAccepting,
     required this.onApply,
     this.isExternal = false,
+    this.isEmailApply = false,
     this.loading = false,
   });
 
@@ -872,6 +910,10 @@ class _ApplyButton extends StatelessWidget {
       bg = AppColors.grey400;
       icon = Icons.block_outlined;
       label = 'Closed';
+    } else if (isExternal && isEmailApply) {
+      bg = AppColors.primaryDark;
+      icon = Icons.mail_outline_rounded;
+      label = 'Apply via Email';
     } else if (isExternal) {
       bg = AppColors.primaryDark;
       icon = Icons.open_in_new_rounded;
@@ -1677,14 +1719,18 @@ class _MatchAnalysisCard extends StatelessWidget {
   final MatchAnalysisModel? analysis;
   final bool isLoading;
   final String? error;
+  final bool locked;
   final VoidCallback onAnalyze;
+  final VoidCallback onUnlock;
   final VoidCallback onRetry;
 
   const _MatchAnalysisCard({
     required this.analysis,
     required this.isLoading,
     required this.error,
+    required this.locked,
     required this.onAnalyze,
+    required this.onUnlock,
     required this.onRetry,
   });
 
@@ -1721,6 +1767,8 @@ class _MatchAnalysisCard extends StatelessWidget {
           const SizedBox(height: 16),
           if (isLoading)
             _buildLoading()
+          else if (locked)
+            _buildLocked()
           else if (error != null)
             _buildError()
           else if (analysis != null)
@@ -1732,6 +1780,36 @@ class _MatchAnalysisCard extends StatelessWidget {
     );
   }
 
+  Widget _buildLocked() {
+    return Column(
+      children: [
+        const Icon(Icons.lock_outline_rounded, size: 28, color: AppColors.grey400),
+        const SizedBox(height: 8),
+        Text(
+          error ?? "You've used all your AI Match Analysis for this billing cycle.",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: AppColors.grey600),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          height: 40,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryDark,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              elevation: 0,
+            ),
+            onPressed: onUnlock,
+            child: const Text('Unlock Now →',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildPrompt() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1739,6 +1817,11 @@ class _MatchAnalysisCard extends StatelessWidget {
         Text(
           'Get a detailed AI analysis of how your profile and resume match this role — including strengths, gaps, and recommendations.',
           style: TextStyle(fontSize: 13, color: AppColors.grey600, height: 1.5),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          "Uses one Match Analysis from your plan's monthly allowance.",
+          style: TextStyle(fontSize: 12, color: AppColors.grey500, fontStyle: FontStyle.italic),
         ),
         const SizedBox(height: 16),
         GestureDetector(
@@ -2116,29 +2199,29 @@ class _HtmlDescriptionWidget extends StatelessWidget {
       (m) => m.group(1) ?? '',
     );
 
-    // The HTML uses \n\n to delimit ## sections from each other.
-    // First chunk = all the intro paragraphs/lists; subsequent chunks start with ##.
-    final sections = cleaned.split('\n\n');
+    // A "## Heading" only needs a single preceding newline (matches the
+    // website's section regex) — a blank-line split here missed sections
+    // whenever the backend joined them with a single \n, collapsing every
+    // section into one wall of text under the first heading found.
+    final headingRe = RegExp(r'(?:^|\n)##\s*([^\n]*)');
+    final matches = headingRe.allMatches(cleaned).toList();
     final blocks = <_DescBlock>[];
 
-    for (final section in sections) {
-      final s = section.trim();
-      if (s.isEmpty) continue;
+    final introEnd = matches.isEmpty ? cleaned.length : matches.first.start;
+    final intro = cleaned.substring(0, introEnd).trim();
+    if (intro.isNotEmpty) _extractContentBlocks(intro, blocks);
 
-      if (s.startsWith('## ')) {
-        // Extract heading from first line
-        final firstLine = s.split('\n').first;
-        final heading = firstLine.substring(3).replaceAll(':', '').trim();
-        if (_skipSections.contains(heading)) continue;
+    for (var i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      final heading = m.group(1)!.replaceAll(':', '').trim();
+      if (_skipSections.contains(heading)) continue;
 
-        if (heading.isNotEmpty) blocks.add(_HeadingBlock(heading));
+      if (heading.isNotEmpty) blocks.add(_HeadingBlock(heading));
 
-        // Rest of the section (may be <ul> or plain text)
-        final rest = s.substring(firstLine.length).trim();
-        if (rest.isNotEmpty) _extractContentBlocks(rest, blocks);
-      } else {
-        _extractContentBlocks(s, blocks);
-      }
+      final contentEnd =
+          i + 1 < matches.length ? matches[i + 1].start : cleaned.length;
+      final content = cleaned.substring(m.end, contentEnd).trim();
+      if (content.isNotEmpty) _extractContentBlocks(content, blocks);
     }
 
     return blocks;

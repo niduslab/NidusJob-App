@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/app_version/provider/app_version_provider.dart';
+import 'package:nidusjob_mobile/src/features/app_version/view/maintenance_view.dart';
+import 'package:nidusjob_mobile/src/features/app_version/view/update_dialog.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/onboarding/view/onboarding_view.dart';
+import 'package:nidusjob_mobile/src/utils/router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashView extends ConsumerStatefulWidget {
@@ -66,6 +72,23 @@ class _SplashViewState extends ConsumerState<SplashView>
 
   Future<void> _navigate() async {
     if (!mounted) return;
+
+    final versionResult = await ref.read(appVersionRepositoryProvider).check(
+          platform: defaultTargetPlatform == TargetPlatform.iOS
+              ? 'ios'
+              : 'android',
+          version: (await PackageInfo.fromPlatform()).version,
+        );
+    if (!mounted) return;
+    // Fail-open: any error (offline, timeout, bad response) is treated as
+    // "nothing to report" — a version gate must never brick the app.
+    final gate = versionResult.fold((_) => null, (data) => data);
+
+    if (gate != null && gate.isMaintenance) {
+      context.go(MaintenanceView.routePath, extra: gate.maintenanceMessage);
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     final seen = prefs.getBool('nidus_onboarding_seen') ?? false;
@@ -73,6 +96,29 @@ class _SplashViewState extends ConsumerState<SplashView>
       context.go(LoginView.routePath);
     } else {
       context.go(OnboardingView.routePath);
+    }
+
+    if (gate == null) return;
+    final dialogContext = ref.read(navigatorKeyProvider).currentContext;
+    if (dialogContext == null) return;
+    if (gate.updateRequired) {
+      showUpdateDialog(
+        dialogContext,
+        dismissible: false,
+        message: gate.updateMessage.isNotEmpty
+            ? gate.updateMessage
+            : 'This version is no longer supported. Please update to continue.',
+        storeUrl: gate.storeUrl,
+      );
+    } else if (gate.updateAvailable) {
+      showUpdateDialog(
+        dialogContext,
+        dismissible: true,
+        message: gate.updateMessage.isNotEmpty
+            ? gate.updateMessage
+            : 'Version ${gate.latestVersion} is available.',
+        storeUrl: gate.storeUrl,
+      );
     }
   }
 

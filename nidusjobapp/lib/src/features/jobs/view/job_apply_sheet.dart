@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -10,6 +11,7 @@ import 'package:nidusjob_mobile/src/features/jobs/model/screening_question_model
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/ai_resume_editor_screen.dart';
@@ -60,6 +62,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   _AiAssetState _aiResumeState = _AiAssetState.idle;
   Uint8List? _aiResumeBytes;
   String? _aiResumeError;
+  String? _aiResumeErrorCode;
   Map<String, dynamic>? _aiResumeData;
 
   // Device resume upload state
@@ -73,6 +76,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   // AI cover letter state
   _AiAssetState _aiCoverState = _AiAssetState.idle;
   String? _aiCoverError;
+  String? _aiCoverErrorCode;
   // File used for "upload resume & generate" AI cover mode
   Uint8List? _coverAiFileBytes;
   String? _coverAiFilename;
@@ -161,6 +165,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     setState(() {
       _aiResumeState = _AiAssetState.loading;
       _aiResumeError = null;
+      _aiResumeErrorCode = null;
     });
 
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
@@ -175,6 +180,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
           setState(() {
             _aiResumeState = _AiAssetState.error;
             _aiResumeError = failure.message;
+            _aiResumeErrorCode = failure.code;
           });
           return null;
         },
@@ -192,6 +198,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       (failure) => setState(() {
         _aiResumeState = _AiAssetState.error;
         _aiResumeError = failure.message;
+        _aiResumeErrorCode = failure.code;
       }),
       (bytes) => setState(() {
         _aiResumeBytes = bytes;
@@ -242,6 +249,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     setState(() {
       _aiCoverState = _AiAssetState.loading;
       _aiCoverError = null;
+      _aiCoverErrorCode = null;
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
     final result = await jobRepo.generateCoverLetter(
@@ -251,6 +259,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       (failure) => setState(() {
         _aiCoverState = _AiAssetState.error;
         _aiCoverError = failure.message;
+        _aiCoverErrorCode = failure.code;
       }),
       (text) {
         _coverController.text = text;
@@ -263,6 +272,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     setState(() {
       _aiCoverState = _AiAssetState.loading;
       _aiCoverError = null;
+      _aiCoverErrorCode = null;
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
     final result = await jobRepo.generateCoverLetterFromPrimary(
@@ -272,6 +282,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       (failure) => setState(() {
         _aiCoverState = _AiAssetState.error;
         _aiCoverError = failure.message;
+        _aiCoverErrorCode = failure.code;
       }),
       (text) {
         _coverController.text = text;
@@ -285,6 +296,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     setState(() {
       _aiCoverState = _AiAssetState.loading;
       _aiCoverError = null;
+      _aiCoverErrorCode = null;
     });
     final jobRepo = JobRepository(dio: ref.read(dioProvider));
     final result = await jobRepo.generateCoverLetterWithFile(
@@ -295,6 +307,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       (failure) => setState(() {
         _aiCoverState = _AiAssetState.error;
         _aiCoverError = failure.message;
+        _aiCoverErrorCode = failure.code;
       }),
       (text) {
         _coverController.text = text;
@@ -501,6 +514,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                           resumes: resumes,
                           aiState: _aiResumeState,
                           aiError: _aiResumeError,
+                          aiErrorCode: _aiResumeErrorCode,
                           onChoiceChanged: (c) => setState(() {
                             _resumeChoice = c;
                             if (c != _ResumeChoice.saved) _selectedResume = null;
@@ -534,6 +548,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                           additionalInfoController: _additionalInfoController,
                           aiState: _aiCoverState,
                           aiError: _aiCoverError,
+                          aiErrorCode: _aiCoverErrorCode,
                           onChoiceChanged: (c) => setState(() {
                             final prev = _coverChoice;
                             _coverChoice = c;
@@ -543,10 +558,12 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                             if (isAi && prev != c) {
                               _aiCoverState = _AiAssetState.idle;
                               _aiCoverError = null;
+                              _aiCoverErrorCode = null;
                               _coverController.clear();
                             } else if (!isAi) {
                               _aiCoverState = _AiAssetState.idle;
                               _aiCoverError = null;
+                              _aiCoverErrorCode = null;
                             }
                           }),
                           onGenerateAiCover: _generateAiCoverDispatch,
@@ -781,6 +798,7 @@ class _ResumeStep extends StatelessWidget {
   final List<ResumeModel> resumes;
   final _AiAssetState aiState;
   final String? aiError;
+  final String? aiErrorCode;
   final ValueChanged<_ResumeChoice> onChoiceChanged;
   final ValueChanged<ResumeModel> onResumeSelected;
   final String? uploadedFilename;
@@ -797,6 +815,7 @@ class _ResumeStep extends StatelessWidget {
     required this.resumes,
     required this.aiState,
     required this.aiError,
+    required this.aiErrorCode,
     required this.onChoiceChanged,
     required this.onResumeSelected,
     required this.uploadedFilename,
@@ -831,6 +850,7 @@ class _ResumeStep extends StatelessWidget {
           selected: resumeChoice == _ResumeChoice.ai,
           aiState: aiState,
           aiError: aiError,
+          aiErrorCode: aiErrorCode,
           onTap: () => onChoiceChanged(_ResumeChoice.ai),
           onGenerate: onGenerateAiResume,
           onView: onViewAiResume,
@@ -865,6 +885,7 @@ class _AiResumeCard extends StatelessWidget {
   final bool selected;
   final _AiAssetState aiState;
   final String? aiError;
+  final String? aiErrorCode;
   final VoidCallback onTap;
   final VoidCallback onGenerate;
   final VoidCallback onView;
@@ -875,6 +896,7 @@ class _AiResumeCard extends StatelessWidget {
     required this.selected,
     required this.aiState,
     required this.aiError,
+    required this.aiErrorCode,
     required this.onTap,
     required this.onGenerate,
     required this.onView,
@@ -966,6 +988,7 @@ class _AiResumeCard extends StatelessWidget {
                 child: _AiResumeExpandedContent(
                   aiState: aiState,
                   aiError: aiError,
+                  errorCode: aiErrorCode,
                   onGenerate: onGenerate,
                   onView: onView,
                   onDownload: onDownload,
@@ -984,6 +1007,7 @@ class _AiResumeCard extends StatelessWidget {
 class _AiResumeExpandedContent extends StatelessWidget {
   final _AiAssetState aiState;
   final String? aiError;
+  final String? errorCode;
   final VoidCallback onGenerate;
   final VoidCallback onView;
   final VoidCallback onDownload;
@@ -992,6 +1016,7 @@ class _AiResumeExpandedContent extends StatelessWidget {
   const _AiResumeExpandedContent({
     required this.aiState,
     required this.aiError,
+    required this.errorCode,
     required this.onGenerate,
     required this.onView,
     required this.onDownload,
@@ -1097,10 +1122,18 @@ class _AiResumeExpandedContent extends StatelessWidget {
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
             const SizedBox(height: 10),
-            _AiGenerateButton(
-              label: 'Try Again',
-              onTap: onGenerate,
-            ),
+            errorCode == 'INSUFFICIENT_CREDITS'
+                ? _AiGenerateButton(
+                    label: 'Upgrade Plan',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      context.push(PlansView.routePath);
+                    },
+                  )
+                : _AiGenerateButton(
+                    label: 'Try Again',
+                    onTap: onGenerate,
+                  ),
           ],
         ),
     };
@@ -1475,6 +1508,7 @@ class _CoverLetterStep extends StatelessWidget {
   final TextEditingController additionalInfoController;
   final _AiAssetState aiState;
   final String? aiError;
+  final String? aiErrorCode;
   final ValueChanged<_CoverChoice> onChoiceChanged;
   final VoidCallback onGenerateAiCover;
   final String? uploadedCoverFilename;
@@ -1489,6 +1523,7 @@ class _CoverLetterStep extends StatelessWidget {
     required this.additionalInfoController,
     required this.aiState,
     required this.aiError,
+    required this.aiErrorCode,
     required this.onChoiceChanged,
     required this.onGenerateAiCover,
     required this.uploadedCoverFilename,
@@ -1543,6 +1578,7 @@ class _CoverLetterStep extends StatelessWidget {
           coverChoice: coverChoice,
           aiState: aiState,
           aiError: aiError,
+          aiErrorCode: aiErrorCode,
           controller: controller,
           additionalInfoController: additionalInfoController,
           onTapCard: () => onChoiceChanged(_CoverChoice.aiProfile),
@@ -1727,6 +1763,7 @@ class _AiCoverCard extends StatelessWidget {
   final _CoverChoice coverChoice;
   final _AiAssetState aiState;
   final String? aiError;
+  final String? aiErrorCode;
   final TextEditingController controller;
   final TextEditingController additionalInfoController;
   final VoidCallback onTapCard;
@@ -1739,6 +1776,7 @@ class _AiCoverCard extends StatelessWidget {
     required this.coverChoice,
     required this.aiState,
     required this.aiError,
+    required this.aiErrorCode,
     required this.controller,
     required this.additionalInfoController,
     required this.onTapCard,
@@ -1929,6 +1967,7 @@ class _AiCoverCard extends StatelessWidget {
                     _AiCoverStateContent(
                       aiState: aiState,
                       aiError: aiError,
+                      errorCode: aiErrorCode,
                       controller: controller,
                       onGenerate: onGenerate,
                       canGenerate: coverChoice != _CoverChoice.aiUpload ||
@@ -2092,6 +2131,7 @@ class _AiCoverSubOption extends StatelessWidget {
 class _AiCoverStateContent extends StatelessWidget {
   final _AiAssetState aiState;
   final String? aiError;
+  final String? errorCode;
   final TextEditingController controller;
   final VoidCallback onGenerate;
   final bool canGenerate;
@@ -2099,6 +2139,7 @@ class _AiCoverStateContent extends StatelessWidget {
   const _AiCoverStateContent({
     required this.aiState,
     required this.aiError,
+    required this.errorCode,
     required this.controller,
     required this.onGenerate,
     required this.canGenerate,
@@ -2108,9 +2149,19 @@ class _AiCoverStateContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (aiState) {
       _AiAssetState.idle => canGenerate
-          ? _AiGenerateButton(
-              label: 'Generate Cover Letter',
-              onTap: onGenerate,
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _AiFeatureNotice(
+                  message:
+                      'AI will write a tailored cover letter from your resume/profile. This uses AI credits from your subscription.',
+                ),
+                const SizedBox(height: 12),
+                _AiGenerateButton(
+                  label: 'Generate Cover Letter',
+                  onTap: onGenerate,
+                ),
+              ],
             )
           : const SizedBox.shrink(),
       _AiAssetState.loading => const _AiLoadingContent(
@@ -2175,7 +2226,15 @@ class _AiCoverStateContent extends StatelessWidget {
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
             const SizedBox(height: 10),
-            _AiGenerateButton(label: 'Try Again', onTap: onGenerate),
+            errorCode == 'INSUFFICIENT_CREDITS'
+                ? _AiGenerateButton(
+                    label: 'Upgrade Plan',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      context.push(PlansView.routePath);
+                    },
+                  )
+                : _AiGenerateButton(label: 'Try Again', onTap: onGenerate),
           ],
         ),
     };

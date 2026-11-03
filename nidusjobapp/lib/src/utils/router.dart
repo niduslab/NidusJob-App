@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/app_version/view/maintenance_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
@@ -77,6 +78,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: OnboardingView.routePath,
         builder: (ctx, _) => const OnboardingView(),
+      ),
+      GoRoute(
+        path: MaintenanceView.routePath,
+        builder: (ctx, state) =>
+            MaintenanceView(message: state.extra as String? ?? ''),
       ),
       GoRoute(
         path: HowItWorksView.routePath,
@@ -319,6 +325,7 @@ class _RouterNotifier extends ChangeNotifier {
   static final _publicRoutes = <String>{
     SplashView.routePath,
     OnboardingView.routePath,
+    MaintenanceView.routePath,
     HowItWorksView.routePath,
     TermsView.routePath,
     PrivacyPolicyView.routePath,

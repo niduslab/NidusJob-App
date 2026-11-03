@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -11,6 +10,8 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/marquee_text.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class CompanyDetailView extends ConsumerStatefulWidget {
@@ -359,10 +360,7 @@ class _AboutTab extends StatelessWidget {
           Row(
             children: [
               if (company.size != null)
-                Expanded(
-                  child: _StatPill(
-                      icon: Icons.people_outline, label: company.size!),
-                ),
+                _StatPill(icon: Icons.people_outline, label: company.size!),
               if (company.size != null) const SizedBox(width: 8),
               if (company.location != null)
                 Expanded(
@@ -371,11 +369,9 @@ class _AboutTab extends StatelessWidget {
                       label: company.location!),
                 ),
               if (company.location != null) const SizedBox(width: 8),
-              Expanded(
-                child: _StatPill(
-                  icon: Icons.work_outline,
-                  label: '${company.openPositions} Jobs',
-                ),
+              _StatPill(
+                icon: Icons.work_outline,
+                label: '${company.openPositions} Jobs',
               ),
             ],
           ),
@@ -461,12 +457,8 @@ class _AboutTab extends StatelessWidget {
               const SizedBox(width: 10),
               GestureDetector(
                 onTap: () {
-                  final text = 'Check out ${company.name} on NidusJob!';
-                  Clipboard.setData(ClipboardData(text: text));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Link copied to clipboard')),
-                  );
+                  final url = 'https://nidusjob.com/companies/${company.slug}';
+                  Share.share(url, subject: '${company.name} on NidusJob');
                 },
                 child: Container(
                   width: 50,
@@ -523,7 +515,7 @@ class _AboutTab extends StatelessWidget {
             _SectionLabel(label: 'Mission'),
             _ContentBlock(
               child: Text(
-                profile!.mission!,
+                _stripHtml(profile!.mission!),
                 style: const TextStyle(
                     color: Color(0xFF444D56), height: 1.65, fontSize: 14.5),
               ),
@@ -562,7 +554,7 @@ class _AboutTab extends StatelessWidget {
             _SectionLabel(label: 'Application Instructions'),
             _ContentBlock(
               child: Text(
-                profile!.applicantInstructions!,
+                _stripHtml(profile!.applicantInstructions!),
                 style: const TextStyle(
                     color: Color(0xFF444D56), height: 1.65, fontSize: 14.5),
               ),
@@ -575,7 +567,7 @@ class _AboutTab extends StatelessWidget {
             _SectionLabel(label: 'Major Achievements'),
             _ContentBlock(
               child: Text(
-                profile!.majorAchievements!,
+                _stripHtml(profile!.majorAchievements!),
                 style: const TextStyle(
                     color: Color(0xFF444D56), height: 1.65, fontSize: 14.5),
               ),
@@ -588,7 +580,7 @@ class _AboutTab extends StatelessWidget {
             _SectionLabel(label: 'Memberships'),
             _ContentBlock(
               child: Text(
-                profile!.memberships!,
+                _stripHtml(profile!.memberships!),
                 style: const TextStyle(
                     color: Color(0xFF444D56), height: 1.65, fontSize: 14.5),
               ),
@@ -821,14 +813,12 @@ class _StatPill extends StatelessWidget {
           Icon(icon, size: 13, color: AppColors.primary),
           const SizedBox(width: 5),
           Flexible(
-            child: Text(
+            child: MarqueeText(
               label,
               style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: Colors.black87),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
@@ -1039,11 +1029,21 @@ String _formatIndustry(String industry) {
 
 String _stripHtml(String html) {
   return html
+      // Turn block-level boundaries into line breaks before the tags
+      // themselves are removed, otherwise adjacent blocks like
+      // "<p>A</p><p>B</p>" collapse into a single run-on "AB".
+      .replaceAll(RegExp(r'</(p|li|div|h[1-6])>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
       .replaceAll(RegExp(r'<[^>]*>'), '')
       .replaceAll('&amp;', '&')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&nbsp;', ' ')
       .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .join('\n\n')
       .trim();
 }

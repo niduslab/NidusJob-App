@@ -105,7 +105,7 @@ class ApplicationsRepository {
         fromCache: source == 'cache',
       ));
     } on DioException catch (e, st) {
-      if (e.response?.statusCode == 402) {
+      if (e.response?.statusCode == 403) {
         return left(const Failure(
           message:
               'You have no interview prep credits remaining. Upgrade your plan to continue.',
@@ -128,7 +128,7 @@ class ApplicationsRepository {
           'Your application has been boosted successfully.';
       return right(message);
     } on DioException catch (e, st) {
-      if (e.response?.statusCode == 402) {
+      if (e.response?.statusCode == 403) {
         return left(const Failure(
           message:
               'No boost credits remaining. Upgrade your plan to boost applications.',

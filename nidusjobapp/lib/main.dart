@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/network/auth_interceptor.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
+import 'package:nidusjob_mobile/src/utils/talker_notification.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart';
@@ -115,6 +116,10 @@ void main() async {
 
   if (firebaseAvailable) {
     await FcmService.initialize(navigatorKey: navigatorKey, dio: dio);
+  }
+
+  if (kDebugMode) {
+    await TalkerNotification.initialize(navigatorKey);
   }
 
   if (kDebugMode) {

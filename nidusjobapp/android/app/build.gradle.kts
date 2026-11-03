@@ -32,11 +32,25 @@ android {
         versionName = flutter.versionName
     }
 
+    packagingOptions {
+        // SSLCommerz SDK bundles card.io camera card-scan natives; checkout doesn't use
+        // that flow (redirect/webview only), so drop them (~7.5MB per ABI).
+        jniLibs.excludes.add("**/libopencv_*.so")
+        jniLibs.excludes.add("**/libcardio*.so")
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

@@ -120,41 +120,6 @@ class _ApplicationsState extends ConsumerState<Applications> {
                     right: hMargin,
                     child: const FloatingChatButton(),
                   ),
-                if (kDebugMode)
-                  Positioned(
-                    top: MediaQuery.of(context).padding.top + 6,
-                    right: 12,
-                    child: GestureDetector(
-                      onTap: () =>
-                          ref.read(routerProvider).push('/debug/logs'),
-                      child: Opacity(
-                        opacity: 0.75,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.black87,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.bug_report_rounded,
-                                  color: Colors.white, size: 16),
-                              SizedBox(width: 4),
-                              Text(
-                                'Logs',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             );
           },

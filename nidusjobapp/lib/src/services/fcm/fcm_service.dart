@@ -12,6 +12,7 @@ import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provid
 import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/services/fcm/notification_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 const _kChannelId = 'default';
 const _kChannelName = 'NidusJob Notifications';
@@ -21,12 +22,15 @@ const _kChannelDesc = 'Job updates, messages, and alerts from NidusJob';
 /// Called from main() before runApp() and on token refresh.
 Future<void> registerFcmToken(String token, Dio dio) async {
   try {
+    final info = await PackageInfo.fromPlatform();
     await dio.post(
       '/push/devices/register/',
       data: {
         'token': token,
         'platform':
             defaultTargetPlatform == TargetPlatform.android ? 'android' : 'ios',
+        'app_version': info.version,
+        'build_number': int.tryParse(info.buildNumber),
       },
     );
   } catch (_) {

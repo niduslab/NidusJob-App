@@ -100,6 +100,10 @@ class _FeedViewState extends ConsumerState<FeedView>
       // earlier — which may have activated server-side just after the one-shot
       // post-purchase refresh — shows the correct tier instead of the stale one.
       ref.read(subscriptionProvider.notifier).refresh();
+      // Same singleton issue: recommendedJobsProvider only refetched when
+      // returning from "See all". Refresh here too, so jobs deleted/expired
+      // since app open don't linger as dead taps in this strip.
+      ref.read(recommendedJobsProvider.notifier).refresh();
     });
   }
 

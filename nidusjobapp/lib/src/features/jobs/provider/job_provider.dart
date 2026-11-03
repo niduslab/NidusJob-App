@@ -33,6 +33,10 @@ class RecommendedJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     replaceItems(updated);
   }
 
+  void removeJob(String jobId) {
+    replaceItems(state.items.where((j) => j.id != jobId).toList());
+  }
+
   /// Optimistic toggle. Reverts on failure. Returns error message or null.
   Future<String?> toggleSave(String jobId) async {
     final flipped = state.items.map((j) {

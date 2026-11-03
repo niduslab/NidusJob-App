@@ -32,6 +32,7 @@ class JobModel {
   bool isAcceptingApplications;
   final bool isExternalApplication;
   final String? externalApplicationUrl;
+  final String? externalApplicationEmail;
 
   JobModel({
     required this.id,
@@ -67,6 +68,7 @@ class JobModel {
     this.isAcceptingApplications = true,
     this.isExternalApplication = false,
     this.externalApplicationUrl,
+    this.externalApplicationEmail,
   });
 
   String get salaryDisplay {
@@ -196,6 +198,7 @@ class JobModel {
       scoreBreakdown: scoreBreakdown,
       isExternalApplication: isExternal,
       externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -288,6 +291,7 @@ class JobModel {
           (json['is_accepting_applications'] as bool?) ?? true,
       isExternalApplication: json['is_external_application'] as bool? ?? false,
       externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -341,8 +345,10 @@ class JobModel {
       isApplied: json['is_applied'] as bool? ?? false,
       isAcceptingApplications: appMethod != 'closed',
       isExternalApplication: appMethod == 'external' ||
+          appMethod == 'external_email' ||
           (json['is_external_application'] as bool? ?? false),
       externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -420,6 +426,7 @@ class JobModel {
           json['is_accepting_applications'] as bool? ?? true,
       isExternalApplication: json['is_external_application'] as bool? ?? false,
       externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 

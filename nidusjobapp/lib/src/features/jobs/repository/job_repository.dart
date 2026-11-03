@@ -26,6 +26,12 @@ class JobRepository {
           _dio.options.baseUrl.replaceAll(RegExp(r'/api/v\d+/?$'), '');
       final data = resp.data['data'] as Map<String, dynamic>;
       return right(JobModel.fromDetail(data, mediaBaseUrl: mediaBase));
+    } on DioException catch (e, st) {
+      return left(Failure(
+        message: ApiError.message(e),
+        code: e.response?.statusCode?.toString(),
+        stackTrace: st,
+      ));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
@@ -186,6 +192,13 @@ class JobRepository {
       }
       return right(text);
     } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
@@ -211,6 +224,13 @@ class JobRepository {
       }
       return right(text);
     } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
@@ -239,6 +259,13 @@ class JobRepository {
       }
       return right(text);
     } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
@@ -262,6 +289,13 @@ class JobRepository {
       }
       return right(data);
     } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
@@ -308,6 +342,13 @@ class JobRepository {
       return right(
           MatchAnalysisModel.fromJson(resp.data as Map<String, dynamic>));
     } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              "You've used all your AI Match Analysis for this billing cycle. Upgrade your plan for more.",
+          code: 'QUOTA_EXCEEDED',
+        ));
+      }
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
