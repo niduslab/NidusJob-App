@@ -6,10 +6,12 @@ class AuthEndpoints {
   static String get login => '${Endpoints.baseUrl}/auth/login/';
   static String get register => '${Endpoints.baseUrl}/auth/register/';
   static String get verifyOtp => '${Endpoints.baseUrl}/auth/verify-otp/';
+  static String get resendOtp => '${Endpoints.baseUrl}/auth/resend-otp/';
   static String get tokenRefresh => '${Endpoints.baseUrl}/auth/login/token/refresh/';
   static String get logout => '${Endpoints.baseUrl}/auth/logout/';
   static String get forgotPassword => '${Endpoints.baseUrl}/auth/forgot-password/';
   static String get updatePassword => '${Endpoints.baseUrl}/auth/update-password/';
+  static String get updateProfile => '${Endpoints.baseUrl}/auth/profile/';
 
   static String socialExchangeToken(String provider) =>
       '${Endpoints.baseUrl}/auth/social/$provider/exchange-token/';

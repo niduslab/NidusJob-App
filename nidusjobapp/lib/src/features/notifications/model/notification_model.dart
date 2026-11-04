@@ -1,0 +1,85 @@
+class NotificationJobRef {
+  final int id;
+  final String title;
+  final String? company;
+  final String? jobSlug;
+
+  const NotificationJobRef({
+    required this.id,
+    required this.title,
+    this.company,
+    this.jobSlug,
+  });
+
+  factory NotificationJobRef.fromJson(Map<String, dynamic> json) =>
+      NotificationJobRef(
+        id: (json['id'] as int?) ?? 0,
+        title: (json['title'] as String?) ?? '',
+        company: json['company'] as String?,
+        jobSlug: json['job_slug'] as String?,
+      );
+}
+
+class NotificationData {
+  final String message;
+  final NotificationJobRef? job;
+
+  const NotificationData({required this.message, this.job});
+
+  factory NotificationData.fromJson(Map<String, dynamic> json) =>
+      NotificationData(
+        message: (json['message'] as String?) ?? '',
+        job: json['job'] is Map<String, dynamic>
+            ? NotificationJobRef.fromJson(
+                json['job'] as Map<String, dynamic>)
+            : null,
+      );
+}
+
+class NotificationModel {
+  final int id;
+  final String notificationType;
+  final String notificationTypeDisplay;
+  final String notificationCategory;
+  final NotificationData data;
+  final bool isRead;
+  final DateTime createdAt;
+
+  const NotificationModel({
+    required this.id,
+    required this.notificationType,
+    required this.notificationTypeDisplay,
+    required this.notificationCategory,
+    required this.data,
+    required this.isRead,
+    required this.createdAt,
+  });
+
+  factory NotificationModel.fromJson(Map<String, dynamic> json) =>
+      NotificationModel(
+        id: (json['id'] as int?) ?? 0,
+        notificationType: (json['notification_type'] as String?) ?? '',
+        notificationTypeDisplay:
+            (json['notification_type_display'] as String?) ?? '',
+        notificationCategory:
+            (json['notification_category'] as String?) ?? '',
+        data: json['data'] is Map<String, dynamic>
+            ? NotificationData.fromJson(
+                json['data'] as Map<String, dynamic>)
+            : NotificationData(message: ''),
+        isRead: (json['is_read'] as bool?) ?? false,
+        createdAt:
+            DateTime.tryParse((json['created_at'] as String?) ?? '') ??
+                DateTime.now(),
+      );
+
+  NotificationModel copyWith({bool? isRead}) => NotificationModel(
+        id: id,
+        notificationType: notificationType,
+        notificationTypeDisplay: notificationTypeDisplay,
+        notificationCategory: notificationCategory,
+        data: data,
+        isRead: isRead ?? this.isRead,
+        createdAt: createdAt,
+      );
+}

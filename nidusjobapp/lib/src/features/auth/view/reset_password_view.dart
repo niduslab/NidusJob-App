@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
 
 class ResetPasswordArgs {
@@ -63,17 +64,17 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
 
   Future<void> _submit() async {
     if (!_passwordValid) {
-      _showError('Password does not meet the requirements');
+      context.showErrorSnackBar('Password does not meet the requirements');
       return;
     }
     final newPass = _newPasswordController.text;
     final confirm = _confirmController.text;
     if (confirm.isEmpty) {
-      _showError('Please confirm your password');
+      context.showErrorSnackBar('Please confirm your password');
       return;
     }
     if (newPass != confirm) {
-      _showError('Passwords do not match');
+      context.showErrorSnackBar('Passwords do not match');
       return;
     }
 
@@ -88,7 +89,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
 
     if (error != null) {
       setState(() => _loading = false);
-      _showError(error);
+      context.showErrorSnackBar(error);
       return;
     }
 
@@ -105,17 +106,18 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     // On success: router auto-redirects to FeedView via authProvider state change.
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 40,
+            bottom: 40 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

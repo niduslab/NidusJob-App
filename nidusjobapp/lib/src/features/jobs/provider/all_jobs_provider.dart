@@ -25,23 +25,24 @@ class AllJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     );
   }
 
-  /// Optimistic save toggle.
-  Future<void> toggleSave(String jobId) async {
+  /// Optimistic save toggle. Returns an error message on failure, null on success.
+  Future<String?> toggleSave(String jobId) async {
     final flipped = state.items.map((j) {
       if (j.id == jobId) j.isSaved = !j.isSaved;
       return j;
     }).toList();
     replaceItems(flipped);
     final result = await _repo.toggleSaveJob(jobId);
-    result.fold(
-      (_) {
+    return result.fold(
+      (f) {
         final reverted = state.items.map((j) {
           if (j.id == jobId) j.isSaved = !j.isSaved;
           return j;
         }).toList();
         replaceItems(reverted);
+        return f.message;
       },
-      (_) {},
+      (_) => null,
     );
   }
 }

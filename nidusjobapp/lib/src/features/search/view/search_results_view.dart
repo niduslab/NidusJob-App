@@ -3,9 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
 class SearchResultsView extends ConsumerStatefulWidget {
   const SearchResultsView({super.key});
@@ -38,9 +42,23 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
     }
   }
 
+  Future<void> _onSave(String jobId) async {
+    final err = await ref.read(searchProvider.notifier).toggleSave(jobId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<SearchState>(searchProvider, (prev, next) {
+      if (next.error != null &&
+          next.error != prev?.error &&
+          next.results.isNotEmpty) {
+        context.showErrorSnackBar(next.error!);
+      }
+    });
+
     final state = ref.watch(searchProvider);
+    final unreadNotifs = ref.watch(notificationUnreadProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -111,16 +129,30 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
             icon: const Icon(Icons.tune_rounded, color: AppColors.black87, size: 22),
             onPressed: () => SearchSheet.show(context),
           ),
-          IconButton(
-            icon: const Icon(Icons.notifications_none_rounded,
-                color: AppColors.black87, size: 22),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: const Text('Notifications coming soon'),
-                backgroundColor: AppColors.primaryDark,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+          GestureDetector(
+            onTap: () => context.push(NotificationsListView.routePath),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded,
+                      color: AppColors.black87, size: 22),
+                  if (unreadNotifs > 0)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
@@ -138,6 +170,16 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
 
     if (!state.hasSearched) {
       return const _EmptyPrompt();
+    }
+
+    if (state.error != null && state.results.isEmpty) {
+      return _SearchError(
+        message: state.error!,
+        onRetry: () => ref.read(searchProvider.notifier).search(
+              query: state.query,
+              filters: state.filters,
+            ),
+      );
     }
 
     if (state.results.isEmpty) {
@@ -192,9 +234,7 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
                 job: job,
                 onTap: () =>
                     context.push(JobDetailView.routePath, extra: job),
-                onSave: () => ref
-                    .read(searchProvider.notifier)
-                    .toggleSave(job.id),
+                onSave: () => _onSave(job.id),
               );
             },
           ),
@@ -303,7 +343,7 @@ class _JobCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // Row 2: time posted + skills
+            // Row 2: time posted + external chip
             Row(
               children: [
                 Icon(Icons.access_time_rounded,
@@ -314,6 +354,10 @@ class _JobCard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 12, color: AppColors.grey500),
                 ),
+                if (job.isExternalApplication) ...[
+                  const SizedBox(width: 8),
+                  const ExternalJobChip(),
+                ],
               ],
             ),
             if (job.skills.isNotEmpty) ...[
@@ -412,9 +456,30 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: isBoosted
-            ? const Color(0xFFFFF3E0)
-            : const Color(0xFFE8F7EE),
+        color: isBoosted ? null : const Color(0xFFF3F4F6),
+        gradient: isBoosted
+            ? const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.boostedGold1,
+                  AppColors.boostedGold2,
+                  AppColors.boostedGold3,
+                  AppColors.boostedGold4,
+                ],
+              )
+            : null,
+        border:
+            isBoosted ? Border.all(color: AppColors.boostedGold3) : null,
+        boxShadow: isBoosted
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -422,9 +487,7 @@ class _Badge extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
-          color: isBoosted
-              ? const Color(0xFFE65100)
-              : AppColors.primaryDark,
+          color: isBoosted ? AppColors.boostedText : AppColors.grey600,
         ),
       ),
     );
@@ -453,6 +516,35 @@ class _EmptyPrompt extends StatelessWidget {
           Text('Type a title, skill, or company name',
               style: TextStyle(fontSize: 14, color: AppColors.grey400)),
         ],
+      ),
+    );
+  }
+}
+
+class _SearchError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _SearchError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.wifi_off_rounded, size: 56, color: AppColors.grey300),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              style: const TextStyle(fontSize: 15, color: AppColors.black54),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

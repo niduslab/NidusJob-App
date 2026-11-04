@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +7,8 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class RecommendedJobsView extends ConsumerStatefulWidget {
@@ -20,10 +20,10 @@ class RecommendedJobsView extends ConsumerStatefulWidget {
       _RecommendedJobsViewState();
 }
 
-class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView> {
+class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView>
+    with SearchDebounceMixin {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
-  Timer? _debounce;
 
   @override
   void initState() {
@@ -38,7 +38,6 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView> {
   void dispose() {
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
-    _debounce?.cancel();
     super.dispose();
   }
 
@@ -50,14 +49,26 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView> {
   }
 
   void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      ref.read(recommendedJobsProvider.notifier).setSearch(value.trim());
-    });
+    debounceSearch(value, ref.read(recommendedJobsProvider.notifier).setSearch);
+  }
+
+  Future<void> _onSave(String jobId) async {
+    final err =
+        await ref.read(recommendedJobsProvider.notifier).toggleSave(jobId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<BackendPaginatedState<JobModel>>(recommendedJobsProvider,
+        (prev, next) {
+      if (next.error != null &&
+          next.error != prev?.error &&
+          next.items.isNotEmpty) {
+        context.showErrorSnackBar(next.error!);
+      }
+    });
+
     final state = ref.watch(recommendedJobsProvider);
 
     return Scaffold(
@@ -187,8 +198,8 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView> {
           return JobCard(
             job: job,
             onTap: () => context.push(JobDetailView.routePath, extra: job),
-            onSave: () =>
-                ref.read(recommendedJobsProvider.notifier).toggleSave(job.id),
+            onSave: () => _onSave(job.id),
+            showExternalBadge: false,
           );
         },
       ),

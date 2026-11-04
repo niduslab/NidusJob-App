@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/settings_view.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 
@@ -18,7 +19,7 @@ class NavBarItem {
 const kNavBarItems = <NavBarItem>[
   NavBarItem(icon: Icons.home_outlined, label: 'Home', path: FeedView.routePath),
   NavBarItem(icon: Icons.work_outline_rounded, label: 'Jobs', path: AllJobsView.routePath),
-  NavBarItem(icon: Icons.person_outline, label: 'Profile', path: ProfileView.routePath),
+  NavBarItem(icon: Icons.business_outlined, label: 'Company', path: CompaniesView.routePath),
   NavBarItem(icon: Icons.settings_outlined, label: 'Settings', path: SettingsView.routePath),
 ];
 
@@ -42,20 +43,6 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
 
   static const _animDuration = Duration(milliseconds: 320);
   static const _animCurve = Curves.easeOutCubic;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(suppressGlobalChatProvider.notifier).suppress();
-    });
-  }
-
-  @override
-  void dispose() {
-    ref.read(suppressGlobalChatProvider.notifier).show();
-    super.dispose();
-  }
 
   void _handleTap(int index) {
     if (widget.currentIndex == index) return;
@@ -128,26 +115,61 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
             SizedBox(width: fabGap),
             GestureDetector(
               onTap: () => FloatingChatButton.openChat(context),
-              child: Container(
-                width: fabSize,
-                height: fabSize,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryDark,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
-                      blurRadius: 20,
-                      spreadRadius: 2,
-                      offset: const Offset(0, 8),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: fabSize,
+                    height: fabSize,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryDark,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 20,
+                          spreadRadius: 2,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                child: Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  color: Colors.white,
-                  size: isTight ? 19 : (isCompact ? 21 : 22),
-                ),
+                    child: Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: Colors.white,
+                      size: isTight ? 19 : (isCompact ? 21 : 22),
+                    ),
+                  ),
+                  Consumer(
+                    builder: (_, ref, _) {
+                      final unread = ref.watch(chatUnreadProvider);
+                      if (unread == 0) return const SizedBox.shrink();
+                      return Positioned(
+                        top: -2,
+                        right: -2,
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: AppColors.error,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                                color: Colors.white, width: 1.5),
+                          ),
+                          constraints: const BoxConstraints(
+                              minWidth: 16, minHeight: 16),
+                          child: Text(
+                            unread > 9 ? '9+' : '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ],

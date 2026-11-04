@@ -7,6 +7,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
@@ -40,6 +41,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
   bool _agreed = false;
   bool _loading = false;
   bool _googleLoading = false;
+  bool _linkedInLoading = false;
 
   Country _selectedCountry = Country(
     phoneCode: '880',
@@ -97,7 +99,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
   Future<void> _register() async {
     if (!_agreed) {
-      _showError('Please agree to the Terms & Privacy Policy');
+      context.showErrorSnackBar('Please agree to the Terms & Privacy Policy');
       return;
     }
 
@@ -113,11 +115,11 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
     if (firstName.isEmpty || lastName.isEmpty || email.isEmpty ||
         password.isEmpty || confirm.isEmpty) {
-      _showError('Please fill in all required fields');
+      context.showErrorSnackBar('Please fill in all required fields');
       return;
     }
     if (password != confirm) {
-      _showError('Passwords do not match');
+      context.showErrorSnackBar('Passwords do not match');
       return;
     }
 
@@ -135,7 +137,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
     setState(() => _loading = false);
 
     if (error != null) {
-      _showError(error);
+      context.showErrorSnackBar(error);
       return;
     }
 
@@ -156,13 +158,15 @@ class _SignupViewState extends ConsumerState<SignupView> {
     final error = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
     setState(() => _googleLoading = false);
-    if (error != null) _showError(error);
+    if (error != null) context.showErrorSnackBar(error);
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg)),
-    );
+  Future<void> _loginWithLinkedIn() async {
+    setState(() => _linkedInLoading = true);
+    final error = await ref.read(authProvider.notifier).loginWithLinkedIn();
+    if (!mounted) return;
+    setState(() => _linkedInLoading = false);
+    if (error != null) context.showErrorSnackBar(error);
   }
 
   @override
@@ -179,7 +183,12 @@ class _SignupViewState extends ConsumerState<SignupView> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 8,
+            bottom: 8 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -454,6 +463,8 @@ class _SignupViewState extends ConsumerState<SignupView> {
                     child: _SocialButton(
                       label: 'LinkedIn',
                       icon: Icons.business_center_outlined,
+                      loading: _linkedInLoading,
+                      onTap: _linkedInLoading ? null : _loginWithLinkedIn,
                     ),
                   ),
                 ],

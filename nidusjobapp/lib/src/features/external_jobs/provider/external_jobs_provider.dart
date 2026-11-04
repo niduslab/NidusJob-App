@@ -25,6 +25,40 @@ class ExternalJobsNotifier
       (r) => (items: r.jobs, hasMore: r.hasMore),
     );
   }
+
+  Future<String?> addJob({
+    required String jobTitle,
+    required String originalJobUrl,
+    required String companyName,
+    String? jobDescription,
+  }) async {
+    final result = await _repo.createExternalJob(
+      jobTitle: jobTitle,
+      originalJobUrl: originalJobUrl,
+      companyName: companyName,
+      jobDescription: jobDescription,
+    );
+    return result.fold(
+      (f) => f.message,
+      (job) {
+        state = state.copyWith(items: [job, ...state.items]);
+        return null;
+      },
+    );
+  }
+
+  Future<String?> removeJob(String id) async {
+    final optimistic = state.items.where((j) => j.id != id).toList();
+    replaceItems(optimistic);
+    final result = await _repo.deleteExternalJob(id);
+    return result.fold(
+      (f) {
+        refresh();
+        return f.message;
+      },
+      (_) => null,
+    );
+  }
 }
 
 final externalJobsProvider = NotifierProvider<ExternalJobsNotifier,

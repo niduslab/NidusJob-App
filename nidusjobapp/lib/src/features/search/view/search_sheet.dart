@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 
 // ── Popular & autocomplete data ───────────────────────────────────────────────
 
@@ -50,19 +52,33 @@ const _kEducationMap = {
   'Diploma': 'diploma',
   'Associate Degree': 'associate',
   'Bachelor Degree': 'bachelor',
-  'Masters Degree': 'masters',
-  'PHD': 'phd',
+  'Master Degree': 'master',
+  'PhD': 'phd',
+  'Certificate': 'certificate',
+  'Professional Certification': 'professional',
+  'Not Required': 'none',
 };
 
 const _kCategoryMap = {
-  'AI Engineer': 'ai_engineer',
-  'Product Designer': 'product_designer',
-  'UI/UX Designer': 'ui_ux_designer',
-  'Web Developer': 'web_developer',
-  'Data Scientist': 'data_scientist',
-  'IT & Software': 'it_software',
   'Marketing': 'marketing',
-  'Finance': 'finance',
+  'Development': 'development',
+  'AI': 'ai',
+  'AI Engineer': 'ai-engineer',
+  'Business': 'business',
+  'Customer Service': 'customer_service',
+  'Design': 'design',
+  'HR & Recruiting': 'hr-recruiting',
+  'IT & Software': 'it_software',
+  'Law & Firm': 'law-firm',
+  'Security': 'security',
+};
+
+const _kPayRangeMap = {
+  '0 – 10,000': '0_10000',
+  '10,000 – 30,000': '10000_30000',
+  '30,000 – 80,000': '30000_80000',
+  '80,000 – 150,000': '80000_150000',
+  '150,000 – 500,000': '150000_500000',
 };
 
 // In-memory recents (resets on app restart)
@@ -157,22 +173,33 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
 
 class SearchSheet extends ConsumerStatefulWidget {
   final String? prefill;
+  final String? preselectedCategory;
   final BuildContext outerContext;
 
   const SearchSheet({
     super.key,
     this.prefill,
+    this.preselectedCategory,
     required this.outerContext,
   });
 
-  static void show(BuildContext context, {String? prefill}) {
+  static void show(
+    BuildContext context, {
+    String? prefill,
+    String? preselectedCategory,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (_) => UncontrolledProviderScope(
         container: ProviderScope.containerOf(context),
-        child: SearchSheet(prefill: prefill, outerContext: context),
+        child: SearchSheet(
+          prefill: prefill,
+          preselectedCategory: preselectedCategory,
+          outerContext: context,
+        ),
       ),
     );
   }
@@ -190,13 +217,16 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   List<String> _autocomplete = [];
   bool _filtersOpen = false;
 
+  // API-loaded data (fall back to hardcoded if unavailable)
+  List<String> _apiHistory = [];
+  List<String> _apiPopular = [];
+
   // Filter display labels (converted to API values on submit)
   String _jobType = '';
   String _experience = '';
   String _education = '';
   String _category = '';
-  RangeValues _payRange = const RangeValues(10, 250);
-  bool _payRangeChanged = false;
+  String _payRange = '';
 
   int get _activeFilterCount {
     int n = 0;
@@ -204,7 +234,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     if (_experience.isNotEmpty) n++;
     if (_education.isNotEmpty) n++;
     if (_category.isNotEmpty) n++;
-    if (_payRangeChanged) n++;
+    if (_payRange.isNotEmpty) n++;
     return n;
   }
 
@@ -214,6 +244,10 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     _searchCtrl = TextEditingController(text: widget.prefill ?? '');
     _query = widget.prefill ?? '';
     _locationCtrl = TextEditingController();
+    if (widget.preselectedCategory != null) {
+      _category = widget.preselectedCategory!;
+      _filtersOpen = true;
+    }
 
     _searchCtrl.addListener(() {
       final q = _searchCtrl.text;
@@ -229,8 +263,25 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       });
     });
 
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _focusNode.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusNode.requestFocus();
+      _loadApiData();
+    });
+  }
+
+  Future<void> _loadApiData() async {
+    final repo = SearchRepository(dio: ref.read(dioProvider));
+    final results = await Future.wait([
+      repo.getSearchHistory(),
+      repo.getPopularQueries(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      final history = results[0].fold((_) => <String>[], (l) => l);
+      final popular = results[1].fold((_) => <String>[], (l) => l);
+      if (history.isNotEmpty) _apiHistory = history;
+      if (popular.isNotEmpty) _apiPopular = popular;
+    });
   }
 
   @override
@@ -256,9 +307,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       experienceLevel: _kExperienceMap[_experience] ?? '',
       education: _kEducationMap[_education] ?? '',
       jobCategory: _kCategoryMap[_category] ?? '',
-      payRange: _payRangeChanged
-          ? '${(_payRange.start * 1000).toInt()}_${(_payRange.end * 1000).toInt()}'
-          : '',
+      payRange: _kPayRangeMap[_payRange] ?? '',
     );
 
     ref.read(searchProvider.notifier).search(query: q, filters: filters);
@@ -278,8 +327,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       _experience = '';
       _education = '';
       _category = '';
-      _payRange = const RangeValues(10, 250);
-      _payRangeChanged = false;
+      _payRange = '';
     });
   }
 
@@ -289,31 +337,22 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       initialChildSize: 0.92,
       minChildSize: 0.5,
       maxChildSize: 0.95,
-      builder: (_, scrollCtrl) => Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _submit(_searchCtrl.text),
-          backgroundColor: AppColors.primary,
-          elevation: 4,
-          label: const Row(
-            children: [
-              Text('Show Jobs',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold)),
-              SizedBox(width: 8),
-              Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-            ],
-          ),
-        ),
-        body: Container(
+      builder: (_, scrollCtrl) {
+        final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+        final sysBar = MediaQuery.viewPaddingOf(context).bottom;
+        return Container(
           decoration: const BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-          child: Column(
+          child: Stack(
             children: [
+              AnimatedPadding(
+                duration: const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: Column(
+                children: [
                 // Handle
                 Container(
                   margin: const EdgeInsets.only(top: 12, bottom: 8),
@@ -536,6 +575,11 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
+                                if (_payRange.isNotEmpty)
+                                  _FilterPill(
+                                      label: _payRange,
+                                      onRemove: () =>
+                                          setState(() => _payRange = '')),
                                 if (_jobType.isNotEmpty)
                                   _FilterPill(
                                       label: _jobType,
@@ -564,31 +608,58 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                     ],
                   ),
                 ),
-                // Filter panel
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutCubic,
-                  child: _filtersOpen
-                      ? _buildFilterPanel()
-                      : const SizedBox.shrink(),
-                ),
-                const SizedBox(height: 8),
-                // Content: autocomplete or suggestions
+                // Content: filter panel + autocomplete or suggestions
                 Expanded(
                   child: SingleChildScrollView(
                     controller: scrollCtrl,
-                    padding:
-                        const EdgeInsets.fromLTRB(24, 8, 24, 100),
-                    child: _query.length >= 3
-                        ? _buildAutocomplete()
-                        : _buildSuggestions(),
+                    padding: EdgeInsets.fromLTRB(24, 8, 24, 100 + sysBar),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          child: _filtersOpen
+                              ? _buildFilterPanel()
+                              : const SizedBox.shrink(),
+                        ),
+                        if (_filtersOpen) const SizedBox(height: 8),
+                        _query.length >= 3
+                            ? _buildAutocomplete()
+                            : _buildSuggestions(),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
+          Positioned(
+            bottom: bottomInset + sysBar + 16,
+            right: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'search_show_jobs',
+              onPressed: () => _submit(_searchCtrl.text),
+              backgroundColor: AppColors.primary,
+              elevation: 4,
+              label: const Row(
+                children: [
+                  Text('Show Jobs',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold)),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  },
+);
   }
 
   Widget _buildFilterPanel() {
@@ -616,42 +687,12 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
               ),
             ),
           const SizedBox(height: 4),
-          // Pay range
-          const Text('Pay Range (Monthly, BDT)',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black87)),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('৳${(_payRange.start).toInt()}k',
-                  style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
-              Text('৳${(_payRange.end).toInt()}k',
-                  style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
-            ],
+          _filterChips(
+            'Pay Range (BDT)',
+            _kPayRangeMap.keys.toList(),
+            _payRange,
+            (v) => setState(() => _payRange = v),
           ),
-          RangeSlider(
-            values: _payRange,
-            min: 10,
-            max: 250,
-            divisions: 24,
-            activeColor: AppColors.primary,
-            inactiveColor: AppColors.grey200,
-            onChanged: (v) =>
-                setState(() {
-                  _payRange = v;
-                  _payRangeChanged = true;
-                }),
-          ),
-          const SizedBox(height: 4),
           _filterChips(
             'Category',
             _kCategoryMap.keys.toList(),
@@ -771,10 +812,19 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   }
 
   Widget _buildSuggestions() {
+    // Merge in-memory recents with API history (dedup, recents first)
+    final combinedHistory = [
+      ..._recents,
+      ..._apiHistory.where((h) => !_recents.contains(h)),
+    ].take(8).toList();
+
+    final popularList =
+        _apiPopular.isNotEmpty ? _apiPopular : _kPopularSearches;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_recents.isNotEmpty) ...[
+        if (combinedHistory.isNotEmpty) ...[
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -784,22 +834,26 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                       fontWeight: FontWeight.w700,
                       color: AppColors.grey500,
                       letterSpacing: 0.6)),
-              GestureDetector(
-                onTap: () => setState(() => _recents.clear()),
-                child: Text('Clear',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey400,
-                        fontWeight: FontWeight.w500)),
-              ),
+              if (_recents.isNotEmpty)
+                GestureDetector(
+                  onTap: () => setState(() => _recents.clear()),
+                  child: Text('Clear',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.grey400,
+                          fontWeight: FontWeight.w500)),
+                ),
             ],
           ),
           const SizedBox(height: 8),
-          ..._recents.map((term) => _RecentRow(
+          ...combinedHistory.map((term) => _RecentRow(
                 term: term,
                 onTap: () => _submit(term),
                 onFill: () => _fillQuery(term),
-                onDelete: () => setState(() => _recents.remove(term)),
+                onDelete: () => setState(() {
+                  _recents.remove(term);
+                  _apiHistory.remove(term);
+                }),
               )),
           const SizedBox(height: 22),
         ],
@@ -813,7 +867,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _kPopularSearches
+          children: popularList
               .map((term) => _PopularChip(
                     term: term,
                     onTap: () => _fillQuery(term),
@@ -988,29 +1042,28 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w500)),
-          const SizedBox(width: 4),
-          GestureDetector(
-            onTap: onRemove,
-            child:
-                Icon(Icons.close_rounded, size: 14, color: AppColors.grey500),
-          ),
-        ],
+    return GestureDetector(
+      onTap: onRemove,
+      child: Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(width: 4),
+            Icon(Icons.close_rounded, size: 13, color: AppColors.primary),
+          ],
+        ),
       ),
     );
   }

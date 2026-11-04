@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/certification_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/education_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
@@ -53,9 +54,18 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
     List<String>? preferredLocations,
     String? profileImagePath,
   }) async {
+    // full_name/phone_number live on the User model, not JobSeekerProfile —
+    // the jobseeker profile endpoint below has no such fields and silently
+    // drops them, so they're saved separately here first.
+    if (fullName != null || phoneNumber != null) {
+      final accountErr = await ref.read(authProvider.notifier).updateAccountInfo(
+            fullName: fullName,
+            phoneNumber: phoneNumber,
+          );
+      if (accountErr != null) return accountErr;
+    }
+
     final result = await _repo.updatePersonalInfo(
-      fullName: fullName,
-      phoneNumber: phoneNumber,
       professionalHeadline: professionalHeadline,
       currentJobTitle: currentJobTitle,
       currentCompany: currentCompany,
@@ -83,21 +93,29 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel?> {
     return err;
   }
 
-  Future<String?> parseCvAndCreateProfile(String filePath) async {
-    final result = await _repo.parseCvAndCreateProfile(filePath: filePath);
+  Future<String?> deleteAvatar() async {
+    final result = await _repo.deleteAvatar();
     return result.fold(
       (f) => f.message,
       (_) {
-        // Backend created all profile entries — force refetch of every section
-        ref.invalidate(workExperienceProvider);
-        ref.invalidate(educationProvider);
-        ref.invalidate(skillProvider);
-        ref.invalidate(projectProvider);
-        ref.invalidate(certificationProvider);
-        // Refetch profile so oneClickProfileCreationDone flips to true
         ref.invalidateSelf();
         return null;
       },
+    );
+  }
+
+  /// The one-click-profile-creation endpoint only parses the CV and returns
+  /// structured data — it never persists anything server-side (confirmed
+  /// against the backend and the web client, which also does its own
+  /// section-by-section saving after this call). The caller is responsible
+  /// for review + actually saving via [CvImportController.save].
+  Future<({String? error, Map<String, dynamic>? data})> parseCv(
+    String filePath,
+  ) async {
+    final result = await _repo.parseCvAndCreateProfile(filePath: filePath);
+    return result.fold(
+      (f) => (error: f.message, data: null),
+      (data) => (error: null, data: data),
     );
   }
 }

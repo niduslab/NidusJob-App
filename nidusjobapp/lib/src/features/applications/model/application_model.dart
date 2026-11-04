@@ -10,6 +10,9 @@ class ApplicationModel {
   final DateTime appliedAt;
   final String status;
   final int? atsMatchScore;
+  final String? interviewId;
+  final bool isBoosted;
+  final DateTime? boostedUntil;
 
   const ApplicationModel({
     required this.id,
@@ -23,6 +26,9 @@ class ApplicationModel {
     required this.appliedAt,
     required this.status,
     this.atsMatchScore,
+    this.interviewId,
+    this.isBoosted = false,
+    this.boostedUntil,
   });
 
   factory ApplicationModel.fromJson(Map<String, dynamic> json) {
@@ -49,28 +55,40 @@ class ApplicationModel {
               DateTime.now(),
       status: json['application_status'] as String? ?? 'submitted',
       atsMatchScore: json['ats_match_score'] as int?,
+      interviewId: json['interview_id']?.toString(),
+      isBoosted: json['is_boosted'] as bool? ?? false,
+      boostedUntil: DateTime.tryParse(json['boosted_until'] as String? ?? ''),
     );
   }
 
-  static String _mapJobType(String raw) => switch (raw) {
-        'full_time' => 'Full-time',
-        'part_time' => 'Part-time',
+  static String _mapJobType(String raw) => switch (raw.toLowerCase()) {
+        'full_time' || 'full-time' || 'fulltime' => 'Full-time',
+        'part_time' || 'part-time' || 'parttime' => 'Part-time',
         'internship' => 'Internship',
         'contract' => 'Contract',
         'freelance' => 'Freelance',
-        _ => raw.isNotEmpty
-            ? raw[0].toUpperCase() + raw.substring(1)
-            : 'Full-time',
+        'temporary' => 'Temporary',
+        'in_person' || 'in-person' => 'In Person',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'Full-time',
       };
+
+  static String _toTitleCase(String raw) => raw
+      .replaceAll('_', ' ')
+      .replaceAll('-', ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 
   String get statusLabel => switch (status) {
         'submitted' => 'Submitted',
         'under_review' => 'In Review',
         'shortlisted' || 'silver_candidate' => 'Shortlisted',
+        'interview_scheduled' => 'Interview Scheduled',
         'accepted' => 'Accepted',
         'rejected' => 'Rejected',
         'withdrawn' => 'Withdrawn',
-        _ => status,
+        _ => _toTitleCase(status),
       };
 
   String get appliedTimeAgo {

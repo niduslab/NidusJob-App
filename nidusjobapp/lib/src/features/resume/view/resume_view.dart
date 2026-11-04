@@ -263,7 +263,22 @@ class _ResumeCard extends ConsumerStatefulWidget {
 
 class _ResumeCardState extends ConsumerState<_ResumeCard> {
   bool _confirmingDelete = false;
+  bool _editingTitle = false;
+  bool _savingTitle = false;
   bool _sharing = false;
+  late TextEditingController _titleController;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -294,16 +309,25 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      r.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _C.textDark,
+                    if (_editingTitle)
+                      _TitleEditRow(
+                        controller: _titleController,
+                        saving: _savingTitle,
+                        onSave: _saveTitle,
+                        onCancel: () =>
+                            setState(() => _editingTitle = false),
+                      )
+                    else
+                      Text(
+                        r.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: _C.textDark,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
@@ -355,6 +379,7 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
                     isPrimary: r.isPrimary,
                     sharing: _sharing,
                     onSetPrimary: _setPrimary,
+                    onEditTitle: _startEditTitle,
                     onDownload: _download,
                     onShare: _share,
                     onDelete: () => setState(() => _confirmingDelete = true),
@@ -386,6 +411,37 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
   }
 
   // ── Actions ──
+
+  void _startEditTitle() {
+    _titleController.text = widget.resume.displayName;
+    setState(() {
+      _editingTitle = true;
+      _confirmingDelete = false;
+    });
+  }
+
+  Future<void> _saveTitle() async {
+    final newTitle = _titleController.text.trim();
+    if (newTitle.isEmpty) return;
+    if (newTitle == widget.resume.displayName) {
+      setState(() => _editingTitle = false);
+      return;
+    }
+    setState(() => _savingTitle = true);
+    final err = await ref
+        .read(resumeProvider.notifier)
+        .updateTitle(widget.resume.id, newTitle);
+    if (!mounted) return;
+    setState(() {
+      _savingTitle = false;
+      if (err == null) _editingTitle = false;
+    });
+    if (err == null) {
+      _showSuccess(context, 'Title updated');
+    } else {
+      _showError(context, err);
+    }
+  }
 
   Future<void> _setPrimary() async {
     final err = await ref.read(resumeProvider.notifier).setPrimary(widget.resume.id);
@@ -492,12 +548,13 @@ class _FileIcon extends StatelessWidget {
 
 // ── Kebab menu ─────────────────────────────────────────────────────────────────
 
-enum _MenuAction { setPrimary, download, share, delete }
+enum _MenuAction { setPrimary, editTitle, download, share, delete }
 
 class _KebabMenu extends StatelessWidget {
   final bool isPrimary;
   final bool sharing;
   final VoidCallback onSetPrimary;
+  final VoidCallback onEditTitle;
   final VoidCallback onDownload;
   final VoidCallback onShare;
   final VoidCallback onDelete;
@@ -506,6 +563,7 @@ class _KebabMenu extends StatelessWidget {
     required this.isPrimary,
     required this.sharing,
     required this.onSetPrimary,
+    required this.onEditTitle,
     required this.onDownload,
     required this.onShare,
     required this.onDelete,
@@ -528,6 +586,9 @@ class _KebabMenu extends StatelessWidget {
           case _MenuAction.setPrimary:
             onSetPrimary();
             break;
+          case _MenuAction.editTitle:
+            onEditTitle();
+            break;
           case _MenuAction.download:
             onDownload();
             break;
@@ -546,6 +607,8 @@ class _KebabMenu extends StatelessWidget {
         else
           _menuRow(null, Icons.star_rounded, 'Already primary',
               disabled: true),
+        _menuRow(_MenuAction.editTitle, Icons.drive_file_rename_outline_rounded,
+            'Edit title'),
         _menuRow(_MenuAction.download, Icons.download_rounded, 'Download'),
         _menuRow(_MenuAction.share, Icons.share_outlined,
             sharing ? 'Sharing…' : 'Share'),
@@ -875,6 +938,105 @@ class _EmptySlot extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Inline title edit row ─────────────────────────────────────────────────────
+
+class _TitleEditRow extends StatelessWidget {
+  final TextEditingController controller;
+  final bool saving;
+  final VoidCallback onSave;
+  final VoidCallback onCancel;
+
+  const _TitleEditRow({
+    required this.controller,
+    required this.saving,
+    required this.onSave,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 30,
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => onSave(),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: _C.textDark,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: const BorderSide(color: _C.grey300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: const BorderSide(color: _C.grey300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: const BorderSide(color: _C.brand, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        saving
+            ? const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: _C.brand),
+              )
+            : _iconBtn(
+                icon: Icons.check_rounded,
+                bg: _C.brand,
+                fg: Colors.white,
+                onTap: onSave,
+              ),
+        const SizedBox(width: 4),
+        _iconBtn(
+          icon: Icons.close_rounded,
+          bg: _C.grey200,
+          fg: _C.textMuted,
+          onTap: onCancel,
+        ),
+      ],
+    );
+  }
+
+  static Widget _iconBtn({
+    required IconData icon,
+    required Color bg,
+    required Color fg,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Icon(icon, size: 14, color: fg),
       ),
     );
   }

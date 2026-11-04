@@ -1,6 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/screening_question_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
@@ -21,6 +26,12 @@ class JobRepository {
           _dio.options.baseUrl.replaceAll(RegExp(r'/api/v\d+/?$'), '');
       final data = resp.data['data'] as Map<String, dynamic>;
       return right(JobModel.fromDetail(data, mediaBaseUrl: mediaBase));
+    } on DioException catch (e, st) {
+      return left(Failure(
+        message: ApiError.message(e),
+        code: e.response?.statusCode?.toString(),
+        stackTrace: st,
+      ));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
@@ -77,21 +88,56 @@ class JobRepository {
     }
   }
 
-  // POST /jobs/applications/apply/
-  FutureEither<void> applyToJob({
+  // POST /jobs/applications/apply/ — returns the new application ID
+  FutureEither<String> applyToJob({
     required String jobId,
     int? resumeId,
+    Uint8List? resumeFileBytes,
+    String? resumeFileName,
     String? coverLetterText,
+    Uint8List? coverLetterFileBytes,
+    String? coverLetterFileName,
   }) async {
     try {
       final formData = FormData.fromMap({
         'job': int.parse(jobId),
-        if (resumeId != null) 'resume_id': resumeId,
+        'resume_id': ?resumeId,
+        if (resumeFileBytes != null)
+          'resume_file': MultipartFile.fromBytes(
+            resumeFileBytes,
+            filename: resumeFileName ?? 'resume.pdf',
+          ),
         if (coverLetterText != null && coverLetterText.isNotEmpty)
           'cover_letter': coverLetterText,
+        if (coverLetterFileBytes != null)
+          'cover_letter_file': MultipartFile.fromBytes(
+            coverLetterFileBytes,
+            filename: coverLetterFileName ?? 'cover_letter.pdf',
+          ),
       });
-      await _dio.post(JobEndpoints.applyForJob, data: formData);
-      return right(null);
+      final resp = await _dio.post(JobEndpoints.applyForJob, data: formData);
+      final data = resp.data['data'] as Map<String, dynamic>? ?? {};
+      final appId = (data['id'] ?? data['application_id'])?.toString() ?? '';
+      return right(appId);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/posts/{jobId}/screening-questions/
+  FutureEither<List<ScreeningQuestion>> getScreeningQuestions(int jobId) async {
+    try {
+      final resp = await _dio.get(JobEndpoints.screeningQuestions(jobId));
+      final raw = resp.data['data'] as List<dynamic>?
+          ?? resp.data as List<dynamic>? ?? [];
+      final questions = raw
+          .cast<Map<String, dynamic>>()
+          .map(ScreeningQuestion.fromJson)
+          .toList()
+        ..sort((a, b) => a.order.compareTo(b.order));
+      return right(questions);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -120,6 +166,263 @@ class JobRepository {
               {...j, 'is_saved': (j['is_saved'] as bool?) ?? false}))
           .toList();
       return right((jobs: jobs, hasMore: hasMore));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate-from-profile/
+  FutureEither<String> generateCoverLetter(String jobId,
+      {String? additionalInfo}) async {
+    try {
+      final body = <String, dynamic>{'job_id': jobId};
+      if (additionalInfo != null && additionalInfo.isNotEmpty) {
+        body['additional_info'] = additionalInfo;
+      }
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetter,
+        data: body,
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate-from-resume/ — uses primary saved resume
+  FutureEither<String> generateCoverLetterFromPrimary(String jobId,
+      {String? additionalInfo}) async {
+    try {
+      final body = <String, dynamic>{'job_id': jobId};
+      if (additionalInfo != null && additionalInfo.isNotEmpty) {
+        body['additional_info'] = additionalInfo;
+      }
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetterFromPrimary,
+        data: body,
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/cover-letter/generate/ — uses an uploaded resume file
+  FutureEither<String> generateCoverLetterWithFile(
+      String jobId, Uint8List fileBytes, String filename,
+      {String? additionalInfo}) async {
+    try {
+      final formData = FormData.fromMap({
+        'job_id': jobId,
+        'resume_file': MultipartFile.fromBytes(fileBytes, filename: filename),
+        if (additionalInfo != null && additionalInfo.isNotEmpty)
+          'additional_info': additionalInfo,
+      });
+      final resp = await _dio.post(
+        JobEndpoints.generateCoverLetterWithFile,
+        data: formData,
+      );
+      final text = resp.data['cover_letter'] as String?;
+      if (text == null || text.trim().isEmpty) {
+        return left(const Failure(
+            message: 'Failed to generate cover letter. Please try again.'));
+      }
+      return right(text);
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-builder/generate/
+  // Consumes an AI credit and returns the structured resume data map.
+  // Kept separate from renderResumePdf so a retry after PDF failure
+  // does not re-charge the user.
+  FutureEither<Map<String, dynamic>> generateResumeData(String jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.generateAiResume,
+        data: {'job_id': jobId},
+      );
+      final data = resp.data['data'] as Map<String, dynamic>?;
+      if (data == null) {
+        return left(const Failure(
+            message: 'Failed to generate resume data. Please try again.'));
+      }
+      return right(data);
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You do not have enough AI credits for this. Upgrade your plan or purchase credits.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-builder/generate-pdf/
+  // Renders already-generated resume data to PDF bytes. Does not consume a credit.
+  FutureEither<Uint8List> renderResumePdf(Map<String, dynamic> resumeData) async {
+    try {
+      final pdfResp = await _dio.post(
+        JobEndpoints.generateAiResumePdf,
+        data: {'data': resumeData},
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return right(Uint8List.fromList(pdfResp.data as List<int>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/posts/{jobId}/key-insights/
+  FutureEither<KeyInsightsModel> getKeyInsights(int jobId) async {
+    try {
+      final resp = await _dio.get(JobEndpoints.keyInsights(jobId));
+      return right(
+          KeyInsightsModel.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/resume-matcher/match/
+  FutureEither<MatchAnalysisModel> runMatchAnalysis(int jobId) async {
+    try {
+      final resp = await _dio.post(
+        JobEndpoints.matchAnalysis,
+        data: {'job_id': jobId},
+      );
+      return right(
+          MatchAnalysisModel.fromJson(resp.data as Map<String, dynamic>));
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              "You've used all your AI Match Analysis for this billing cycle. Upgrade your plan for more.",
+          code: 'QUOTA_EXCEEDED',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /jobs/external-links/track-click/
+  Future<void> trackExternalLinkClick(String jobId, String externalUrl) async {
+    try {
+      await _dio.post(JobEndpoints.trackExternalLink, data: {
+        'external_url': externalUrl,
+        'purpose': 'job_application',
+        'job_id': int.tryParse(jobId),
+        'context_data': {'source': 'job_detail_page', 'device': 'mobile'},
+      });
+    } catch (_) {
+      // Non-critical analytics — swallow errors silently
+    }
+  }
+
+  // POST /auth/reports/job-post/
+  FutureEither<void> reportJob({
+    required int jobId,
+    required String reason,
+    String? details,
+  }) async {
+    try {
+      await _dio.post(JobEndpoints.reportJob, data: {
+        'job_post': jobId,
+        'reason': reason,
+        if (details != null && details.isNotEmpty) 'details': details,
+      });
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /auth/reports/employer-profile/
+  FutureEither<void> reportEmployer({
+    required int employerId,
+    required String reason,
+    String? details,
+  }) async {
+    try {
+      await _dio.post(JobEndpoints.reportEmployer, data: {
+        'employer': employerId,
+        'reason': reason,
+        if (details != null && details.isNotEmpty) 'details': details,
+      });
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/categories/
+  FutureEither<List<Map<String, dynamic>>> getCategories() async {
+    try {
+      final resp = await _dio.get(JobEndpoints.categories);
+      final raw = resp.data;
+      List<dynamic> list;
+      if (raw is List) {
+        list = raw;
+      } else if (raw is Map<String, dynamic>) {
+        list = (raw['data'] as List<dynamic>?) ?? (raw['results'] as List<dynamic>?) ?? [];
+      } else {
+        list = [];
+      }
+      return right(list.cast<Map<String, dynamic>>().toList());
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

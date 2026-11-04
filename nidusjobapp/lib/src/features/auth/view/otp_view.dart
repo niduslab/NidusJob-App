@@ -8,6 +8,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
 
 class OtpArgs {
@@ -37,6 +38,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
   Timer? _timer;
   int _remainingSeconds = 120;
   bool _loading = false;
+  bool _resendLoading = false;
 
   @override
   void initState() {
@@ -85,19 +87,38 @@ class _OtpViewState extends ConsumerState<OtpView> {
   }
 
   Future<void> _resend() async {
+    if (_resendLoading) return;
     setState(() {
-      _remainingSeconds = 120;
+      _resendLoading = true;
       for (final c in _controllers) {
         c.clear();
       }
     });
+
+    String? error;
+    if (widget.args.purpose == 'password_reset') {
+      error = await ref
+          .read(authProvider.notifier)
+          .forgotPassword(email: widget.args.email);
+    } else {
+      error = await ref.read(authProvider.notifier).resendOtp(
+        email: widget.args.email,
+        purpose: widget.args.purpose,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _resendLoading = false;
+      _remainingSeconds = 120;
+    });
     _startTimer();
     _focusNodes[0].requestFocus();
 
-    if (widget.args.purpose == 'password_reset') {
-      await ref
-          .read(authProvider.notifier)
-          .forgotPassword(email: widget.args.email);
+    if (error != null) {
+      context.showErrorSnackBar(error);
+    } else {
+      context.showSuccessSnackBar('OTP resent to ${widget.args.email}');
     }
   }
 
@@ -117,7 +138,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
   Future<void> _submit() async {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length != 6) {
-      _showError('Please enter the 6-digit OTP');
+      context.showErrorSnackBar('Please enter the 6-digit OTP');
       return;
     }
 
@@ -131,7 +152,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
 
     if (result.error != null) {
       setState(() => _loading = false);
-      _showError(result.error!);
+      context.showErrorSnackBar(result.error!);
       return;
     }
 
@@ -159,9 +180,7 @@ class _OtpViewState extends ConsumerState<OtpView> {
       // END EXPERIMENT
 
       setState(() => _loading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email verified! Please log in.')),
-      );
+      context.showSuccessSnackBar('Email verified! Please log in.');
       context.go(LoginView.routePath);
     } else {
       setState(() => _loading = false);
@@ -178,10 +197,6 @@ class _OtpViewState extends ConsumerState<OtpView> {
         ),
       );
     }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -321,15 +336,24 @@ class _OtpViewState extends ConsumerState<OtpView> {
                   ),
                   if (_remainingSeconds == 0)
                     GestureDetector(
-                      onTap: _resend,
-                      child: const Text(
-                        'Resend OTP',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      onTap: _resendLoading ? null : _resend,
+                      child: _resendLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primary,
+                              ),
+                            )
+                          : const Text(
+                              'Resend OTP',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                     ),
                 ],
               ),

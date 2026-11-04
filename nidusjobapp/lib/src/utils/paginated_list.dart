@@ -81,6 +81,7 @@ abstract class PaginatedListNotifier<T>
 
   Future<void> refresh() async {
     state = state.copyWith(
+      search: '',
       isLoading: true,
       displayCount: PaginatedListState.pageSize,
       error: null,
@@ -219,6 +220,7 @@ abstract class BackendPaginatedNotifier<T>
   Future<void> refresh() async {
     _page = 1;
     state = state.copyWith(
+      search: '',
       isLoading: true,
       items: <T>[],
       hasMore: true,

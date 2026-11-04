@@ -17,7 +17,7 @@ import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 ///   1. First human-readable entry in errors map (skips sentinel codes)
 ///   2. title field
 ///   3. detail field (only when it doesn't look like a Python repr)
-///   4. DioException.message (timeout, DNS failure, etc.)
+///   4. LocalErrors constant keyed on DioExceptionType (never raw e.message)
 ///   5. LocalErrors.unexpected
 class ApiError {
   const ApiError._();
@@ -55,11 +55,21 @@ class ApiError {
       if (titleStr != null) return titleStr;
     }
 
-    // 4. Dio transport-level message (timeout, no route to host, etc.).
-    final dioMsg = e.message;
-    if (dioMsg != null && dioMsg.isNotEmpty) return dioMsg;
-
-    return LocalErrors.unexpected;
+    // 4. Map Dio transport errors to safe, user-friendly messages.
+    //    Never return e.message here — it contains internal hostnames.
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return LocalErrors.connectionTimeout;
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return LocalErrors.noInternet;
+      case DioExceptionType.badCertificate:
+        return LocalErrors.serverUnreachable;
+      default:
+        return LocalErrors.unexpected;
+    }
   }
 
   /// Returns the first sentinel code found in the errors map
@@ -92,7 +102,8 @@ class ApiError {
   // e.g. "{'non_field_errors': [ErrorDetail(string='Start date cannot be in the future.', code='invalid')]}"
   // → "Start date cannot be in the future."
   static String? _extractFromPythonRepr(String s) {
-    final match = RegExp(r"ErrorDetail\(string='([^']+)'").firstMatch(s);
+    final match = RegExp(r'ErrorDetail\(string="([^"]+)"').firstMatch(s) ??
+        RegExp(r"ErrorDetail\(string='([^']+)'").firstMatch(s);
     return match?.group(1);
   }
 }

@@ -55,6 +55,22 @@ class CompanyRepository {
     }
   }
 
+  FutureEither<List<CompanyModel>> getFollowedCompanies() async {
+    try {
+      final resp = await _dio.get(
+        CompanyEndpoints.followingCompanies,
+        queryParameters: {'page_size': 100},
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final data = (body['data'] as List<dynamic>)
+          .map((e) => CompanyModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return right(data);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   FutureEither<bool> followCompany(String slug, {required bool follow}) async {
     try {
       if (follow) {
@@ -63,6 +79,25 @@ class CompanyRepository {
         await _dio.delete(CompanyEndpoints.follow(slug));
       }
       return right(follow);
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /auth/profile/saved-companies/
+  FutureEither<List<CompanyModel>> getSavedCompanies() async {
+    try {
+      final resp = await _dio.get(
+        CompanyEndpoints.savedCompanies,
+        queryParameters: {'page_size': 100},
+      );
+      final body = resp.data as Map<String, dynamic>;
+      final raw = (body['data'] as List<dynamic>?) ??
+          (body['results'] as List<dynamic>?) ?? [];
+      final data = raw
+          .map((e) => CompanyModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return right(data);
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

@@ -74,4 +74,60 @@ class SearchRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // GET /ai/search/history/
+  FutureEither<List<String>> getSearchHistory() async {
+    try {
+      final res = await _dio.get(SearchEndpoints.searchHistory);
+      final data = res.data;
+      List<dynamic> raw;
+      if (data is List) {
+        raw = data;
+      } else if (data is Map<String, dynamic>) {
+        raw = (data['data'] as List<dynamic>?) ?? (data['results'] as List<dynamic>?) ?? [];
+      } else {
+        raw = [];
+      }
+      final queries = raw.map((e) {
+        if (e is String) return e;
+        if (e is Map<String, dynamic>) {
+          return (e['query'] ?? e['search_query'] ?? '').toString();
+        }
+        return e.toString();
+      }).where((s) => s.isNotEmpty).toList();
+      return right(queries);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /ai/search/popular-queries/
+  FutureEither<List<String>> getPopularQueries() async {
+    try {
+      final res = await _dio.get(SearchEndpoints.popularQueries);
+      final data = res.data;
+      List<dynamic> raw;
+      if (data is List) {
+        raw = data;
+      } else if (data is Map<String, dynamic>) {
+        raw = (data['data'] as List<dynamic>?) ?? (data['results'] as List<dynamic>?) ?? [];
+      } else {
+        raw = [];
+      }
+      final queries = raw.map((e) {
+        if (e is String) return e;
+        if (e is Map<String, dynamic>) {
+          return (e['query'] ?? e['search_query'] ?? '').toString();
+        }
+        return e.toString();
+      }).where((s) => s.isNotEmpty).toList();
+      return right(queries);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }

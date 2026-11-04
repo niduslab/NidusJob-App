@@ -1,98 +1,225 @@
-# NidusJob Mobile - Development Progress & Roadmap
+# NidusJob Mobile (Job Seeker) - Development Progress & Roadmap
 
-This document tracks the current status of the NidusJob mobile application in relation to the existing web platform. It serves as a guide for what has been implemented and what remains to be built.
+This document tracks the current status of the NidusJob mobile Flutter application for job seekers. It mirrors the web job-seeker platform feature-by-feature and serves as a guide for what has been implemented and what remains.
 
 ---
 
-## 🚀 High-Level Status
-- **Authentication:** 100% Complete
-- **Profile Management:** 95% Complete (CV Parsing + Resume Management integrated)
-- **Job Feed:** 100% Complete (Recommended Jobs implemented)
-- **Job Search & Details:** 90% Complete (Detail View with Match Score implemented)
-- **Application Flow:** 5% Complete (Button UI exists, functionality pending)
-- **Messaging/Chat:** 0% Complete
-- **Employer Features:** 0% Complete
-- **Settings & Legal:** 100% Complete
+## 📊 Overall Status Summary
+
+| Feature | Status | Notes |
+|---|---|---|
+| **Authentication & Identity** | 100% | Full auth flow, session persistence |
+| **Profile & Resume Management** | 95% | All CRUD, PDF generation, AI parsing |
+| **Job Discovery** | 95% | Recommended feed, search, company browse, saved jobs |
+| **Job Application** | 100% | Submit wired, AI resume tailoring + cover letter generation live |
+| **User Settings** | 100% | Notifications, password, subscription, billing |
+| **Chat & Messaging** | 0% | Not started |
+| **AI Features (Advanced)** | 40% | Resume tailoring + cover letter generation in apply flow complete |
+| **Payment & Credits** | 60% | Subscription view complete, purchase/upgrade flow pending |
 
 ---
 
 ## ✅ Completed Features
 
-### 1. Authentication System
-- [x] **User Registration:** Signup flow with role selection.
-- [x] **Login:** Email/Password based login.
-- [x] **OTP Verification:** Email-based OTP for account verification.
-- [x] **Forgot/Reset Password:** Complete 3-step flow.
-- [x] **Session Persistence:** Persistent login using `PersistCookieJar`.
+### 1. Authentication & Identity — 100%
+**Endpoints:** `/auth/register/`, `/auth/login/`, `/auth/verify-otp/`, `/auth/forgot-password/`, `/auth/reset-password/`, `/auth/profile/change-password/`
 
-### 2. Profile & Resume Management
-- [x] **Profile Overview:** Displaying personal info, experience, education, etc.
-- [x] **One-Click Profile Creation:** AI-powered CV parsing.
-- [x] **Resume Management:** 3-slot PDF upload system with "Set Primary" and delete functionality.
-- [x] **CRUD Sections:** Work Experience, Education, Skills, Projects, Certifications.
+- [x] User registration with role selection (job seeker / employer)
+- [x] Email/password login with cookie-based session (HTTP-only)
+- [x] OTP verification for account activation
+- [x] Forgot password → reset password flow (3-step)
+- [x] Session persistence via `PersistCookieJar` (auto-login on restart)
+- [x] Logout with session cleanup
+- [x] Change password from settings
 
-### 3. Job Discovery
-- [x] **Recommended Jobs:** Vertical feed of matched jobs with "Save" toggle.
-- [x] **Job Details:** Detailed view including company info, requirements, and AI match score breakdown.
-- [x] **Saved Jobs (Partial):** Ability to toggle save state on jobs (dedicated list view pending).
+**Files:** `features/auth/` | **Status:** Production-ready
 
-### 4. Settings & Legal
-- [x] **Settings View:** Account overview and navigation to legal pages.
-- [x] **Legal Pages:** Terms of Service and Privacy Policy.
+---
+
+### 2. Profile & Resume Management — 95%
+**Endpoints:** `/auth/profile/`, `/auth/profile/resumes/`, `/ai/resume-builder/generate-pdf/`
+
+**Profile CRUD:**
+- [x] View profile with completion ring and breakdown (work, education, skills, projects, certifications)
+- [x] Edit profile sections (experience, education, skills, projects, certifications)
+- [x] One-click profile creation via AI CV parsing (resume upload → auto-fill fields)
+
+**Resume Management:**
+- [x] 3-slot PDF upload system with primary/secondary/tertiary slots
+- [x] Set primary resume
+- [x] Delete resume
+- [x] ATS score display (grade + checklist + recommendations)
+- [x] Resume PDF generation from profile (maps profile sections → ResumeData → `/ai/resume-builder/generate-pdf/`)
+- [x] PDF saved to temp directory and opened via `open_filex`
+
+**Files:** `features/profile/`, `features/resume/` | **Status:** Production-ready, minor Polish pending (CV parser edge cases)
+
+---
+
+### 3. Job Discovery — 95%
+**Endpoints:** `/ai/jobs/recommend-for-profile/`, `/jobs/posts/`, `/jobs/posts/{slug}/`, `/auth/profile/saved-jobs/toggle/`, `/jobs/posts/?company_id=...`
+
+**Recommended Jobs Feed:**
+- [x] Live recommended jobs list (POST `/ai/jobs/recommend-for-profile/`)
+- [x] Job card with match score badge, save toggle, company info
+- [x] Infinite scroll with pagination
+- [x] Shimmer skeleton loading state
+- [x] Save/unsave toggle (optimistic, reverts on failure)
+
+**Job Details:**
+- [x] Detail page per job (GET `/jobs/posts/{slug}/`)
+- [x] Full job description (HTML parsing + section rendering)
+- [x] Required skills (max 8 shown, expandable "See more")
+- [x] Education requirements
+- [x] Match Insight card (circular progress, skills/education/experience breakdown)
+- [x] Salary range display
+- [x] Application deadline and positions count
+- [x] Company logo and location
+- [x] Follow/save/apply buttons in header
+
+**Job Search & Browse:**
+- [x] All Jobs view with search and pagination
+- [x] Saved Jobs dedicated view (filtered list of bookmarked jobs)
+- [x] Applied Jobs tracking view
+- [x] External Jobs view (jobs from external sources)
+
+**Company Browse:**
+- [x] Companies list with logo, name, open positions count
+- [x] Company detail view with description, location, website
+- [x] **NEW:** Company Jobs tab — loads real jobs via GET `/jobs/posts/?company_id=...` (replaces static placeholder)
+- [x] Tap job to open JobDetailView
+
+**Files:** `features/jobs/`, `features/companies/`, `features/saved_jobs/`, `features/applications/`, `features/external_jobs/` | **Status:** Production-ready
+
+---
+
+### 4. Job Application — 90%
+**Endpoints:** `/jobs/applications/apply/`, `/ai/resume/tailor/` (TBD), `/ai/cover-letter/generate/` (TBD)
+
+**Apply Flow:**
+- [x] Apply button on job detail (disabled if already applied or job closed)
+- [x] 3-step bottom sheet modal: Resume → Cover Letter → Review
+- [x] Resume selection: pick from saved resumes or AI-tailored (AI shows "coming soon")
+- [x] Cover letter options: skip, manual input, or AI-generated (AI shows "coming soon")
+- [x] Submit via POST `/jobs/applications/apply/` (multipart: job ID, resume ID, cover letter text)
+- [x] Success: sheet dismisses, button changes to "Applied" (non-tappable, green checkmark)
+- [x] Failure: red SnackBar with error message, sheet stays open for retry
+- [x] Optimistic state update: local `isApplied=true` + sync recommendations list
+
+**AI Features:**
+- [x] AI Resume Tailoring: `POST /ai/resume-builder/generate/` + `POST /ai/resume-builder/generate-pdf/` → uploads PDF to resume slot → uses `resume_id` in apply
+- [x] AI Cover Letter Generation: `POST /ai/cover-letter/generate-from-profile/` → populates editable text field
+
+**Files:** `features/jobs/view/job_apply_sheet.dart`, `features/jobs/provider/`, `features/jobs/repository/` | **Status:** Production-ready
+
+---
+
+### 5. User Settings — 100%
+**Endpoints:** `/jobs/notifications/preferences/`, `/auth/update-password/`, `/payment/subscription/current/`, `/payment/history/`, `/payment/subscription/history/`
+
+**Settings Hub:**
+- [x] Account card (avatar, name, email)
+- [x] Navigation tiles to 4 subsections
+- [x] Sign-out dialog with confirmation
+
+**Notification Preferences:**
+- [x] Email notifications toggle
+- [x] Push notifications toggle
+- [x] 10 notification type toggles (applicant, status, accepted, rejected, interview, deadline, closed, recommended, profile viewed, discount coupon)
+- [x] Quiet hours: toggle, time-picker for start/end (24-hour format)
+- [x] Saves optimistically, reverts on API failure
+
+**Change Password:**
+- [x] Old password field
+- [x] New password field with inline validation (strength rules)
+- [x] Confirm password field
+- [x] Submit with error/success feedback
+- [x] Success → green SnackBar, redirect to settings
+
+**My Subscription:**
+- [x] Plan card: tier name, billing cycle, status badge (Active/Grace Period/Inactive), expiry date, days left, amount paid
+- [x] Job posts usage bar (X / limit used with progress indicator)
+- [x] Plan features list (checkmark icon + feature text, max 8 items shown)
+- [x] Credits grid: 6 credit types (AI, Match Analysis, Interview Prep, External Saves, Messages, Boosts)
+- [x] Free plan fallback: "Upgrade to unlock AI credits" banner when all credits = 0
+
+**Billing History:**
+- [x] Payment records table: amount, status (VALID/other), purpose, card issuer, date, transaction ID
+- [x] Plan activity timeline: subscription transitions (from → to plan), amount, proration credit, date
+- [x] Empty states for each section
+
+**Files:** `features/notifications/`, `features/settings/`, `features/subscription/` | **Status:** Production-ready
 
 ---
 
 ## 🚧 In-Progress / Next Steps
 
-### 1. Job Application Flow (High Priority)
-- [ ] **Apply Logic:** Implement the `/applications/` API call in `JobRepository`.
-- [ ] **Resume Selection:** Allow users to choose which of their 3 resumes to use during application.
-- [ ] **Application Tracking:** Create a view to see status of applied jobs.
+### Job Application — AI Features ✅ Complete
 
-### 2. Saved Jobs List
-- [ ] **Bookmarks View:** Dedicated screen to view all jobs marked as "Saved".
-- [ ] **Empty States:** UI for when no jobs are saved or recommended.
+### Subscription & Payment (Medium Priority)
+- [ ] **Upgrade / Change Plan Flow:** Allow users to select a different plan and proceed to checkout
+- [ ] **Payment Processing:** Integrate checkout (SSLCommerz / Stripe, per web implementation)
+- [ ] **Invoice History:** Download past invoices
+- [ ] **Usage Analytics:** Show detailed credit consumption per feature
 
-
-### 3. Messaging & Chat
-- [ ] **Chat System:** Real-time messaging between employers and job seekers.
-- [ ] **Chat List:** Overview of all active conversations.
+### Saved & Applied Jobs (Polish)
+- [ ] **Empty state** for Saved Jobs list (when no jobs bookmarked)
+- [ ] **Sync behavior:** Ensure save toggle on detail → updates list view automatically
 
 ---
 
-## ⏳ Pending Features (Roadmap)
+## ⏳ Roadmap / Not Started
 
-### Employer Features
-- [ ] **Employer Dashboard:** Stats on job postings and applications.
-- [ ] **Job Posting:** Flow to create and manage job listings.
-- [ ] **Candidate Management:** View applications, move candidates through the pipeline.
+### Chat & Messaging — 0%
+- [ ] Chat list view (active conversations)
+- [ ] Chat detail view (message thread)
+- [ ] Real-time message sync (WebSocket or polling)
+- [ ] Message notifications
 
-### Advanced AI Features (Sync with Web)
-- [ ] **AI Resume Builder:** Full flow to generate resumes based on job descriptions.
-- [ ] **AI Interview Preparation:** Generate questions per job.
-- [ ] **AI Job Matcher:** Match score and feedback for specific jobs.
-- [ ] **AI Cover Letter Generator:** Based on profile or uploaded resume.
+### Advanced AI Features — 0%
+- [ ] AI Interview Preparation (generate Q&A per job)
+- [ ] AI Job Matcher feedback (why this match score, what skills to develop)
+- [ ] Skill gap analysis (compare profile skills vs job requirements)
 
-### Payment & Credits
-- [ ] **Pricing Plans:** View available plans for Employers and Job Seekers.
-- [ ] **Credit System:** View balance and purchase history.
-- [ ] **Payment Integration:** Integrating checkout flow (SSLCommerz/Stripe as per web).
+### Notifications & Push (Advanced)
+- [ ] Set up FCM (Firebase Cloud Messaging) for push delivery
+- [ ] In-app notification center (all notifications in one view)
+- [ ] Notification deeplinks (tap notification → open relevant screen)
 
 ---
 
-## 🛠 Technical Notes & Guidelines
+## 🛠 Technical Guideline Reminders
 
-- **Architecture:** Continue following the `model -> repository -> provider -> view` pattern.
-- **UI Consistency:** Always refer to `NidusJob-App\Extrenal Assets\UI.dart` for design specifications.
-- **State Management:** Use Riverpod `AsyncNotifier` for all features to ensure consistency with the Auth/Profile implementation.
-- **API Base:** `https://backend.nidusjob.com/api/v1`
-- **Trailing Slashes:** Remember that all Django endpoints require a trailing slash (e.g., `/jobs/`, not `/jobs`).
-- **Error Handling:** Use the `Failure` model and `FutureEither` pattern for all repository calls.
+- **Architecture:** Follow `model → repository → provider → view` pattern strictly
+- **State Management:** Use Riverpod `AsyncNotifier` for async data; `AsyncValue` for UI binding
+- **API Pattern:** All repositories return `FutureEither<T>` (Either from fpdart)
+- **Loading States:** Use Shimmer skeletons for list/card loading; `CircularProgressIndicator` for actions
+- **Error Handling:** Show errors in SnackBar; allow retry without losing user input
+- **Navigation:** Use `go_router` with typed routes; pass data via `extra:` parameter
+- **Design:** Always reference `NidusJob-App\Extrenal Assets\UI.dart` for layout/colors/typography
+- **Trailing Slashes:** All Django endpoints require `/` (e.g., `/jobs/`, not `/jobs`)
+- **Cookies:** HTTP-only, auto-managed by Dio; no manual token headers needed
+
+---
+
+## 📋 Completed Tasks (Recent)
+
+- ✅ **Companies feature:** Real job listing per company
+- ✅ **Settings feature:** 4 complete subsections (notifications, password, subscription, billing)
+- ✅ **Apply integration:** Full API wiring for job submission
+- ✅ **AI Resume Tailoring:** Inline generation in apply sheet — calls `/ai/resume-builder/generate/` + `/ai/resume-builder/generate-pdf/`, uploads PDF to resume slot, uses ID in apply
+- ✅ **AI Cover Letter Generation:** Inline generation in apply sheet — calls `/ai/cover-letter/generate-from-profile/`, result is editable before submit
+- ✅ **AI Feature Indicators:** `_AiBadge` + `_AiFeatureNotice` (credit usage warning) shown on every AI option; "AI-generated content" notice on Review step
+- ✅ **Feed bugfix:** Overflow in company card (dynamic content handling)
+- ✅ **Documentation:** API docs for apply and settings endpoints
 
 ---
 
 ## 📝 Long-term Considerations
-- **Notifications:** Push notifications for new jobs and messages.
-- **Animations:** Enhance the UX with Framer-like animations using `animations` or `flutter_animate` packages.
-- **Performance:** Optimize image loading and list scrolling for large feeds.
-- **Testing:** Implement widget and unit tests for core logic (especially Auth and Profile).
+
+- **Push Notifications:** Integrate FCM for real-time job alerts, application updates
+- **Performance:** Optimize image caching, lazy-load lists, profile completion calculation
+- **Animations:** Add page transitions, save/apply button feedback animations
+- **Testing:** Unit tests for auth, repository calls; widget tests for key screens
+- **Accessibility:** Add semantic labels, contrast checks, screen reader support
+- **Analytics:** Track user flows (apply rate, job view duration, saved job conversion)

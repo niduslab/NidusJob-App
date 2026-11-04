@@ -55,7 +55,7 @@ class GoogleAuthService {
   /// Clears the cached Google account (call on logout).
   static Future<void> signOut() async {
     try {
-      await _signIn().signOut();
+      await _signIn().disconnect();
     } catch (_) {}
   }
 }

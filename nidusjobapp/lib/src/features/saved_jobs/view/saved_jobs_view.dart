@@ -1,13 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
+import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class SavedJobsView extends ConsumerStatefulWidget {
@@ -19,10 +20,10 @@ class SavedJobsView extends ConsumerStatefulWidget {
   ConsumerState<SavedJobsView> createState() => _SavedJobsViewState();
 }
 
-class _SavedJobsViewState extends ConsumerState<SavedJobsView> {
+class _SavedJobsViewState extends ConsumerState<SavedJobsView>
+    with SearchDebounceMixin {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
-  Timer? _debounce;
 
   @override
   void initState() {
@@ -37,7 +38,6 @@ class _SavedJobsViewState extends ConsumerState<SavedJobsView> {
   void dispose() {
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
-    _debounce?.cancel();
     super.dispose();
   }
 
@@ -49,14 +49,24 @@ class _SavedJobsViewState extends ConsumerState<SavedJobsView> {
   }
 
   void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      ref.read(savedJobsProvider.notifier).setSearch(value.trim());
-    });
+    debounceSearch(value, ref.read(savedJobsProvider.notifier).setSearch);
+  }
+
+  Future<void> _onToggleSave(String jobId) async {
+    final err = await ref.read(savedJobsProvider.notifier).toggleSave(jobId);
+    if (err != null && mounted) context.showErrorSnackBar(err);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<PaginatedListState<JobModel>>(savedJobsProvider, (prev, next) {
+      if (next.error != null &&
+          next.error != prev?.error &&
+          next.allItems.isNotEmpty) {
+        context.showErrorSnackBar(next.error!);
+      }
+    });
+
     final state = ref.watch(savedJobsProvider);
     final notifier = ref.read(savedJobsProvider.notifier);
     final jobs = notifier.displayedItems();
@@ -122,7 +132,7 @@ class _SavedJobsViewState extends ConsumerState<SavedJobsView> {
             job: jobs[i],
             onTap: () =>
                 context.push(JobDetailView.routePath, extra: jobs[i]),
-            onToggleSave: () => notifier.toggleSave(jobs[i].id),
+            onToggleSave: () { _onToggleSave(jobs[i].id); },
           );
         },
       ),
@@ -195,6 +205,10 @@ class _SavedJobCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (job.isExternalApplication) ...[
+                    const SizedBox(height: 6),
+                    const ExternalJobChip(),
+                  ],
                 ],
               ),
             ),
@@ -292,9 +306,30 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: isBoosted
-            ? const Color(0xFFFFF3E0)
-            : const Color(0xFFE8F7EE),
+        color: isBoosted ? null : const Color(0xFFF3F4F6),
+        gradient: isBoosted
+            ? const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.boostedGold1,
+                  AppColors.boostedGold2,
+                  AppColors.boostedGold3,
+                  AppColors.boostedGold4,
+                ],
+              )
+            : null,
+        border:
+            isBoosted ? Border.all(color: AppColors.boostedGold3) : null,
+        boxShadow: isBoosted
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -302,9 +337,7 @@ class _Badge extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
-          color: isBoosted
-              ? const Color(0xFFE65100)
-              : AppColors.primaryDark,
+          color: isBoosted ? AppColors.boostedText : AppColors.grey600,
         ),
       ),
     );

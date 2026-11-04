@@ -49,6 +49,19 @@ class ResumeNotifier extends AsyncNotifier<List<ResumeModel>> {
       },
     );
   }
+
+  Future<String?> updateTitle(int resumeId, String displayName) async {
+    final result = await _repo.updateTitle(resumeId, displayName);
+    return result.fold(
+      (f) => f.message,
+      (_) {
+        state = AsyncData(_current
+            .map((r) => r.id == resumeId ? r.copyWith(customTitle: displayName) : r)
+            .toList());
+        return null;
+      },
+    );
+  }
 }
 
 final resumeProvider =

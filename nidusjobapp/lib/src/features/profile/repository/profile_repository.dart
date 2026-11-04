@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/certification_model.dart';
@@ -484,8 +486,6 @@ class ProfileRepository {
   // ── Personal Info ─────────────────────────────────────────────────────────────
 
   FutureEither<ProfileModel> updatePersonalInfo({
-    String? fullName,
-    String? phoneNumber,
     String? professionalHeadline,
     String? currentJobTitle,
     String? currentCompany,
@@ -518,8 +518,6 @@ class ProfileRepository {
       if (profileImagePath != null) {
         final fileName = profileImagePath.split(RegExp(r'[/\\]')).last;
         data = FormData.fromMap({
-          'full_name': ?fullName,
-          'phone_number': ?phoneNumber,
           'professional_headline': ?professionalHeadline,
           'current_job_title': ?currentJobTitle,
           'current_company': ?currentCompany,
@@ -533,16 +531,16 @@ class ProfileRepository {
           'city': ?city,
           'state': ?state,
           'zip_code': ?zipCode,
-          'profile_urls': profileUrls,
-          'preferred_job_types': jobTypes,
-          'preferred_locations': locations,
+          // Arrays must be JSON-encoded strings in multipart/form-data —
+          // the backend rejects a raw list here with "Value must be valid JSON."
+          'profile_urls': jsonEncode(profileUrls),
+          'preferred_job_types': jsonEncode(jobTypes),
+          'preferred_locations': jsonEncode(locations),
           'profile_image':
               await MultipartFile.fromFile(profileImagePath, filename: fileName),
         });
       } else {
         data = <String, dynamic>{
-          'full_name': ?fullName,
-          'phone_number': ?phoneNumber,
           'professional_headline': ?professionalHeadline,
           'current_job_title': ?currentJobTitle,
           'current_company': ?currentCompany,
@@ -565,6 +563,19 @@ class ProfileRepository {
       final responseData =
           (res.data['data'] ?? res.data) as Map<String, dynamic>;
       return right(ProfileModel.fromJson(responseData));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // ── Delete Avatar ─────────────────────────────────────────────────────────────
+
+  FutureEither<void> deleteAvatar() async {
+    try {
+      await _dio.post(ProfileEndpoints.deleteAvatar);
+      return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

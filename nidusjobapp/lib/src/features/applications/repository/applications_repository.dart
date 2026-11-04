@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
+import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 
@@ -23,6 +25,7 @@ class ApplicationsPage {
     'submitted': 0,
     'under_review': 0,
     'shortlisted': 0,
+    'interview_scheduled': 0,
     'accepted': 0,
     'rejected': 0,
     'withdrawn': 0,
@@ -63,6 +66,7 @@ class ApplicationsRepository {
         'under_review': metaJson['under_review'] as int? ?? 0,
         'shortlisted': (metaJson['shortlisted'] as int? ?? 0) +
             (metaJson['silver_candidate'] as int? ?? 0),
+        'interview_scheduled': metaJson['interview_scheduled'] as int? ?? 0,
         'accepted': metaJson['accepted'] as int? ?? 0,
         'rejected': metaJson['rejected'] as int? ?? 0,
         'withdrawn': metaJson['withdrawn'] as int? ?? 0,
@@ -75,6 +79,128 @@ class ApplicationsRepository {
         counts: counts,
         hasMore: hasMore,
       ));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /ai/interview-questions/generate/
+  FutureEither<SmartGuideResult> generateInterviewQuestions(int jobId) async {
+    try {
+      final resp = await _dio.post(
+        ApplicationsEndpoints.generateInterviewQuestions,
+        data: {'job_id': jobId},
+      );
+      final data = resp.data['data'] as Map<String, dynamic>? ?? {};
+      final rawList = data['questions'] as List<dynamic>? ?? [];
+      final questions = rawList
+          .cast<Map<String, dynamic>>()
+          .map(InterviewQuestion.fromJson)
+          .toList();
+      final source = resp.data['response_source'] as String?;
+      return right(SmartGuideResult(
+        questions: questions,
+        fromCache: source == 'cache',
+      ));
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'You have no interview prep credits remaining. Upgrade your plan to continue.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /jobs/applications/{id}/boost/
+  FutureEither<String> boostApplication(String applicationId) async {
+    try {
+      final resp = await _dio.post(
+        ApplicationsEndpoints.boostApplication(applicationId),
+      );
+      final message = resp.data['message'] as String? ??
+          'Your application has been boosted successfully.';
+      return right(message);
+    } on DioException catch (e, st) {
+      if (e.response?.statusCode == 403) {
+        return left(const Failure(
+          message:
+              'No boost credits remaining. Upgrade your plan to boost applications.',
+          code: 'INSUFFICIENT_CREDITS',
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/interviews/{id}/
+  Future<Either<Failure, Map<String, dynamic>>> getInterviewDetail(
+      String interviewId) async {
+    try {
+      final resp = await _dio.get(
+        ApplicationsEndpoints.interviewDetail(interviewId),
+      );
+      final data = resp.data['data'] as Map<String, dynamic>? ?? resp.data as Map<String, dynamic>;
+      return right(data);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // DELETE /jobs/applications/{id}/
+  FutureEither<String> withdrawApplication(String applicationId) async {
+    try {
+      final resp = await _dio.delete(
+        ApplicationsEndpoints.withdrawApplication(applicationId),
+      );
+      final message = resp.data is Map
+          ? (resp.data['message'] as String? ?? 'Application withdrawn.')
+          : 'Application withdrawn.';
+      return right(message);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /jobs/applications/check/?job_id=
+  FutureEither<bool> checkIfApplied(String jobId) async {
+    try {
+      final resp = await _dio.get(
+        ApplicationsEndpoints.checkApplied,
+        queryParameters: {'job_id': jobId},
+      );
+      final applied = resp.data['applied'] as bool? ?? false;
+      return right(applied);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // POST /jobs/applications/{id}/screening-answers/submit/
+  FutureEither<void> submitScreeningAnswers(
+    String applicationId,
+    List<Map<String, dynamic>> answers,
+  ) async {
+    try {
+      await _dio.post(
+        ApplicationsEndpoints.submitScreeningAnswers(applicationId),
+        data: {'answers': answers},
+      );
+      return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

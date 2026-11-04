@@ -113,6 +113,23 @@ class AuthRepository {
     }
   }
 
+  FutureEither<void> resendOtp({
+    required String email,
+    required String purpose,
+  }) async {
+    try {
+      await _dio.post(AuthEndpoints.resendOtp, data: {
+        'email': email,
+        'purpose': purpose,
+      });
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   FutureEither<Map<String, dynamic>> forgotPassword({
     required String email,
   }) async {
@@ -197,6 +214,27 @@ class AuthRepository {
       return right(null);
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  /// Updates account-level fields (full name / phone number) on the User
+  /// model itself. Distinct from the jobseeker profile endpoint, which has
+  /// no `full_name`/`phone_number` fields and silently ignores them.
+  FutureEither<UserModel> updateProfile({
+    String? fullName,
+    String? phoneNumber,
+  }) async {
+    try {
+      final res = await _dio.patch(AuthEndpoints.updateProfile, data: {
+        'full_name': ?fullName,
+        'phone_number': ?phoneNumber,
+      });
+      final data = (res.data['data'] ?? res.data) as Map<String, dynamic>;
+      return right(UserModel.fromJson(data));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

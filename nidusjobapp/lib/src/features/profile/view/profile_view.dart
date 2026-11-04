@@ -16,10 +16,25 @@ import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/cv_scan/model/parsed_cv.dart';
+import 'package:nidusjob_mobile/src/features/cv_scan/view/cv_scan_flow.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/provider/following_companies_provider.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/utils/cv_text_check.dart';
+import 'package:nidusjob_mobile/src/utils/quill_html.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/validators.dart';
+import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -41,6 +56,9 @@ class ProfileView extends ConsumerWidget {
     final projects = ref.watch(projectProvider);
     final certifications = ref.watch(certificationProvider);
     final resumes = ref.watch(resumeProvider);
+    final savedJobsState = ref.watch(savedJobsProvider);
+    final applicationsState = ref.watch(applicationsProvider);
+    final followingState = ref.watch(followingCompaniesProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -55,6 +73,9 @@ class ProfileView extends ConsumerWidget {
           ref.invalidate(projectProvider);
           ref.invalidate(certificationProvider);
           ref.invalidate(resumeProvider);
+          ref.invalidate(savedJobsProvider);
+          ref.invalidate(applicationsProvider);
+          ref.invalidate(followingCompaniesProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -182,13 +203,33 @@ class ProfileView extends ConsumerWidget {
 
               const SizedBox(height: 12),
 
+              // ── Upgrade Banner (free/expired plan only) ──
+              _UpgradeBannerSection(),
+
+              const SizedBox(height: 12),
+
               // ── AI Resume Banner ──
               _AIResumeBannerSection(
                 alreadyUsed:
                     profile.asData?.value?.oneClickProfileCreationDone ?? false,
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+
+              // ── Scan printed CV with camera ── (disabled, keep code for later)
+              // Padding(
+              //   padding: const EdgeInsets.symmetric(horizontal: 16),
+              //   child: OutlinedButton.icon(
+              //     onPressed: () => context.push(CvScanFlow.routePath),
+              //     icon: const Icon(Icons.document_scanner_outlined),
+              //     label: const Text('Scan printed CV with camera'),
+              //     style: OutlinedButton.styleFrom(
+              //       minimumSize: const Size.fromHeight(48),
+              //     ),
+              //   ),
+              // ),
+
+              // const SizedBox(height: 8),
 
               // ── About Section ──
               _AboutSection(
@@ -243,6 +284,29 @@ class ProfileView extends ConsumerWidget {
                 onTap: () => context.push(ResumeView.routePath),
               ),
 
+              const SizedBox(height: 8),
+
+              // ── My Activity Section ──
+              _MyActivitySection(
+                savedCount: savedJobsState.isLoading
+                    ? null
+                    : savedJobsState.allItems.length,
+                appliedCount: applicationsState.isLoading
+                    ? null
+                    : ref
+                          .read(applicationsProvider.notifier)
+                          .statusCounts()['all'],
+                followingCount: followingState.isLoading
+                    ? null
+                    : followingState.allItems.length,
+                onSavedTap: () => context.push(SavedJobsView.routePath),
+                onAppliedTap: () => context.push(AppliedJobsView.routePath),
+                onFollowingTap: () =>
+                    context.push(FollowingCompaniesView.routePath),
+                onSavedCompaniesTap: () =>
+                    context.push(SavedCompaniesView.routePath),
+              ),
+
               const SizedBox(height: 120),
             ],
           ),
@@ -268,7 +332,7 @@ class _AboutSection extends ConsumerWidget {
           ? [
               _ItemRow(
                 icon: Icons.person_outline,
-                content: Text(
+                content: _QuillHtmlPreview(
                   summary!,
                   style: TextStyle(
                     fontSize: 14,
@@ -310,10 +374,7 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
   void initState() {
     super.initState();
     _ctrl = quill.QuillController.basic();
-    final existing = widget.existing;
-    if (existing != null && existing.isNotEmpty) {
-      _ctrl.document = quill.Document()..insert(0, existing);
-    }
+    _ctrl.document = QuillHtml.documentFromSaved(widget.existing);
   }
 
   @override
@@ -323,13 +384,10 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
   }
 
   Future<void> _save() async {
-    final text = _ctrl.document.toPlainText().trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final err = await ref.read(profileProvider.notifier).updateAbout(text);
+    if (_ctrl.document.toPlainText().trim().isEmpty) return;
+    final html = QuillHtml.htmlFromDocument(_ctrl.document);
+    setState(() { _loading = true; _error = null; });
+    final err = await ref.read(profileProvider.notifier).updateAbout(html);
     if (!mounted) return;
     if (err != null) {
       setState(() {
@@ -411,6 +469,12 @@ class _WorkExperienceSection extends ConsumerWidget {
                         height: 1.4,
                       ),
                     ),
+                    if (e.description != null && e.description!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      _QuillHtmlPreview(e.description!,
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
+                    ],
                   ],
                 ],
               ),
@@ -462,9 +526,7 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     _titleCtrl = TextEditingController(text: e?.jobTitle ?? '');
     _companyCtrl = TextEditingController(text: e?.companyName ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.description != null && e!.description!.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.description!);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.description);
     _employmentType = e?.employmentType;
     _isCurrent = e?.isCurrent ?? false;
     if (e?.startDate != null) _startDate = DateTime.tryParse(e!.startDate);
@@ -521,7 +583,7 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
         ? null
         : DateFormat('yyyy-MM-dd').format(_endDate!);
     final descText = _descCtrl.document.toPlainText().trim();
-    final desc = descText.isEmpty ? null : descText;
+    final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -700,6 +762,12 @@ class _EducationSection extends ConsumerWidget {
                         height: 1.4,
                       ),
                     ),
+                    if (e.description != null && e.description!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      _QuillHtmlPreview(e.description!,
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
+                    ],
                   ],
                 ],
               ),
@@ -749,9 +817,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
     _schoolCtrl = TextEditingController(text: e?.institutionName ?? '');
     _gradeCtrl = TextEditingController(text: e?.grade ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.description != null && e!.description!.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.description!);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.description);
     _degree = e?.degree;
     _selectedMajor = e?.major;
     _isCurrent = e?.isCurrent ?? false;
@@ -805,7 +871,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
         ? null
         : _gradeCtrl.text.trim();
     final descText = _descCtrl.document.toPlainText().trim();
-    final desc = descText.isEmpty ? null : descText;
+    final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -1109,7 +1175,7 @@ class _ItemRow extends StatelessWidget {
   final IconData icon;
   final Widget content;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final Future<String?> Function() onDelete;
 
   const _ItemRow({
     required this.icon,
@@ -1159,7 +1225,10 @@ class _ItemRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               GestureDetector(
-                onTap: onDelete,
+                onTap: () async {
+                  final err = await onDelete();
+                  if (err != null && context.mounted) context.showErrorSnackBar(err);
+                },
                 child: Container(
                   width: 36,
                   height: 36,
@@ -1738,14 +1807,9 @@ class _ProjectsSection extends ConsumerWidget {
                   ),
                   if (e.technologiesUsed.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      e.technologiesUsed.join(', '),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey600,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
+                    _QuillHtmlPreview(e.projectDescription,
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.grey700, height: 1.4)),
                   ],
                   const SizedBox(height: 4),
                   Text(
@@ -1802,9 +1866,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.projectName ?? '');
     _descCtrl = quill.QuillController.basic();
-    if (e?.projectDescription != null && e!.projectDescription.isNotEmpty) {
-      _descCtrl.document = quill.Document()..insert(0, e.projectDescription);
-    }
+    _descCtrl.document = QuillHtml.documentFromSaved(e?.projectDescription);
     _urlCtrl = TextEditingController(text: e?.projectUrl ?? '');
     _githubCtrl = TextEditingController(text: e?.githubUrl ?? '');
     _techInputCtrl = TextEditingController();
@@ -1854,8 +1916,8 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    final desc = _descCtrl.document.toPlainText().trim();
-    if (name.isEmpty || desc.isEmpty) {
+    final descPlain = _descCtrl.document.toPlainText().trim();
+    if (name.isEmpty || descPlain.isEmpty) {
       setState(() => _error = 'Name and description are required');
       return;
     }
@@ -1877,9 +1939,8 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
       _error = null;
     });
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
-    final endStr = _isOngoing
-        ? null
-        : DateFormat('yyyy-MM-dd').format(_endDate!);
+    final endStr = _isOngoing ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
+    final desc = QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
@@ -2193,6 +2254,11 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       );
       return;
     }
+    final credUrl = _credUrlCtrl.text.trim();
+    if (credUrl.isNotEmpty && !Validators.isValidUrl(credUrl)) {
+      setState(() => _error = 'Enter a valid URL (including http:// or https://)');
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -2315,6 +2381,43 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
   }
 }
 
+/// Read-only rendering of a saved description field (About/summary, work
+/// experience, education, project). These are now stored as HTML — this
+/// renders that formatting instead of showing raw text/tags.
+class _QuillHtmlPreview extends StatelessWidget {
+  final String value;
+  final TextStyle style;
+
+  const _QuillHtmlPreview(this.value, {required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = quill.QuillController(
+      document: QuillHtml.documentFromSaved(value),
+      selection: const TextSelection.collapsed(offset: 0),
+      readOnly: true,
+    );
+    final paragraphStyle = quill.DefaultTextBlockStyle(
+      style,
+      quill.HorizontalSpacing.zero,
+      quill.VerticalSpacing.zero,
+      quill.VerticalSpacing.zero,
+      null,
+    );
+    return IgnorePointer(
+      child: quill.QuillEditor.basic(
+        controller: controller,
+        config: quill.QuillEditorConfig(
+          padding: EdgeInsets.zero,
+          showCursor: false,
+          scrollable: false,
+          customStyles: quill.DefaultStyles(paragraph: paragraphStyle),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuillField extends StatelessWidget {
   final quill.QuillController controller;
   final String label;
@@ -2407,6 +2510,178 @@ String _dateRange(String start, String? end, bool isCurrent) {
   return '${fmt(start)} – ${isCurrent ? 'Present' : (end != null ? fmt(end) : '')}';
 }
 
+// ── Upgrade Banner ────────────────────────────────────────────────────────────
+
+class _UpgradeBannerSection extends ConsumerStatefulWidget {
+  @override
+  ConsumerState<_UpgradeBannerSection> createState() =>
+      _UpgradeBannerSectionState();
+}
+
+class _UpgradeBannerSectionState extends ConsumerState<_UpgradeBannerSection>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1800))
+      ..repeat(reverse: true);
+    _pulse = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = ref.watch(subscriptionProvider);
+    final currentSub = sub.asData?.value?.subscription;
+
+    // Show banner when: free plan or no active subscription
+    final isFreeOrExpired = currentSub == null ||
+        currentSub.plan.finalPrice == 0 ||
+        !currentSub.isActive;
+    if (!isFreeOrExpired) return const SizedBox.shrink();
+
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context2, _) => GestureDetector(
+        onTap: () => context.push(PlansView.routePath),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary
+                    .withValues(alpha: 0.22 + _pulse.value * 0.28),
+                blurRadius: 10 + _pulse.value * 14,
+                spreadRadius: _pulse.value * 2,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      AppColors.primaryDarkest,
+                      AppColors.primaryDark,
+                      Color(0xFF1E7A52)
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(
+                        alpha: 0.25 + _pulse.value * 0.35),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(
+                            alpha: 0.10 + _pulse.value * 0.06),
+                        border: Border.all(
+                          color: const Color(0xFFFFD700)
+                              .withValues(alpha: 0.4 + _pulse.value * 0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: const Icon(Icons.workspace_premium_rounded,
+                          color: Color(0xFFFFD700), size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Plans & Credits',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                letterSpacing: 0.2),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Unlock AI search & unlimited applications',
+                            style: TextStyle(
+                                color: Colors.white60, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedBuilder(
+                      animation: _pulse,
+                      builder: (ctx2, _) => Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 13, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(
+                                  alpha: 0.4 + _pulse.value * 0.3),
+                              blurRadius: 6 + _pulse.value * 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Text(
+                          'Upgrade',
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 9,
+                right: 88,
+                child: Icon(Icons.auto_awesome,
+                    size: 11,
+                    color: Colors.white
+                        .withValues(alpha: 0.25 + _pulse.value * 0.55)),
+              ),
+              Positioned(
+                bottom: 10,
+                right: 100,
+                child: Icon(Icons.auto_awesome,
+                    size: 7,
+                    color: Colors.white
+                        .withValues(alpha: 0.15 + _pulse.value * 0.45)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── AI Resume Banner ─────────────────────────────────────────────────────────
 
 class _AIResumeBannerSection extends ConsumerStatefulWidget {
@@ -2422,6 +2697,7 @@ class _AIResumeBannerSectionState
     extends ConsumerState<_AIResumeBannerSection> {
   bool _expanded = false;
   bool _parsing = false;
+  bool _checkingFile = false;
   String? _selectedFileName;
   String? _selectedFilePath;
 
@@ -2446,9 +2722,28 @@ class _AIResumeBannerSectionState
       return;
     }
 
+    final path = result.files.single.path!;
+    setState(() => _checkingFile = true);
+    final hasText = await CvTextCheck.hasReadableText(path, ext);
+    if (!mounted) return;
+    setState(() => _checkingFile = false);
+
+    if (!hasText) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "This file doesn't have readable text — it looks like a "
+            'scanned image or an empty template. Please upload a '
+            'text-based CV.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _selectedFileName = result.files.single.name;
-      _selectedFilePath = result.files.single.path;
+      _selectedFilePath = path;
     });
   }
 
@@ -2458,27 +2753,28 @@ class _AIResumeBannerSectionState
       return;
     }
     setState(() => _parsing = true);
-    final error = await ref
-        .read(profileProvider.notifier)
-        .parseCvAndCreateProfile(_selectedFilePath!);
+    final result =
+        await ref.read(profileProvider.notifier).parseCv(_selectedFilePath!);
     if (!mounted) return;
     setState(() => _parsing = false);
 
-    if (error != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
+    if (result.error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error!)));
       return;
     }
 
     setState(() => _expanded = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Profile built from your CV! Your sections have been populated.',
-        ),
-      ),
+    final cv = ParsedCv.fromJson(result.data!);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CvScanFlow(initialCv: cv)),
     );
+    if (!mounted) return;
+    // The backend flips one_click_profile_creation_done as soon as parsing
+    // succeeds, regardless of whether the review below was saved — refetch
+    // so the "already used" banner state stays accurate either way.
+    ref.invalidate(profileProvider);
   }
 
   @override
@@ -2667,7 +2963,7 @@ class _AIResumeBannerSectionState
           ),
           const SizedBox(height: 20),
           GestureDetector(
-            onTap: _parsing ? null : _pickFile,
+            onTap: (_parsing || _checkingFile) ? null : _pickFile,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
@@ -2683,38 +2979,54 @@ class _AIResumeBannerSectionState
                   width: 1.5,
                 ),
               ),
-              child: Column(
-                children: [
-                  Icon(
-                    _selectedFilePath != null
-                        ? Icons.description_outlined
-                        : Icons.cloud_upload_outlined,
-                    size: 34,
-                    color: _selectedFilePath != null
-                        ? _primaryDark
-                        : AppColors.grey400,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _selectedFilePath != null
-                        ? _selectedFileName!
-                        : 'Tap to select your English CV',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: _selectedFilePath != null
-                          ? _primaryDark
-                          : AppColors.black87,
+              child: _checkingFile
+                  ? const Column(
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Checking file…',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        Icon(
+                          _selectedFilePath != null
+                              ? Icons.description_outlined
+                              : Icons.cloud_upload_outlined,
+                          size: 34,
+                          color: _selectedFilePath != null
+                              ? _primaryDark
+                              : AppColors.grey400,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _selectedFilePath != null
+                              ? _selectedFileName!
+                              : 'Tap to select your English CV',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: _selectedFilePath != null
+                                ? _primaryDark
+                                : AppColors.black87,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Supports PDF, DOC, DOCX',
+                          style: AppTextStyles.captionSmall,
+                        ),
+                      ],
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Supports PDF, DOC, DOCX',
-                    style: AppTextStyles.captionSmall,
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -3251,14 +3563,36 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
     'Other',
     'Prefer not to say',
   ];
+  static const _genderLabelToValue = {
+    'Male': 'male',
+    'Female': 'female',
+    'Other': 'other',
+    'Prefer not to say': 'na',
+  };
+  static const _genderValueToLabel = {
+    'male': 'Male',
+    'female': 'Female',
+    'other': 'Other',
+    'na': 'Prefer not to say',
+  };
   static const _jobTypeOptions = [
     'Full-time',
     'Part-time',
     'Contract',
     'Internship',
-    'Remote',
     'Freelance',
+    'Temporary',
+    'Remote',
   ];
+  static const _jobTypeLabelToValue = {
+    'Full-time': 'full_time',
+    'Part-time': 'part_time',
+    'Contract': 'contract',
+    'Internship': 'internship',
+    'Freelance': 'freelance',
+    'Temporary': 'temporary',
+    'Remote': 'remote',
+  };
 
   @override
   void initState() {
@@ -3287,9 +3621,8 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
     _githubCtrl = TextEditingController(text: p?.githubUrl ?? '');
     _portfolioCtrl = TextEditingController(text: p?.portfolioUrl ?? '');
     _locationInputCtrl = TextEditingController();
-    _gender = p?.gender;
-    if (p?.dateOfBirth != null)
-      _dateOfBirth = DateTime.tryParse(p!.dateOfBirth!);
+    _gender = _genderValueToLabel[p?.gender] ?? p?.gender;
+    if (p?.dateOfBirth != null) _dateOfBirth = DateTime.tryParse(p!.dateOfBirth!);
     _preferredJobTypes = List.from(p?.preferredJobTypes ?? []);
     _preferredLocations = List.from(p?.preferredLocations ?? []);
   }
@@ -3319,6 +3652,19 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
     if (result == null || result.files.single.path == null) return;
     setState(() => _imagePath = result.files.single.path);
+  }
+
+  Future<void> _removePhoto() async {
+    if (_imagePath != null) {
+      setState(() => _imagePath = null);
+      return;
+    }
+    final err = await ref.read(profileProvider.notifier).deleteAvatar();
+    if (!mounted) return;
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(err)));
+    }
   }
 
   Future<void> _pickDob() async {
@@ -3365,7 +3711,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           dateOfBirth: _dateOfBirth != null
               ? DateFormat('yyyy-MM-dd').format(_dateOfBirth!)
               : null,
-          gender: _gender,
+          gender: _genderLabelToValue[_gender] ?? _gender,
           address: _addressCtrl.text.trim(),
           city: _cityCtrl.text.trim(),
           stateProvince: _stateCtrl.text.trim(),
@@ -3392,7 +3738,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   @override
   Widget build(BuildContext context) {
     return _FormPage(
-      title: 'Edit Personal Information',
+      title: 'Personal Info',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -3467,6 +3813,19 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
               style: AppTextStyles.captionSmall,
             ),
           ),
+          if (_imagePath != null || widget.profile?.profileImage != null)
+            Center(
+              child: TextButton(
+                onPressed: _removePhoto,
+                child: Text(
+                  'Remove Photo',
+                  style: TextStyle(
+                    color: Colors.red.shade400,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 20),
 
           // Basic Information
@@ -3530,13 +3889,13 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           TextField(
             controller: _currentSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Current Salary'),
+            decoration: _inputDec('Current Salary (Monthly)'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _expectedSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Expected Salary'),
+            decoration: _inputDec('Expected Salary (Monthly)'),
           ),
 
           const SizedBox(height: 20),
@@ -3595,11 +3954,12 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           Wrap(
             spacing: 8,
             runSpacing: 4,
-            children: _jobTypeOptions.map((type) {
-              final selected = _preferredJobTypes.contains(type);
+            children: _jobTypeOptions.map((label) {
+              final value = _jobTypeLabelToValue[label]!;
+              final selected = _preferredJobTypes.contains(value);
               return FilterChip(
                 label: Text(
-                  type,
+                  label,
                   style: TextStyle(
                     fontSize: 12,
                     color: selected ? _primaryDark : AppColors.black87,
@@ -3608,9 +3968,9 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
                 selected: selected,
                 onSelected: (v) => setState(() {
                   if (v) {
-                    _preferredJobTypes.add(type);
+                    _preferredJobTypes.add(value);
                   } else {
-                    _preferredJobTypes.remove(type);
+                    _preferredJobTypes.remove(value);
                   }
                 }),
                 selectedColor: _primary.withValues(alpha: 0.15),
@@ -3766,6 +4126,171 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
           ),
         );
       },
+    );
+  }
+}
+
+// ── My Activity Section ───────────────────────────────────────────────────────
+
+class _MyActivitySection extends StatelessWidget {
+  final int? savedCount;
+  final int? appliedCount;
+  final int? followingCount;
+  final VoidCallback onSavedTap;
+  final VoidCallback onAppliedTap;
+  final VoidCallback onFollowingTap;
+  final VoidCallback onSavedCompaniesTap;
+
+  const _MyActivitySection({
+    required this.savedCount,
+    required this.appliedCount,
+    required this.followingCount,
+    required this.onSavedTap,
+    required this.onAppliedTap,
+    required this.onFollowingTap,
+    required this.onSavedCompaniesTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              'My Activity',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.grey500,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          _ActivityRow(
+            icon: Icons.send_rounded,
+            iconColor: const Color(0xFF6366F1),
+            label: 'Applied Jobs',
+            subtitle: appliedCount == null
+                ? 'Loading...'
+                : appliedCount == 0
+                    ? 'No applications yet'
+                    : '$appliedCount application${appliedCount == 1 ? '' : 's'}',
+            onTap: onAppliedTap,
+            isFirst: true,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.bookmark_rounded,
+            iconColor: _primary,
+            label: 'Saved Jobs',
+            subtitle: savedCount == null
+                ? 'Loading...'
+                : savedCount == 0
+                    ? 'No saved jobs yet'
+                    : '$savedCount job${savedCount == 1 ? '' : 's'} saved',
+            onTap: onSavedTap,
+            isFirst: false,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.business_rounded,
+            iconColor: const Color(0xFF0EA5E9),
+            label: 'Following',
+            subtitle: followingCount == null
+                ? 'Loading...'
+                : followingCount == 0
+                    ? 'Not following any companies'
+                    : 'Following $followingCount ${followingCount == 1 ? 'company' : 'companies'}',
+            onTap: onFollowingTap,
+            isFirst: false,
+          ),
+          const Divider(height: 1, indent: 56, endIndent: 16),
+          _ActivityRow(
+            icon: Icons.bookmark_border_rounded,
+            iconColor: const Color(0xFF8B5CF6),
+            label: 'Saved Companies',
+            subtitle: 'View companies you saved',
+            onTap: onSavedCompaniesTap,
+            isFirst: false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool isFirst;
+
+  const _ActivityRow({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    required this.isFirst,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, isFirst ? 4 : 12, 16, 14),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: iconColor, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: AppTextStyles.captionSmall),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: AppColors.grey400, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }

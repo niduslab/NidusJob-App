@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
+import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
+import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class SettingsView extends ConsumerWidget {
@@ -20,9 +24,11 @@ class SettingsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).whenOrNull(data: (u) => u);
+    final profile = ref.watch(profileProvider).asData?.value;
     final name = user?.name ?? '';
     final email = user?.email ?? '';
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
+    final imageUrl = profile?.profileImage;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -38,65 +44,85 @@ class SettingsView extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Account card ──
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
+            GestureDetector(
+              onTap: () => context.push(ProfileView.routePath),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
                     ),
-                    child: Center(
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: ClipOval(
+                        child: imageUrl != null
+                            ? Image.network(
+                                imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Center(
+                                  child: Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : Center(
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name.isNotEmpty ? name : 'My Account',
-                          style: const TextStyle(
-                            color: AppColors.black87,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name.isNotEmpty ? name : 'My Account',
+                            style: const TextStyle(
+                              color: AppColors.black87,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          email,
-                          style: TextStyle(
-                            color: AppColors.grey600,
-                            fontSize: 13,
+                          const SizedBox(height: 2),
+                          Text(
+                            email,
+                            style: TextStyle(
+                              color: AppColors.grey600,
+                              fontSize: 13,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -120,6 +146,20 @@ class SettingsView extends ConsumerWidget {
                 const SizedBox(height: 24),
                 _SectionLabel('Subscription'),
                 _SettingsTile(
+                  icon: Icons.star_rounded,
+                  label: 'Plans & Upgrade',
+                  onTap: () => context.push(PlansView.routePath),
+                  iconGradient: const LinearGradient(
+                    colors: [
+                      AppColors.boostedGold1,
+                      AppColors.boostedGold3,
+                      AppColors.boostedGold2,
+                    ],
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.topRight,
+                  ),
+                ),
+                _SettingsTile(
                   icon: Icons.workspace_premium_outlined,
                   label: 'My Subscription',
                   onTap: () => context.push(SubscriptionView.routePath),
@@ -140,6 +180,12 @@ class SettingsView extends ConsumerWidget {
                   icon: Icons.privacy_tip_outlined,
                   label: 'Privacy Policy',
                   onTap: () => context.push(PrivacyPolicyView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.assignment_return_outlined,
+                  label: 'Return & Refund Policy',
+                  onTap: () =>
+                      context.push(ReturnRefundPolicyView.routePath),
                 ),
                 const SizedBox(height: 24),
                 _SectionLabel('Account'),
@@ -216,6 +262,7 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback onTap;
   final Color? iconColor;
   final Color? labelColor;
+  final Gradient? iconGradient;
 
   const _SettingsTile({
     required this.icon,
@@ -223,10 +270,24 @@ class _SettingsTile extends StatelessWidget {
     required this.onTap,
     this.iconColor,
     this.labelColor,
+    this.iconGradient,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = iconGradient != null
+        ? AppColors.boostedGold1.withValues(alpha: 0.12)
+        : (iconColor ?? AppColors.primary).withValues(alpha: 0.1);
+
+    Widget iconWidget = Icon(icon, size: 18, color: iconColor ?? AppColors.primary);
+    if (iconGradient != null) {
+      iconWidget = ShaderMask(
+        shaderCallback: (bounds) => iconGradient!.createShader(bounds),
+        blendMode: BlendMode.srcIn,
+        child: Icon(icon, size: 18, color: Colors.white),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 2),
       decoration: BoxDecoration(
@@ -239,11 +300,10 @@ class _SettingsTile extends StatelessWidget {
           width: 36,
           height: 36,
           decoration: BoxDecoration(
-            color: (iconColor ?? AppColors.primary).withValues(alpha: 0.1),
+            color: bgColor,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(icon,
-              size: 18, color: iconColor ?? AppColors.primary),
+          child: iconWidget,
         ),
         title: Text(
           label,

@@ -3,6 +3,8 @@ class JobModel {
   final String? jobSlug; // used to fetch single job detail
   final String title;
   final String company;
+  final int? companyId;
+  final String? companySlug;
   final String? companyLogoUrl;
   final String location;
   final String? workType; // "On-site" | "Remote" | "Hybrid"
@@ -28,12 +30,17 @@ class JobModel {
   bool isSaved;
   bool isApplied;
   bool isAcceptingApplications;
+  final bool isExternalApplication;
+  final String? externalApplicationUrl;
+  final String? externalApplicationEmail;
 
   JobModel({
     required this.id,
     this.jobSlug,
     required this.title,
     required this.company,
+    this.companyId,
+    this.companySlug,
     this.companyLogoUrl,
     required this.location,
     this.workType,
@@ -59,6 +66,9 @@ class JobModel {
     this.isSaved = false,
     this.isApplied = false,
     this.isAcceptingApplications = true,
+    this.isExternalApplication = false,
+    this.externalApplicationUrl,
+    this.externalApplicationEmail,
   });
 
   String get salaryDisplay {
@@ -155,15 +165,24 @@ class JobModel {
     final jobId = json['job_id'].toString();
     final slug = _buildSlug(
       json['job_title'] as String? ?? '',
-      city,
+      city.isNotEmpty ? city : (country.isNotEmpty ? country : rawLocation),
       jobId,
     );
+
+    // This endpoint does not return `is_external_application` — derive it
+    // from `application_method` (same field the detail/search endpoints use).
+    final appMethod = json['application_method'] as String?;
+    final isExternal = appMethod == 'external' ||
+        appMethod == 'external_email' ||
+        (json['is_external_application'] as bool? ?? false);
 
     return JobModel(
       id: jobId,
       jobSlug: slug,
       title: json['job_title'] as String? ?? '',
       company: json['company_name'] as String? ?? '',
+      companyId: json['company_id'] as int?,
+      companySlug: json['company_slug'] as String?,
       companyLogoUrl: logoUrl,
       location: displayLocation,
       workType: workType,
@@ -177,6 +196,9 @@ class JobModel {
       applicantCount: json['total_applications'] as int?,
       badgeText: badgeText,
       scoreBreakdown: scoreBreakdown,
+      isExternalApplication: isExternal,
+      externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -241,6 +263,8 @@ class JobModel {
       jobSlug: json['job_slug'] as String?,
       title: json['job_title'] as String? ?? '',
       company: json['company_name'] as String? ?? '',
+      companyId: json['company_id'] as int?,
+      companySlug: json['company_slug'] as String?,
       companyLogoUrl: logoUrl,
       location: displayLocation,
       workType: workType,
@@ -265,6 +289,9 @@ class JobModel {
       isApplied: (json['is_applied'] as bool?) ?? false,
       isAcceptingApplications:
           (json['is_accepting_applications'] as bool?) ?? true,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -300,6 +327,7 @@ class JobModel {
     final isBoosted = json['is_boosted'] as bool? ?? false;
     final badgeText = isBoosted ? 'Boosted' : daysAgo <= 3 ? 'New' : null;
 
+    final appMethod = json['application_method'] as String?;
     return JobModel(
       id: json['job_id'].toString(),
       jobSlug: json['job_slug'] as String?,
@@ -315,8 +343,12 @@ class JobModel {
       badgeText: badgeText,
       isSaved: json['is_saved'] as bool? ?? false,
       isApplied: json['is_applied'] as bool? ?? false,
-      isAcceptingApplications:
-          (json['application_method'] as String?) != 'closed',
+      isAcceptingApplications: appMethod != 'closed',
+      isExternalApplication: appMethod == 'external' ||
+          appMethod == 'external_email' ||
+          (json['is_external_application'] as bool? ?? false),
+      externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -392,6 +424,9 @@ class JobModel {
       isApplied: json['is_applied'] as bool? ?? false,
       isAcceptingApplications:
           json['is_accepting_applications'] as bool? ?? true,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
+      externalApplicationEmail: json['external_application_email'] as String?,
     );
   }
 
@@ -406,8 +441,10 @@ class JobModel {
       companyLogoUrl: company['logo_url'] as String? ??
           json['company_logo_url'] as String?,
       location: json['location'] as String? ?? '',
-      workType: json['work_type'] as String?,
-      jobType: json['job_type'] as String? ?? 'Full-time',
+      workType: json['work_type'] != null
+          ? _mapWorkType(json['work_type'] as String)
+          : null,
+      jobType: _mapContractType(json['job_type'] as String? ?? 'full_time'),
       experienceLevel: json['experience_level'] as String?,
       salaryMin: json['salary_min'] as int?,
       salaryMax: json['salary_max'] as int?,
@@ -420,26 +457,38 @@ class JobModel {
       applicantCount: json['applicant_count'] as int?,
       badgeText: json['badge'] as String?,
       isSaved: (json['is_saved'] as bool?) ?? false,
+      isExternalApplication: json['is_external_application'] as bool? ?? false,
+      externalApplicationUrl: json['external_application_url'] as String?,
     );
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
-  static String _mapContractType(String raw) => switch (raw) {
-        'full_time' => 'Full-time',
-        'part_time' => 'Part-time',
+  static String _mapContractType(String raw) => switch (raw.toLowerCase()) {
+        'full_time' || 'full-time' || 'fulltime' => 'Full-time',
+        'part_time' || 'part-time' || 'parttime' => 'Part-time',
         'internship' => 'Internship',
         'contract' => 'Contract',
         'freelance' => 'Freelance',
-        _ => raw.isNotEmpty ? raw : 'Full-time',
+        'temporary' => 'Temporary',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'Full-time',
       };
 
-  static String _mapWorkType(String raw) => switch (raw) {
-        'onsite' => 'On-site',
+  static String _mapWorkType(String raw) => switch (raw.toLowerCase()) {
+        'onsite' || 'on_site' || 'on-site' => 'On-site',
         'remote' => 'Remote',
         'hybrid' => 'Hybrid',
-        _ => raw.isNotEmpty ? raw : 'On-site',
+        'in_person' || 'in-person' => 'In Person',
+        _ => raw.isNotEmpty ? _toTitleCase(raw) : 'On-site',
       };
+
+  static String _toTitleCase(String raw) => raw
+      .replaceAll('_', ' ')
+      .replaceAll('-', ' ')
+      .split(' ')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+      .join(' ');
 
   static String _buildExperienceLevel(int min, int max) {
     if (min == 0 && max == 0) return 'Entry Level';
@@ -448,13 +497,28 @@ class JobModel {
     return '$min–$max Years';
   }
 
-  // Mirrors Django slugify: lowercase, spaces→hyphens, remove non-alnum-hyphen
-  static String _buildSlug(String title, String city, String id) {
-    String slugify(String s) => s
-        .toLowerCase()
-        .replaceAll(' ', '-')
-        .replaceAll(RegExp(r'[^a-z0-9-]'), '');
-    return '${slugify(title)}-${slugify(city)}-$id';
+  // Mirrors backend JobPost._slug_base(): slugify("$title-$location")[:180]-$id
+  // Combining title+location BEFORE slugifying (rather than slugifying each
+  // part separately) matters so consecutive hyphens/whitespace collapse the
+  // same way Django's slugify does — otherwise the slug this builds won't
+  // match the job's real slug and GET /jobs/posts/{slug}/ 404s.
+  static String _buildSlug(String title, String location, String id) {
+    final raw = [title, location].where((s) => s.isNotEmpty).join('-');
+    var base = _slugify(raw);
+    if (base.length > 180) base = base.substring(0, 180);
+    if (base.isEmpty) base = 'job';
+    return '$base-$id';
+  }
+
+  // Mirrors Django's django.utils.text.slugify (ascii path):
+  // lowercase, strip chars that aren't word chars/whitespace/hyphen,
+  // collapse whitespace/hyphen runs to a single hyphen, trim edges.
+  static String _slugify(String s) {
+    var v = s.toLowerCase();
+    v = v.replaceAll(RegExp(r'[^a-z0-9\s_-]'), '');
+    v = v.replaceAll(RegExp(r'[-\s]+'), '-');
+    v = v.replaceAll(RegExp(r'^[-_]+|[-_]+$'), '');
+    return v;
   }
 
   static String _stripHtml(String html) {

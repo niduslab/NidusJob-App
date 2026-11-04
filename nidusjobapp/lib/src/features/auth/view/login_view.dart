@@ -5,6 +5,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/signup_view.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,12 +27,30 @@ class _LoginViewState extends ConsumerState<LoginView> {
   bool _isPasswordVisible = false;
   bool _loading = false;
   bool _googleLoading = false;
+  bool _linkedInLoading = false;
+
+  void _onFocusChange(FocusNode node, TextEditingController controller) {
+    if (node.hasFocus && controller.text.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !node.hasFocus) return;
+        controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: controller.text.length,
+        );
+      });
+    }
+    setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-    _emailFocusNode.addListener(() => setState(() {}));
-    _passwordFocusNode.addListener(() => setState(() {}));
+    _emailFocusNode.addListener(
+      () => _onFocusChange(_emailFocusNode, _emailController),
+    );
+    _passwordFocusNode.addListener(
+      () => _onFocusChange(_passwordFocusNode, _passwordController),
+    );
   }
 
   @override
@@ -48,10 +67,11 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final password = _passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      _showError('Please fill in all fields');
+      context.showErrorSnackBar('Please fill in all fields');
       return;
     }
 
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
     final result = await ref
         .read(authProvider.notifier)
@@ -62,9 +82,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
     if (result.error == null) return; // router redirect handles success
 
     if (result.code == 'EMAIL_NOT_VERIFIED') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please verify your email first.')),
-      );
+      messenger.showErrorSnackBar('Please verify your email first.');
       context.push(
         OtpView.routePath,
         extra: OtpArgs(email: email, purpose: 'registration'),
@@ -72,28 +90,42 @@ class _LoginViewState extends ConsumerState<LoginView> {
       return;
     }
 
-    _showError(result.error!);
+    messenger.showErrorSnackBar(result.error!);
   }
 
   Future<void> _loginWithGoogle() async {
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _googleLoading = true);
     final error = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
     setState(() => _googleLoading = false);
-    if (error != null) _showError(error);
+    if (error != null) messenger.showErrorSnackBar(error);
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  Future<void> _loginWithLinkedIn() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _linkedInLoading = true);
+    final error = await ref.read(authProvider.notifier).loginWithLinkedIn();
+    if (!mounted) return;
+    setState(() => _linkedInLoading = false);
+    if (error != null) messenger.showErrorSnackBar(error);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 40,
+            bottom: 40 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -271,6 +303,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                     child: _SocialButton(
                       label: 'LinkedIn',
                       icon: Icons.business_center_outlined,
+                      loading: _linkedInLoading,
+                      onTap: _linkedInLoading ? null : _loginWithLinkedIn,
                     ),
                   ),
                 ],
@@ -335,6 +369,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
             ],
           ),
         ),
+        ),
       ),
     );
   }
@@ -368,7 +403,10 @@ class _AuthField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final focused = focusNode.hasFocus;
-    return Container(
+    return GestureDetector(
+      onTap: () => focusNode.requestFocus(),
+      behavior: HitTestBehavior.translucent,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: AppColors.grey50,
@@ -414,6 +452,7 @@ class _AuthField extends StatelessWidget {
           ),
           ?suffixIcon,
         ],
+      ),
       ),
     );
   }

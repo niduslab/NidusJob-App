@@ -1,20 +1,5 @@
-Applied jobs has filters like "All,Submitted, Under Review, Accepted, Rejected " and so on. (check website for more) alse each has count too like total number of All, Submitted .... you got the point.
-we need to add that to our app too.
+THe issue we are facing 
 
-Recommended jobs(saved jobs), applied jobs, external jobs they all have serach feature and pagination too. we need to implement that.
-pagination need to be centralized as they all mostly follow the same pattern. 
-
-------------------------------
-
-[BACKEND CONTEXT FOR IMPLEMENTATION]
-Please refer to the detailed guide at:
-job_app/NidusJob-App/docs/memode/BACKEND_CONTEXT.md
-
-Summary of verified endpoints:
-- AI Recommendations: POST /api/v1/ai/jobs/recommend-for-profile/?search=Ab
-- Applied Jobs (Meta Counts): GET /api/v1/jobs/applications/my-applications/
-- External Jobs (Paginated): GET /api/v1/auth/profile/external-saved-jobs/
-
-Authentication: Use Bearer Token in Authorization header.
-Pagination: Use 'next' and 'page' query parameters for all server-side lists.
-Search: Server-side search is supported across all verified endpoints.
+- Not api error respone are given to our User. Thats a huge mistake.
+we suppose to show all the api error messages to user. using snackbar.
+like we are doing for login, signup, etc.

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class BillingHistoryView extends ConsumerStatefulWidget {
   static const routePath = '/settings/billing';
@@ -28,16 +29,7 @@ class _BillingHistoryViewState extends ConsumerState<BillingHistoryView> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        title: const Text(
-          'Billing History',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-      ),
+      appBar: const AppHeader(title: 'Billing History', showBell: false),
       body: async.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
@@ -175,7 +167,7 @@ class _PaymentTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${payment.amount}',
+                '৳${payment.amount}',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -267,7 +259,7 @@ class _TransactionTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '\$${tx.amount}',
+                '৳${tx.amount}',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -277,7 +269,7 @@ class _TransactionTile extends StatelessWidget {
               if (double.tryParse(tx.prorationCredit) != null &&
                   double.parse(tx.prorationCredit) > 0)
                 Text(
-                  'Credit: \$${tx.prorationCredit}',
+                  'Credit: ৳${tx.prorationCredit}',
                   style: TextStyle(
                       fontSize: 11, color: AppColors.primary),
                 ),
