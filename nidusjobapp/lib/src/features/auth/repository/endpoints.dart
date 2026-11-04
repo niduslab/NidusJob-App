@@ -12,6 +12,8 @@ class AuthEndpoints {
   static String get forgotPassword => '${Endpoints.baseUrl}/auth/forgot-password/';
   static String get updatePassword => '${Endpoints.baseUrl}/auth/update-password/';
   static String get updateProfile => '${Endpoints.baseUrl}/auth/profile/';
+  // Same resource as updateProfile; DELETE removes the signed-in user's account.
+  static String get deleteAccount => '${Endpoints.baseUrl}/auth/profile/';
 
   static String socialExchangeToken(String provider) =>
       '${Endpoints.baseUrl}/auth/social/$provider/exchange-token/';

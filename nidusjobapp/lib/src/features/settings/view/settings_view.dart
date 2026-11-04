@@ -14,7 +14,13 @@ import 'package:nidusjob_mobile/src/features/notifications/view/notification_set
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+
+// Backend delete-account API isn't officially ready yet. While false, the
+// tile shows "Coming soon". Flip to true once backend confirms
+// DELETE /auth/profile/ — must be true before Play Store release.
+const _kAccountDeletionEnabled = false;
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
@@ -196,6 +202,18 @@ class SettingsView extends ConsumerWidget {
                   iconColor: Colors.red.shade400,
                   onTap: () => _confirmLogout(context, ref),
                 ),
+                _SettingsTile(
+                  icon: Icons.delete_forever_outlined,
+                  label: 'Delete Account',
+                  labelColor: Colors.red.shade600,
+                  iconColor: Colors.red.shade400,
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => _kAccountDeletionEnabled
+                        ? const _DeleteAccountDialog()
+                        : const _DeleteAccountComingSoonDialog(),
+                  ),
+                ),
               ],
             ),
           ],
@@ -231,6 +249,164 @@ class SettingsView extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DeleteAccountComingSoonDialog extends StatelessWidget {
+  const _DeleteAccountComingSoonDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('Coming soon',
+          style: TextStyle(fontWeight: FontWeight.bold)),
+      content: const Text(
+        'Deleting your account from the app will be available in an '
+        'upcoming update.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('OK',
+              style: TextStyle(
+                  color: AppColors.primary, fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
+  }
+}
+
+/// Requires the password (backend needs it) and typing DELETE so the account
+/// can't be removed by an accidental tap.
+class _DeleteAccountDialog extends ConsumerStatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  ConsumerState<_DeleteAccountDialog> createState() =>
+      _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
+  static const _confirmWord = 'DELETE';
+  final _ctrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _deleting = false;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    setState(() => _deleting = true);
+    final error = await ref
+        .read(authProvider.notifier)
+        .deleteAccount(password: _passwordCtrl.text);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _deleting = false);
+      context.showErrorSnackBar(error);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    Navigator.pop(context);
+    router.go(LoginView.routePath);
+    messenger.showSuccessSnackBar('Your account has been deleted.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canDelete = !_deleting &&
+        _passwordCtrl.text.isNotEmpty &&
+        _ctrl.text.trim() == _confirmWord;
+    return AlertDialog(
+      // Two text fields + keyboard can overflow small screens.
+      scrollable: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: const Text('Delete account?',
+          style: TextStyle(fontWeight: FontWeight.bold)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This permanently deletes your account, profile, resumes, '
+            'applications and messages. This cannot be undone.\n\n'
+            'Active subscriptions are not refunded.',
+          ),
+          const SizedBox(height: 16),
+          Text('Password',
+              style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _passwordCtrl,
+            enabled: !_deleting,
+            obscureText: _obscure,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Enter your password',
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10)),
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Type $_confirmWord to confirm',
+              style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _ctrl,
+            enabled: !_deleting,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: _confirmWord,
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _deleting ? null : () => Navigator.pop(context),
+          child: Text('Cancel', style: TextStyle(color: AppColors.grey600)),
+        ),
+        TextButton(
+          onPressed: canDelete ? _delete : null,
+          child: _deleting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text('Delete',
+                  style: TextStyle(
+                      color: canDelete
+                          ? Colors.red.shade600
+                          : AppColors.grey400,
+                      fontWeight: FontWeight.bold)),
+        ),
+      ],
     );
   }
 }

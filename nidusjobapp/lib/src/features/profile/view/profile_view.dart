@@ -340,9 +340,9 @@ class _AboutSection extends ConsumerWidget {
                     height: 1.5,
                   ),
                 ),
+                // No delete: About is a required profile field (server
+                // rejects empty), and the web only offers edit too.
                 onEdit: () => _showAboutPage(context, existing: summary),
-                onDelete: () =>
-                    ref.read(profileProvider.notifier).updateAbout(''),
               ),
             ]
           : [],
@@ -1175,13 +1175,14 @@ class _ItemRow extends StatelessWidget {
   final IconData icon;
   final Widget content;
   final VoidCallback onEdit;
-  final Future<String?> Function() onDelete;
+  // Null hides the delete button (e.g. required fields like About).
+  final Future<String?> Function()? onDelete;
 
   const _ItemRow({
     required this.icon,
     required this.content,
     required this.onEdit,
-    required this.onDelete,
+    this.onDelete,
   });
 
   @override
@@ -1223,26 +1224,28 @@ class _ItemRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () async {
-                  final err = await onDelete();
-                  if (err != null && context.mounted) context.showErrorSnackBar(err);
-                },
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: Colors.red.shade400,
+              if (onDelete != null) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () async {
+                    final err = await onDelete!();
+                    if (err != null && context.mounted) context.showErrorSnackBar(err);
+                  },
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red.shade400,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

@@ -12,6 +12,8 @@ class LocalErrors {
   static const noInternet = 'No internet connection.';
   static const serverUnreachable =
       'Could not reach the server. Please try again later.';
+  static const serverError =
+      'Something went wrong on our side. Please try again later.';
   static const employerNotSupported =
       'This app is for job seekers only. Looking to hire? Visit nidusjob.com — employer app coming soon.';
 }

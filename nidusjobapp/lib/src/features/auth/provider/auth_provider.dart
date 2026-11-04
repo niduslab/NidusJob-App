@@ -80,6 +80,22 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     return null;
   }
 
+  /// Deletes the account on the server, then clears local session like logout.
+  /// Returns null on success, or an error message string (user stays signed in).
+  Future<String?> deleteAccount({required String password}) async {
+    final result = await _repo.deleteAccount(password: password);
+    return result.fold(
+      (failure) => failure.message,
+      (_) async {
+        await GoogleAuthService.signOut();
+        await _persist(null);
+        invalidateAllUserProviders(ref);
+        state = const AsyncData(null);
+        return null;
+      },
+    );
+  }
+
   /// Triggers native Google account picker, exchanges the serverAuthCode with
   /// the backend, and sets auth state on success.
   /// Returns null on success or cancel, error message string on failure.
