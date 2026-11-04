@@ -1,101 +1,106 @@
 # NidusJob Mobile App — Features Pending / Not Yet Implemented
-**Last Updated:** July 8, 2026 (updated after verifying Withdraw Application already implemented)  
-**Compared against:** NidusJob Web (`nidus-job-frontend`) — features present on web but missing from mobile
+**Last Updated:** November 4, 2026 (full re-audit)
+**Compared against:** NidusJob Web (`nidus-job-frontend`, `main` @ `c6a9f3d`, 2026-11-03) + live sitemap of nidusjob.com
+**Scope:** job-seeker features only. Employer / admin / C-suite are out of scope (see bottom).
+
+> The July 8 version of this file is obsolete. Of its 10 items, 7 are now DONE:
+> LinkedIn sign-in, screening questions in apply, AI interview prep (Smart Guide), dashboard stats,
+> profile completion breakdown, return/refund policy link, add external job.
 
 ---
 
-## Priority: HIGH (Breaks core user flows)
+## 🔴 HIGH — needed before Play Store / core flows broken
 
-### 1. LinkedIn Sign-In ❌
-- **Web has it:** Full LinkedIn OAuth at `/linkedin/callback`
-- **App status:** Not implemented at all — no service, no button, no backend call
-- **Impact:** Users who registered via LinkedIn on web cannot log in on mobile
-- **Fix needed:** Add LinkedIn OAuth, add button on Login screen, call `/auth/social/linkedin/exchange-token/`
+### 1. Delete Account ❌
+- **Why:** Google Play policy requires in-app account deletion for any app that lets users sign up. Store review will reject without it.
+- **App:** no delete option anywhere.
+- **Fix:** Settings → "Delete account" with confirm dialog. Confirm the endpoint with backend (web has no job-seeker UI for it either).
 
-### 2. Apple Sign-In ❌
-- **Web has it:** Apple OAuth supported
-- **App status:** Not implemented — no service, no button
-- **Impact:** iOS App Store guidelines require Apple Sign-In when any other social login is offered — this may block App Store submission
-- **Fix needed:** `sign_in_with_apple` package + backend token exchange
+### 2. Interview Invitations (pick / confirm / decline slot) ❌
+- **Web:** `/jobseeker/interview-invitations` + slot dialog + dashboard card (refactored 2026-10-26).
+- **App:** only shows interview details for an application. Users cannot answer an employer's invitation.
+- **Endpoints:** `GET /jobs/my-interview-invitations/?status=`, `GET /jobs/interview-invitations/{token}/`, `POST …/{token}/hold/ | release/ | confirm/ {slot_id}`, `POST …/{token}/decline/ {reason}`. WS: `interview_invite_subscribe/unsubscribe`, server `interview_slot_held/released`.
 
-### 3. Screening Questions in Apply Flow ❌
-- **Web has it:** Dedicated step in the apply flow for answering employer screening questions
-- **App status:** The API call to `/jobs/posts/{jobId}/screening-questions/` exists and is fetched, but the step is **never shown in the UI**. Answers are never collected or submitted
-- **Impact:** Employers who require screening Q&A get applications with no answers
-- **Fix needed:** Insert a Step 2.5 (or Step 1.5) in the apply sheet that displays and collects screening question answers, then includes them in the final submission payload
+### 3. Support Tickets ❌
+- **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
+- **App:** none. Notification click-through to "support" has nowhere to go.
+- **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
-### 4. Firebase Push Notifications (FCM) ❌
-- **Web has it:** Browser push notifications
-- **App status:** Full FCM infrastructure is in place (`fcm_service.dart`, `notification_router.dart`, background handlers) but **Firebase credentials are placeholder/empty**. Push notifications do not fire on real devices
-- **Impact:** Users get no push alerts for new job matches, application updates, interview schedules, or messages when the app is in background/closed
-- **Fix needed:** Replace placeholder `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) with real Firebase project credentials, then test end-to-end
+### 4. Plan Feature Gates ❌
+- **Web:** `useJobseekerFeature` / `LockedFeatureCTA` (2026-07-13) reading plan flags `anti_ghosting_tracker_enabled`, `application_insights_enabled`, `profile_viewers_visible`, `shortlist_visibility_enabled`, and `feature_usage.direct_message` (messaging requires active plan).
+- **App:** no gating — paid features may be shown to free users, or fail with a server error.
+- **Fix:** read flags from `GET /payment/subscription/current/`, add a reusable locked-feature widget.
 
 ---
 
-## Priority: MEDIUM (Noticeable gaps vs. web experience)
+## 🟡 MEDIUM — clear gaps vs web
 
-### 5. AI Interview Prep ❌
-- **Web has it:** Full AI Interview Questions modal in the job seeker dashboard — generates questions tailored to the job
-- **App status:** API endpoint `/ai/interview-questions/generate/` is defined in the repository layer but there is no UI screen, button, or entry point exposed to the user
-- **Fix needed:** Add "Prep for Interview" button on Job Detail or Applied Jobs screen, wire to existing endpoint, show generated questions
-
-### 6. Application Detail View ❌
-- **Web has it:** Full single application detail page showing conversation history, status timeline, screening answers, interview info
-- **App status:** Applied Jobs shows a list only — there is no tap-to-view detail screen for a single application
-- **Fix needed:** Add application detail screen at `/jobs/applications/{id}`
-
-### 7. Dashboard Home Stats ❌
-- **Web has it:** Job Seeker dashboard landing page with stats (applied count, saved count, interview count, profile match score)
-- **App status:** `dashboard_model.dart`, `dashboard_repository.dart`, and `dashboard_provider.dart` exist as skeleton files. The `/dashboard/jobseeker/` endpoint is available but nothing is displayed to the user
-- **Fix needed:** Build a stats card section on the Feed screen or a dedicated Dashboard tab using the existing provider
+| # | Feature | Web route / since | Endpoints |
+|---|---|---|---|
+| 5 | **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
+| 6 | **Application detail** (status, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
+| 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
+| 8 | **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
+| 9 | **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
+| 10 | **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
+| 11 | **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
+| 12 | **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
+| 13 | **Profile field requirements** (required asterisks/validation from server) | (08-23) | `GET /auth/profile/jobseeker/field-requirements/` |
+| 14 | **Start a new conversation** | messages | app can only open existing threads |
 
 ---
 
-## Priority: LOW (Polish / completeness)
+## 🟢 LOW — polish
 
-### 8. Profile Completion Breakdown ❌
-- **Web has it:** Detailed breakdown showing which specific sections are complete and which are missing (tooltip-style guidance)
-- **App status:** Profile completion ring shows the overall percentage visually but no section-by-section breakdown or "complete this to improve your score" guidance
-- **Fix needed:** Call `GET /auth/profile/jobseeker/completion-breakdown/` and display itemized checklist
-
-### 9. Return / Refund Policy Page ❌
-- **Web has it:** Dedicated `/return-refund-policy` page
-- **App status:** Only Terms and Privacy Policy are linked in Settings > Legal
-- **Fix needed:** Add Return/Refund Policy link in Settings > Legal section
-
-### 10. Add External Job (Manual Entry) ❌
-- **Web has it:** Job seekers can manually add externally sourced jobs they found outside the platform
-- **App status:** External Jobs screen shows the list but has no "Add" button to create a new entry
-- **Fix needed:** Add FAB calling `POST /auth/profile/external-saved-jobs/`
+- **Login `device_id`** — web sends it since 11-01. Ask backend if it is required (single-device sessions?).
+- **FCM token unregister on logout** — not done.
+- **Resume download** — `GET /jobs/download-resume/{slot}/`.
+- **Report employer UI** — repo method `reportEmployer()` exists, no button.
+- **Company follower count** — `GET /auth/companies/{id}/followers/`.
+- **Job categories filter** — `getCategories()` exists, unused.
+- **Delete search history** — not possible.
+- **Deep links** — no `/jobs/:slug` / `/companies/:slug` URL routes (needed for shared links + notifications).
+- **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
+- **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
 
 ---
 
-## Out of Scope for Mobile (Web-only — not planned for app)
+## 🍎 iOS only (when iOS release is planned)
 
-These features exist on the web but are employer/admin facing and are not planned for the mobile app:
+- **Apple Sign-In** ❌ — mandatory by App Store rules because Google + LinkedIn are offered.
+- **iOS Firebase** ❌ — `firebase_options.dart` throws for iOS; `ios/Runner/GoogleService-Info.plist` is a placeholder. (Android FCM is fully wired.)
 
-| Feature | Why Not on Mobile |
-|---------|-----------------|
-| Employer Portal (post jobs, pipeline, hiring) | Mobile app is job seeker only |
-| Admin Panel (user management, moderation, analytics) | Internal admin tool |
-| Employer Analytics & Groq Dashboards | Internal only |
-| Content Moderation & Reports (admin) | Internal only |
-| Landing / About / Career College pages | Web marketing pages |
-| Return/Refund Policy page | Low priority (legal web page) |
+---
+
+## Out of scope for mobile (web-only)
+
+| Feature | Why |
+|---|---|
+| Employer portal, hiring pipeline, NidusTime | App is job-seeker only |
+| Admin panel, moderation, analytics | Internal |
+| C-suite / Executive opportunities (signup quiz, NDA, exec applications, C-suite dashboard/profile) | Separate `c_suite` user type — decide later if the app should support it |
+| Traffic / Web-Vitals / servermon ingest, marketing stats `/r/:token/stats` | Web infrastructure |
+| About, Career College, landing sections | Marketing pages |
 
 ---
 
 ## Quick Summary
 
-| Pending Item | Priority | Effort Estimate |
+| Pending Item | Priority | Effort |
 |---|---|---|
-| LinkedIn Sign-In | 🔴 High | Medium |
-| Apple Sign-In | 🔴 High | Medium |
-| Screening Questions in Apply | 🔴 High | Medium–High |
-| Firebase Push Notifications (FCM) | 🔴 High | Low (config only) |
-| AI Interview Prep UI | 🟡 Medium | Medium |
-| Application Detail Screen | 🟡 Medium | Medium |
-| Dashboard Home Stats | 🟡 Medium | Medium |
-| Profile Completion Breakdown | 🟢 Low | Low |
-| Return/Refund Policy link | 🟢 Low | Very Low |
-| Add External Job (manual) | 🟢 Low | Low |
+| Delete account | 🔴 High (Play Store) | Low |
+| Interview invitations | 🔴 High | Medium–High |
+| Support tickets | 🔴 High | Medium |
+| Plan feature gates | 🔴 High | Medium |
+| Anti-ghosting tracker | 🟡 Medium | Medium |
+| Application detail | 🟡 Medium | Low–Medium |
+| Refer & Earn | 🟡 Medium | High |
+| Job-seeker verification | 🟡 Medium | Medium–High |
+| ATS resume score | 🟡 Medium | Low–Medium |
+| Dashboard insights | 🟡 Medium | Medium |
+| Promotional offers | 🟡 Medium | Medium |
+| Remote jobs | 🟡 Medium | Low |
+| Field requirements | 🟡 Medium | Low |
+| New conversation | 🟡 Medium | Low |
+| Low-priority polish (10 items) | 🟢 Low | Low each |
+| Apple Sign-In, iOS Firebase | 🍎 iOS | Medium |

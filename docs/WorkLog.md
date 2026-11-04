@@ -16,6 +16,7 @@ Newest on top. One entry per work session.
 - Google Sign-In `ApiException: 10`: old `GOOGLE_WEB_CLIENT_ID` (`276909568469-…`, from `docs/api/GoogleSignIn.md`) is in a GCP project we can't access. Switched to Web client "Nidusjob OAuth" in GCP project **NidusJob** (`97087565057`, id `nidusjob-495910`) — the one nidusjob.com uses. Added Android client "Android client 2" there with this PC's debug SHA-1 `D0:56:93:…:AB:E2`. Confirmed: Google login works end-to-end on device (so backend uses the same Web ID). Updated `docs/api/GoogleSignIn.md`.
 - Previous developer has left — I now maintain the app alone. Kept GCP client "Nidusjob Android" (SHA-1 `B1:9F:…`): could be old dev's PC or the Codemagic `nidusjob_upload_keystore`; decide at Play Store setup. → Later same day: deleted it (old dev gone, not on Play Store; restorable 30 days). GCP now has only: Web "Nidusjob OAuth" + Android "NidusJob Android" (renamed from "Android client 2"; SHA-1 `D0:56:…`, this PC's debug key).
 - Rebuilt team APK (`--split-per-abi`) with the new Google client ID.
+- Full web-vs-app feature audit (frontend `main` @ `c6a9f3d` 2026-11-03 + live sitemap). Rewrote `docs/STATUS_LEFT.md`: 7 of the 10 July items were already done; new gaps listed (delete account, interview invitations, support tickets, plan gates, Refer & Earn, verification, ATS, offers, …).
 
 - Took over app from previous developer.
 - No code changes.
