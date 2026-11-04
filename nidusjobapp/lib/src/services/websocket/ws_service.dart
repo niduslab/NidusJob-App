@@ -123,10 +123,20 @@ class WsService {
       final cookieHeader =
           cookies.map((c) => '${c.name}=${c.value}').join('; ');
 
-      _channel = IOWebSocketChannel.connect(
+      final channel = IOWebSocketChannel.connect(
         wsUri,
         headers: cookieHeader.isNotEmpty ? {'Cookie': cookieHeader} : null,
       );
+
+      // Wait for the handshake so DNS/network failures land in the catch
+      // below instead of surfacing as an unhandled exception, and so the
+      // retry counter only resets after a real connection.
+      await channel.ready;
+      if (!_active) {
+        channel.sink.close();
+        return;
+      }
+      _channel = channel;
 
       _retryCount = 0;
       _channel!.stream.listen(
@@ -168,7 +178,8 @@ class WsService {
         }
       });
 
-      if (kDebugMode) debugPrint('[WS] Connected to $wsUri');
+      // Log without the query string — it carries the access token.
+      if (kDebugMode) debugPrint('[WS] Connected to $wsBase/ws/nidusjob/');
     } catch (e) {
       if (kDebugMode) debugPrint('[WS] Connect failed: $e');
       _channel = null;
@@ -180,6 +191,7 @@ class WsService {
     try {
       final data = jsonDecode(raw as String) as Map<String, dynamic>;
       _controller.add(data);
+      
     } catch (_) {}
   }
 
