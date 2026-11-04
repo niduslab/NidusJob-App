@@ -1,5 +1,0 @@
-THe issue we are facing 
-
-- Not api error respone are given to our User. Thats a huge mistake.
-we suppose to show all the api error messages to user. using snackbar.
-like we are doing for login, signup, etc.
