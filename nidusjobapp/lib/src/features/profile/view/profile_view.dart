@@ -98,7 +98,8 @@ class ProfileView extends ConsumerWidget {
                   ],
                 ),
                 child: profile.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (e, s) => const Text('Failed to load profile'),
                   data: (p) => Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +113,10 @@ class ProfileView extends ConsumerWidget {
                         ),
                         child: ClipOval(
                           child: p?.profileImage != null
-                              ? Image.network(p!.profileImage!, fit: BoxFit.cover)
+                              ? Image.network(
+                                  p!.profileImage!,
+                                  fit: BoxFit.cover,
+                                )
                               : Center(
                                   child: Text(
                                     () {
@@ -142,12 +146,19 @@ class ProfileView extends ConsumerWidget {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                Icon(Icons.mail_outline, size: 16, color: AppColors.grey500),
+                                Icon(
+                                  Icons.mail_outline,
+                                  size: 16,
+                                  color: AppColors.grey500,
+                                ),
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
                                     p?.email ?? '',
-                                    style: TextStyle(fontSize: 14, color: Colors.blue.shade700),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: Colors.blue.shade700,
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -157,7 +168,10 @@ class ProfileView extends ConsumerWidget {
                               const SizedBox(height: 4),
                               Text(
                                 p!.professionalHeadline!,
-                                style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.grey600,
+                                ),
                               ),
                             ],
                           ],
@@ -167,11 +181,15 @@ class ProfileView extends ConsumerWidget {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => _EditPersonalInfoPage(profile: p, user: user),
+                            builder: (_) =>
+                                _EditPersonalInfoPage(profile: p, user: user),
                           ),
                         ),
-                        child: Icon(Icons.edit_outlined,
-                            size: 18, color: AppColors.grey400),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: AppColors.grey400,
+                        ),
                       ),
                     ],
                   ),
@@ -316,10 +334,15 @@ class _AboutSection extends ConsumerWidget {
                 icon: Icons.person_outline,
                 content: _QuillHtmlPreview(
                   summary!,
-                  style: TextStyle(fontSize: 14, color: AppColors.grey700, height: 1.5),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.grey700,
+                    height: 1.5,
+                  ),
                 ),
                 onEdit: () => _showAboutPage(context, existing: summary),
-                onDelete: () => ref.read(profileProvider.notifier).updateAbout(''),
+                onDelete: () =>
+                    ref.read(profileProvider.notifier).updateAbout(''),
               ),
             ]
           : [],
@@ -367,7 +390,10 @@ class _AboutPageState extends ConsumerState<_AboutPage> {
     final err = await ref.read(profileProvider.notifier).updateAbout(html);
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -405,24 +431,43 @@ class _WorkExperienceSection extends ConsumerWidget {
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
-          .map((e) => _ItemRow(
-                icon: Icons.work_outline,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.jobTitle,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${e.companyName} • ${WorkExperienceModel.labelFor(e.employmentType)}',
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+          .map(
+            (e) => _ItemRow(
+              icon: Icons.work_outline,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.jobTitle,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
                     ),
-                    const SizedBox(height: 2),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${e.companyName} • ${WorkExperienceModel.labelFor(e.employmentType)}',
+                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _dateRange(e.startDate, e.endDate, e.isCurrent),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (e.description != null && e.description!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      _dateRange(e.startDate, e.endDate, e.isCurrent),
-                      style: const TextStyle(
-                          fontSize: 11, color: _primary, fontWeight: FontWeight.w600),
+                      e.description!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.grey700,
+                        height: 1.4,
+                      ),
                     ),
                     if (e.description != null && e.description!.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -431,10 +476,14 @@ class _WorkExperienceSection extends ConsumerWidget {
                               fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
                   ],
-                ),
-                onEdit: () => _showPage(context, existing: e),
-                onDelete: () => ref.read(workExperienceProvider.notifier).delete(e.experienceId),
-              ))
+                ],
+              ),
+              onEdit: () => _showPage(context, existing: e),
+              onDelete: () => ref
+                  .read(workExperienceProvider.notifier)
+                  .delete(e.experienceId),
+            ),
+          )
           .toList(),
     );
   }
@@ -442,7 +491,9 @@ class _WorkExperienceSection extends ConsumerWidget {
   void _showPage(BuildContext context, {WorkExperienceModel? existing}) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => _WorkExperiencePage(existing: existing)),
+      MaterialPageRoute(
+        builder: (_) => _WorkExperiencePage(existing: existing),
+      ),
     );
   }
 }
@@ -452,7 +503,8 @@ class _WorkExperiencePage extends ConsumerStatefulWidget {
   const _WorkExperiencePage({this.existing});
 
   @override
-  ConsumerState<_WorkExperiencePage> createState() => _WorkExperiencePageState();
+  ConsumerState<_WorkExperiencePage> createState() =>
+      _WorkExperiencePageState();
 }
 
 class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
@@ -498,7 +550,11 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     );
     if (picked != null) {
       setState(() {
-        if (isStart) { _startDate = picked; } else { _endDate = picked; }
+        if (isStart) {
+          _startDate = picked;
+        } else {
+          _endDate = picked;
+        }
       });
     }
   }
@@ -506,7 +562,10 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
   Future<void> _save() async {
     final title = _titleCtrl.text.trim();
     final company = _companyCtrl.text.trim();
-    if (title.isEmpty || company.isEmpty || _employmentType == null || _startDate == null) {
+    if (title.isEmpty ||
+        company.isEmpty ||
+        _employmentType == null ||
+        _startDate == null) {
       setState(() => _error = 'Fill all required fields');
       return;
     }
@@ -515,16 +574,23 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
       return;
     }
 
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
-    final endStr = _isCurrent ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
+    final endStr = _isCurrent
+        ? null
+        : DateFormat('yyyy-MM-dd').format(_endDate!);
     final descText = _descCtrl.document.toPlainText().trim();
     final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await ref.read(workExperienceProvider.notifier).edit(
+      err = await ref
+          .read(workExperienceProvider.notifier)
+          .edit(
             id: existing.experienceId,
             jobTitle: title,
             companyName: company,
@@ -535,7 +601,9 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
             description: desc,
           );
     } else {
-      err = await ref.read(workExperienceProvider.notifier).create(
+      err = await ref
+          .read(workExperienceProvider.notifier)
+          .create(
             jobTitle: title,
             companyName: company,
             employmentType: _employmentType!,
@@ -548,7 +616,10 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
 
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -557,15 +628,23 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
   @override
   Widget build(BuildContext context) {
     return _FormPage(
-      title: widget.existing != null ? 'Edit Work Experience' : 'Add Work Experience',
+      title: widget.existing != null
+          ? 'Edit Work Experience'
+          : 'Add Work Experience',
       loading: _loading,
       error: _error,
       onSave: _save,
       child: Column(
         children: [
-          TextField(controller: _titleCtrl, decoration: _inputDec('Job Title *')),
+          TextField(
+            controller: _titleCtrl,
+            decoration: _inputDec('Job Title *'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _companyCtrl, decoration: _inputDec('Company Name *')),
+          TextField(
+            controller: _companyCtrl,
+            decoration: _inputDec('Company Name *'),
+          ),
           const SizedBox(height: 12),
           _DropdownField(
             label: 'Employment Type *',
@@ -573,11 +652,15 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
                 ? WorkExperienceModel.labelFor(_employmentType!)
                 : null,
             isExpanded: _typeExpanded,
-            options: WorkExperienceModel.typeOptions.map((o) => o['label']!).toList(),
+            options: WorkExperienceModel.typeOptions
+                .map((o) => o['label']!)
+                .toList(),
             onToggle: () => setState(() => _typeExpanded = !_typeExpanded),
             onSelect: (label) {
-              final match = WorkExperienceModel.typeOptions
-                  .firstWhere((o) => o['label'] == label, orElse: () => {'value': label});
+              final match = WorkExperienceModel.typeOptions.firstWhere(
+                (o) => o['label'] == label,
+                orElse: () => {'value': label},
+              );
               setState(() {
                 _employmentType = match['value'];
                 _typeExpanded = false;
@@ -601,7 +684,10 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
                   if (_isCurrent) _endDate = null;
                 }),
               ),
-              const Text('I currently work here', style: TextStyle(fontSize: 14)),
+              const Text(
+                'I currently work here',
+                style: TextStyle(fontSize: 14),
+              ),
             ],
           ),
           if (!_isCurrent) ...[
@@ -635,27 +721,46 @@ class _EducationSection extends ConsumerWidget {
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
-          .map((e) => _ItemRow(
-                icon: Icons.school_outlined,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${EducationModel.labelFor(e.degree)} in ${e.major}',
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87),
+          .map(
+            (e) => _ItemRow(
+              icon: Icons.school_outlined,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${EducationModel.labelFor(e.degree)} in ${e.major}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      e.institutionName +
-                          (e.grade != null && e.grade!.isNotEmpty ? ' • Grade: ${e.grade}' : ''),
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    e.institutionName +
+                        (e.grade != null && e.grade!.isNotEmpty
+                            ? ' • Grade: ${e.grade}'
+                            : ''),
+                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _dateRange(e.startDate, e.endDate, e.isCurrent),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _primary,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 2),
+                  ),
+                  if (e.description != null && e.description!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      _dateRange(e.startDate, e.endDate, e.isCurrent),
-                      style: const TextStyle(
-                          fontSize: 11, color: _primary, fontWeight: FontWeight.w600),
+                      e.description!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.grey700,
+                        height: 1.4,
+                      ),
                     ),
                     if (e.description != null && e.description!.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -664,10 +769,13 @@ class _EducationSection extends ConsumerWidget {
                               fontSize: 12, color: AppColors.grey700, height: 1.4)),
                     ],
                   ],
-                ),
-                onEdit: () => _showPage(context, existing: e),
-                onDelete: () => ref.read(educationProvider.notifier).delete(e.educationId),
-              ))
+                ],
+              ),
+              onEdit: () => _showPage(context, existing: e),
+              onDelete: () =>
+                  ref.read(educationProvider.notifier).delete(e.educationId),
+            ),
+          )
           .toList(),
     );
   }
@@ -739,7 +847,10 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
 
   Future<void> _save() async {
     final school = _schoolCtrl.text.trim();
-    if (school.isEmpty || _degree == null || _selectedMajor == null || _startDate == null) {
+    if (school.isEmpty ||
+        _degree == null ||
+        _selectedMajor == null ||
+        _startDate == null) {
       setState(() => _error = 'Fill all required fields');
       return;
     }
@@ -748,17 +859,26 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
       return;
     }
 
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
-    final endStr = _isCurrent ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
-    final grade = _gradeCtrl.text.trim().isEmpty ? null : _gradeCtrl.text.trim();
+    final endStr = _isCurrent
+        ? null
+        : DateFormat('yyyy-MM-dd').format(_endDate!);
+    final grade = _gradeCtrl.text.trim().isEmpty
+        ? null
+        : _gradeCtrl.text.trim();
     final descText = _descCtrl.document.toPlainText().trim();
     final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await ref.read(educationProvider.notifier).edit(
+      err = await ref
+          .read(educationProvider.notifier)
+          .edit(
             id: existing.educationId,
             degree: _degree!,
             major: _selectedMajor!,
@@ -770,7 +890,9 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
             description: desc,
           );
     } else {
-      err = await ref.read(educationProvider.notifier).create(
+      err = await ref
+          .read(educationProvider.notifier)
+          .create(
             degree: _degree!,
             major: _selectedMajor!,
             institutionName: school,
@@ -784,7 +906,10 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
 
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -799,17 +924,24 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
       onSave: _save,
       child: Column(
         children: [
-          TextField(controller: _schoolCtrl, decoration: _inputDec('Institution Name *')),
+          TextField(
+            controller: _schoolCtrl,
+            decoration: _inputDec('Institution Name *'),
+          ),
           const SizedBox(height: 12),
           _DropdownField(
             label: 'Degree *',
             value: _degree != null ? EducationModel.labelFor(_degree!) : null,
             isExpanded: _degreeExpanded,
-            options: EducationModel.degreeOptions.map((o) => o['label']!).toList(),
+            options: EducationModel.degreeOptions
+                .map((o) => o['label']!)
+                .toList(),
             onToggle: () => setState(() => _degreeExpanded = !_degreeExpanded),
             onSelect: (label) {
-              final match = EducationModel.degreeOptions
-                  .firstWhere((o) => o['label'] == label, orElse: () => {'value': label});
+              final match = EducationModel.degreeOptions.firstWhere(
+                (o) => o['label'] == label,
+                orElse: () => {'value': label},
+              );
               setState(() {
                 _degree = match['value'];
                 _degreeExpanded = false;
@@ -830,16 +962,26 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
                 options: _degree != null
                     ? EducationModel.majorsForDegree(_degree!)
                     : [],
-                onToggle: () => setState(() => _majorExpanded = !_majorExpanded),
-                onSelect: (v) =>
-                    setState(() { _selectedMajor = v; _majorExpanded = false; }),
+                onToggle: () =>
+                    setState(() => _majorExpanded = !_majorExpanded),
+                onSelect: (v) => setState(() {
+                  _selectedMajor = v;
+                  _majorExpanded = false;
+                }),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _gradeCtrl, decoration: _inputDec('Grade (optional)')),
+          TextField(
+            controller: _gradeCtrl,
+            decoration: _inputDec('Grade (optional)'),
+          ),
           const SizedBox(height: 12),
-          _DateField(label: 'Start Date *', date: _startDate, onTap: () => _pickDate(true)),
+          _DateField(
+            label: 'Start Date *',
+            date: _startDate,
+            onTap: () => _pickDate(true),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -851,12 +993,19 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
                   if (_isCurrent) _endDate = null;
                 }),
               ),
-              const Text('Currently studying here', style: TextStyle(fontSize: 14)),
+              const Text(
+                'Currently studying here',
+                style: TextStyle(fontSize: 14),
+              ),
             ],
           ),
           if (!_isCurrent) ...[
             const SizedBox(height: 4),
-            _DateField(label: 'End Date', date: _endDate, onTap: () => _pickDate(false)),
+            _DateField(
+              label: 'End Date',
+              date: _endDate,
+              onTap: () => _pickDate(false),
+            ),
             const SizedBox(height: 12),
           ],
           _QuillField(controller: _descCtrl, label: 'Description'),
@@ -914,7 +1063,9 @@ class _ExpandableCardState extends State<_ExpandableCard> {
             color: Colors.transparent,
             child: InkWell(
               onTap: () => setState(() => _expanded = !_expanded),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(
@@ -942,7 +1093,10 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                         if (hasItems && widget.title != 'About') ...[
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: _primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
@@ -990,11 +1144,15 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                       decoration: BoxDecoration(
                         color: _primary.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: _primary.withValues(alpha: 0.2)),
+                        border: Border.all(
+                          color: _primary.withValues(alpha: 0.2),
+                        ),
                       ),
                       child: Center(
                         child: Text(
-                          widget.title == 'About' ? '+ Add Bio' : '+ Add ${widget.title}',
+                          widget.title == 'About'
+                              ? '+ Add Bio'
+                              : '+ Add ${widget.title}',
                           style: const TextStyle(
                             color: _primaryDark,
                             fontWeight: FontWeight.w700,
@@ -1058,7 +1216,11 @@ class _ItemRow extends StatelessWidget {
                     color: AppColors.grey100,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.edit_outlined, size: 20, color: AppColors.grey500),
+                  child: Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: AppColors.grey500,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1074,7 +1236,11 @@ class _ItemRow extends StatelessWidget {
                     color: Colors.red.shade50,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                  child: Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: Colors.red.shade400,
+                  ),
                 ),
               ),
             ],
@@ -1117,9 +1283,10 @@ class _FormPage extends StatelessWidget {
         title: Text(
           title,
           style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: AppColors.black87),
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: AppColors.black87,
+          ),
         ),
         actions: [
           Padding(
@@ -1131,14 +1298,17 @@ class _FormPage extends StatelessWidget {
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: _primary),
+                        strokeWidth: 2,
+                        color: _primary,
+                      ),
                     )
                   : const Text(
                       'Save',
                       style: TextStyle(
-                          color: _primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16),
+                        color: _primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
             ),
           ),
@@ -1149,19 +1319,23 @@ class _FormPage extends StatelessWidget {
           if (error != null)
             Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               color: Colors.red.shade50,
               child: Row(
                 children: [
-                  Icon(Icons.error_outline,
-                      size: 16, color: Colors.red.shade700),
+                  Icon(
+                    Icons.error_outline,
+                    size: 16,
+                    color: Colors.red.shade700,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       error!,
                       style: TextStyle(
-                          color: Colors.red.shade700, fontSize: 13),
+                        color: Colors.red.shade700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -1173,10 +1347,7 @@ class _FormPage extends StatelessWidget {
                     padding: const EdgeInsets.all(20),
                     child: child,
                   )
-                : Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: child,
-                  ),
+                : Padding(padding: const EdgeInsets.all(20), child: child),
           ),
         ],
       ),
@@ -1206,8 +1377,14 @@ class _DropdownField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey600)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.grey600,
+          ),
+        ),
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
@@ -1221,21 +1398,29 @@ class _DropdownField extends StatelessWidget {
                 onTap: onToggle,
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         value ?? 'Select $label',
                         style: TextStyle(
-                          color: value == null ? AppColors.grey400 : AppColors.black87,
+                          color: value == null
+                              ? AppColors.grey400
+                              : AppColors.black87,
                           fontSize: 14,
                         ),
                       ),
                       AnimatedRotation(
                         turns: isExpanded ? 0.5 : 0,
                         duration: const Duration(milliseconds: 200),
-                        child: Icon(Icons.keyboard_arrow_down, color: AppColors.grey400),
+                        child: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: AppColors.grey400,
+                        ),
                       ),
                     ],
                   ),
@@ -1246,8 +1431,11 @@ class _DropdownField extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 child: isExpanded
                     ? Container(
-                        decoration:
-                            BoxDecoration(border: Border(top: BorderSide(color: AppColors.grey100))),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: AppColors.grey100),
+                          ),
+                        ),
                         child: Column(
                           children: options.map((opt) {
                             final isSelected = opt == value;
@@ -1255,24 +1443,35 @@ class _DropdownField extends StatelessWidget {
                               onTap: () => onSelect(opt),
                               child: Container(
                                 width: double.infinity,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 color: isSelected
                                     ? _primary.withValues(alpha: 0.05)
                                     : Colors.transparent,
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(opt,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.normal,
-                                          color: isSelected ? _primaryDark : AppColors.black87,
-                                        )),
+                                    Text(
+                                      opt,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.normal,
+                                        color: isSelected
+                                            ? _primaryDark
+                                            : AppColors.black87,
+                                      ),
+                                    ),
                                     if (isSelected)
-                                      const Icon(Icons.check, size: 16, color: _primaryDark),
+                                      const Icon(
+                                        Icons.check,
+                                        size: 16,
+                                        color: _primaryDark,
+                                      ),
                                   ],
                                 ),
                               ),
@@ -1310,7 +1509,10 @@ class _DateField extends StatelessWidget {
           floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
           filled: true,
           fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 16,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide(color: AppColors.grey300),
@@ -1337,25 +1539,25 @@ class _DateField extends StatelessWidget {
 }
 
 InputDecoration _inputDec(String label) => InputDecoration(
-      labelText: label,
-      labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
-      floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: AppColors.grey300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: AppColors.grey300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _primary, width: 1.5),
-      ),
-    );
+  labelText: label,
+  labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
+  floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
+  filled: true,
+  fillColor: Colors.white,
+  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+  border: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: AppColors.grey300),
+  ),
+  enabledBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: BorderSide(color: AppColors.grey300),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderRadius: BorderRadius.circular(10),
+    borderSide: const BorderSide(color: _primary, width: 1.5),
+  ),
+);
 
 // ── Skills Section ────────────────────────────────────────────────────────────
 
@@ -1372,33 +1574,45 @@ class _SkillsSection extends ConsumerWidget {
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
-          .map((e) => _ItemRow(
-                icon: Icons.code_outlined,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.skillName,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
-                    if (e.proficiencyLevel != null || e.skillsCategory != null)
-                      Text(
-                        [
-                          if (e.proficiencyLevel != null) _capitalize(e.proficiencyLevel!),
-                          SkillModel.categoryLabelFromValue(e.skillsCategory),
-                        ].whereType<String>().join(' • '),
-                        style: TextStyle(fontSize: 12, color: AppColors.grey600),
+          .map(
+            (e) => _ItemRow(
+              icon: Icons.code_outlined,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.skillName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
+                    ),
+                  ),
+                  if (e.proficiencyLevel != null || e.skillsCategory != null)
+                    Text(
+                      [
+                        if (e.proficiencyLevel != null)
+                          _capitalize(e.proficiencyLevel!),
+                        SkillModel.categoryLabelFromValue(e.skillsCategory),
+                      ].whereType<String>().join(' • '),
+                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                    ),
+                  if (e.yearsOfExperience != null)
+                    Text(
+                      '${e.yearsOfExperience} yr${e.yearsOfExperience! > 1 ? 's' : ''} experience',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _primary,
+                        fontWeight: FontWeight.w600,
                       ),
-                    if (e.yearsOfExperience != null)
-                      Text(
-                        '${e.yearsOfExperience} yr${e.yearsOfExperience! > 1 ? 's' : ''} experience',
-                        style: const TextStyle(
-                            fontSize: 11, color: _primary, fontWeight: FontWeight.w600),
-                      ),
-                  ],
-                ),
-                onEdit: () => _showPage(context, existing: e),
-                onDelete: () => ref.read(skillProvider.notifier).delete(e.skillId),
-              ))
+                    ),
+                ],
+              ),
+              onEdit: () => _showPage(context, existing: e),
+              onDelete: () =>
+                  ref.read(skillProvider.notifier).delete(e.skillId),
+            ),
+          )
           .toList(),
     );
   }
@@ -1435,10 +1649,14 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.skillName ?? '');
     _yearsCtrl = TextEditingController(
-        text: e?.yearsOfExperience != null ? '${e!.yearsOfExperience}' : '');
-    _proficiency =
-        e?.proficiencyLevel != null ? _capitalize(e!.proficiencyLevel!) : null;
-    _selectedCategoryLabel = SkillModel.categoryLabelFromValue(e?.skillsCategory);
+      text: e?.yearsOfExperience != null ? '${e!.yearsOfExperience}' : '',
+    );
+    _proficiency = e?.proficiencyLevel != null
+        ? _capitalize(e!.proficiencyLevel!)
+        : null;
+    _selectedCategoryLabel = SkillModel.categoryLabelFromValue(
+      e?.skillsCategory,
+    );
   }
 
   @override
@@ -1455,30 +1673,44 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
       return;
     }
     final years = int.tryParse(_yearsCtrl.text.trim());
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
 
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await ref.read(skillProvider.notifier).edit(
+      err = await ref
+          .read(skillProvider.notifier)
+          .edit(
             id: existing.skillId,
             skillName: name,
             proficiencyLevel: _proficiency?.toLowerCase(),
             yearsOfExperience: years,
-            skillsCategory: SkillModel.categoryValueFromLabel(_selectedCategoryLabel),
+            skillsCategory: SkillModel.categoryValueFromLabel(
+              _selectedCategoryLabel,
+            ),
           );
     } else {
-      err = await ref.read(skillProvider.notifier).create(
+      err = await ref
+          .read(skillProvider.notifier)
+          .create(
             skillName: name,
             proficiencyLevel: _proficiency?.toLowerCase(),
             yearsOfExperience: years,
-            skillsCategory: SkillModel.categoryValueFromLabel(_selectedCategoryLabel),
+            skillsCategory: SkillModel.categoryValueFromLabel(
+              _selectedCategoryLabel,
+            ),
           );
     }
 
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -1493,15 +1725,22 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
       onSave: _save,
       child: Column(
         children: [
-          TextField(controller: _nameCtrl, decoration: _inputDec('Skill Name *')),
+          TextField(
+            controller: _nameCtrl,
+            decoration: _inputDec('Skill Name *'),
+          ),
           const SizedBox(height: 12),
           _DropdownField(
             label: 'Proficiency Level',
             value: _proficiency,
             isExpanded: _proficiencyExpanded,
             options: SkillModel.proficiencyOptions,
-            onToggle: () => setState(() => _proficiencyExpanded = !_proficiencyExpanded),
-            onSelect: (v) => setState(() { _proficiency = v; _proficiencyExpanded = false; }),
+            onToggle: () =>
+                setState(() => _proficiencyExpanded = !_proficiencyExpanded),
+            onSelect: (v) => setState(() {
+              _proficiency = v;
+              _proficiencyExpanded = false;
+            }),
           ),
           const SizedBox(height: 12),
           _DropdownField(
@@ -1509,8 +1748,12 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
             value: _selectedCategoryLabel,
             isExpanded: _categoryExpanded,
             options: SkillModel.categoryLabels,
-            onToggle: () => setState(() => _categoryExpanded = !_categoryExpanded),
-            onSelect: (v) => setState(() { _selectedCategoryLabel = v; _categoryExpanded = false; }),
+            onToggle: () =>
+                setState(() => _categoryExpanded = !_categoryExpanded),
+            onSelect: (v) => setState(() {
+              _selectedCategoryLabel = v;
+              _categoryExpanded = false;
+            }),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -1539,37 +1782,51 @@ class _ProjectsSection extends ConsumerWidget {
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
-          .map((e) => _ItemRow(
-                icon: Icons.rocket_launch_outlined,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.projectName,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
-                    const SizedBox(height: 2),
-                    Text(
-                      _dateRange(e.startDate, e.endDate, e.isOngoing),
-                      style: const TextStyle(
-                          fontSize: 11, color: _primary, fontWeight: FontWeight.w600),
+          .map(
+            (e) => _ItemRow(
+              icon: Icons.rocket_launch_outlined,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.projectName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
                     ),
-                    if (e.technologiesUsed.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(e.technologiesUsed.join(', '),
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.grey600,
-                              fontStyle: FontStyle.italic)),
-                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _dateRange(e.startDate, e.endDate, e.isOngoing),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (e.technologiesUsed.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     _QuillHtmlPreview(e.projectDescription,
                         style: TextStyle(
                             fontSize: 12, color: AppColors.grey700, height: 1.4)),
                   ],
-                ),
-                onEdit: () => _showPage(context, existing: e),
-                onDelete: () => ref.read(projectProvider.notifier).delete(e.projectId),
-              ))
+                  const SizedBox(height: 4),
+                  Text(
+                    e.projectDescription,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.grey700,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+              onEdit: () => _showPage(context, existing: e),
+              onDelete: () =>
+                  ref.read(projectProvider.notifier).delete(e.projectId),
+            ),
+          )
           .toList(),
     );
   }
@@ -1637,14 +1894,23 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
       lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
     );
     if (picked != null) {
-      setState(() { if (isStart) { _startDate = picked; } else { _endDate = picked; } });
+      setState(() {
+        if (isStart) {
+          _startDate = picked;
+        } else {
+          _endDate = picked;
+        }
+      });
     }
   }
 
   void _addTag(String value) {
     final tag = value.trim();
     if (tag.isNotEmpty && !_tags.contains(tag)) {
-      setState(() { _tags.add(tag); _techInputCtrl.clear(); });
+      setState(() {
+        _tags.add(tag);
+        _techInputCtrl.clear();
+      });
     }
   }
 
@@ -1668,7 +1934,10 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
       return;
     }
 
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final startStr = DateFormat('yyyy-MM-dd').format(_startDate!);
     final endStr = _isOngoing ? null : DateFormat('yyyy-MM-dd').format(_endDate!);
     final desc = QuillHtml.htmlFromDocument(_descCtrl.document);
@@ -1676,7 +1945,9 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await ref.read(projectProvider.notifier).edit(
+      err = await ref
+          .read(projectProvider.notifier)
+          .edit(
             id: existing.projectId,
             projectName: name,
             projectDescription: desc,
@@ -1684,25 +1955,38 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
             isOngoing: _isOngoing,
             startDate: startStr,
             endDate: endStr,
-            projectUrl: _urlCtrl.text.trim().isEmpty ? null : _urlCtrl.text.trim(),
-            githubUrl: _githubCtrl.text.trim().isEmpty ? null : _githubCtrl.text.trim(),
+            projectUrl: _urlCtrl.text.trim().isEmpty
+                ? null
+                : _urlCtrl.text.trim(),
+            githubUrl: _githubCtrl.text.trim().isEmpty
+                ? null
+                : _githubCtrl.text.trim(),
           );
     } else {
-      err = await ref.read(projectProvider.notifier).create(
+      err = await ref
+          .read(projectProvider.notifier)
+          .create(
             projectName: name,
             projectDescription: desc,
             technologiesUsed: _tags,
             isOngoing: _isOngoing,
             startDate: startStr,
             endDate: endStr,
-            projectUrl: _urlCtrl.text.trim().isEmpty ? null : _urlCtrl.text.trim(),
-            githubUrl: _githubCtrl.text.trim().isEmpty ? null : _githubCtrl.text.trim(),
+            projectUrl: _urlCtrl.text.trim().isEmpty
+                ? null
+                : _urlCtrl.text.trim(),
+            githubUrl: _githubCtrl.text.trim().isEmpty
+                ? null
+                : _githubCtrl.text.trim(),
           );
     }
 
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -1718,28 +2002,39 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(controller: _nameCtrl, decoration: _inputDec('Project Name *')),
+          TextField(
+            controller: _nameCtrl,
+            decoration: _inputDec('Project Name *'),
+          ),
           const SizedBox(height: 12),
           _QuillField(controller: _descCtrl, label: 'Description *'),
           const SizedBox(height: 12),
           // Tech tag input
-          Text('Technologies Used *',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.grey600)),
+          Text(
+            'Technologies Used *',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.grey600,
+            ),
+          ),
           const SizedBox(height: 6),
           if (_tags.isNotEmpty) ...[
             Wrap(
               spacing: 6,
               runSpacing: 4,
               children: _tags
-                  .map((t) => Chip(
-                        label: Text(t, style: const TextStyle(fontSize: 12)),
-                        deleteIcon: const Icon(Icons.close, size: 14),
-                        onDeleted: () => setState(() => _tags.remove(t)),
-                        backgroundColor: _primary.withValues(alpha: 0.1),
-                        side: BorderSide(color: _primary.withValues(alpha: 0.3)),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                      ))
+                  .map(
+                    (t) => Chip(
+                      label: Text(t, style: const TextStyle(fontSize: 12)),
+                      deleteIcon: const Icon(Icons.close, size: 14),
+                      onDeleted: () => setState(() => _tags.remove(t)),
+                      backgroundColor: _primary.withValues(alpha: 0.1),
+                      side: BorderSide(color: _primary.withValues(alpha: 0.3)),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                  )
                   .toList(),
             ),
             const SizedBox(height: 6),
@@ -1769,26 +2064,43 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
             ],
           ),
           const SizedBox(height: 12),
-          _DateField(label: 'Start Date *', date: _startDate, onTap: () => _pickDate(true)),
+          _DateField(
+            label: 'Start Date *',
+            date: _startDate,
+            onTap: () => _pickDate(true),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
               Checkbox(
                 value: _isOngoing,
                 activeColor: _primary,
-                onChanged: (v) => setState(() { _isOngoing = v ?? false; if (_isOngoing) _endDate = null; }),
+                onChanged: (v) => setState(() {
+                  _isOngoing = v ?? false;
+                  if (_isOngoing) _endDate = null;
+                }),
               ),
               const Text('Ongoing project', style: TextStyle(fontSize: 14)),
             ],
           ),
           if (!_isOngoing) ...[
             const SizedBox(height: 4),
-            _DateField(label: 'End Date', date: _endDate, onTap: () => _pickDate(false)),
+            _DateField(
+              label: 'End Date',
+              date: _endDate,
+              onTap: () => _pickDate(false),
+            ),
             const SizedBox(height: 12),
           ],
-          TextField(controller: _urlCtrl, decoration: _inputDec('Project URL (optional)')),
+          TextField(
+            controller: _urlCtrl,
+            decoration: _inputDec('Project URL (optional)'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _githubCtrl, decoration: _inputDec('GitHub URL (optional)')),
+          TextField(
+            controller: _githubCtrl,
+            decoration: _inputDec('GitHub URL (optional)'),
+          ),
         ],
       ),
     );
@@ -1810,31 +2122,44 @@ class _CertificationsSection extends ConsumerWidget {
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
-          .map((e) => _ItemRow(
-                icon: Icons.verified_outlined,
-                content: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(e.certificationName,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.black87)),
-                    const SizedBox(height: 2),
-                    Text(e.issuingOrganization,
-                        style: TextStyle(fontSize: 12, color: AppColors.grey600)),
-                    const SizedBox(height: 2),
-                    Text(
-                      e.doesNotExpire
-                          ? 'Issued ${_fmtDate(e.issueDate)} • No expiration'
-                          : 'Issued ${_fmtDate(e.issueDate)}${e.expirationDate != null ? ' • Expires ${_fmtDate(e.expirationDate!)}' : ''}',
-                      style: const TextStyle(
-                          fontSize: 11, color: _primary, fontWeight: FontWeight.w600),
+          .map(
+            (e) => _ItemRow(
+              icon: Icons.verified_outlined,
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.certificationName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.black87,
                     ),
-                  ],
-                ),
-                onEdit: () => _showPage(context, existing: e),
-                onDelete: () =>
-                    ref.read(certificationProvider.notifier).delete(e.certificationId),
-              ))
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    e.issuingOrganization,
+                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    e.doesNotExpire
+                        ? 'Issued ${_fmtDate(e.issueDate)} • No expiration'
+                        : 'Issued ${_fmtDate(e.issueDate)}${e.expirationDate != null ? ' • Expires ${_fmtDate(e.expirationDate!)}' : ''}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: _primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              onEdit: () => _showPage(context, existing: e),
+              onDelete: () => ref
+                  .read(certificationProvider.notifier)
+                  .delete(e.certificationId),
+            ),
+          )
           .toList(),
     );
   }
@@ -1881,7 +2206,8 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
     _credUrlCtrl = TextEditingController(text: e?.credentialUrl ?? '');
     _doesNotExpire = e?.doesNotExpire ?? false;
     if (e?.issueDate != null) _issueDate = DateTime.tryParse(e!.issueDate);
-    if (e?.expirationDate != null) _expirationDate = DateTime.tryParse(e!.expirationDate!);
+    if (e?.expirationDate != null)
+      _expirationDate = DateTime.tryParse(e!.expirationDate!);
   }
 
   @override
@@ -1901,7 +2227,13 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       lastDate: DateTime.now().add(const Duration(days: 365 * 20)),
     );
     if (picked != null) {
-      setState(() { if (isIssue) { _issueDate = picked; } else { _expirationDate = picked; } });
+      setState(() {
+        if (isIssue) {
+          _issueDate = picked;
+        } else {
+          _expirationDate = picked;
+        }
+      });
     }
   }
 
@@ -1917,7 +2249,9 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       return;
     }
     if (!_doesNotExpire && _expirationDate == null) {
-      setState(() => _error = 'Enter expiration date or check "Does not expire"');
+      setState(
+        () => _error = 'Enter expiration date or check "Does not expire"',
+      );
       return;
     }
     final credUrl = _credUrlCtrl.text.trim();
@@ -1926,38 +2260,58 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       return;
     }
 
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final issueStr = DateFormat('yyyy-MM-dd').format(_issueDate!);
-    final expStr = _doesNotExpire ? null : DateFormat('yyyy-MM-dd').format(_expirationDate!);
+    final expStr = _doesNotExpire
+        ? null
+        : DateFormat('yyyy-MM-dd').format(_expirationDate!);
 
     String? err;
     final existing = widget.existing;
     if (existing != null) {
-      err = await ref.read(certificationProvider.notifier).edit(
+      err = await ref
+          .read(certificationProvider.notifier)
+          .edit(
             id: existing.certificationId,
             certificationName: name,
             issuingOrganization: org,
             issueDate: issueStr,
             doesNotExpire: _doesNotExpire,
             expirationDate: expStr,
-            credentialId: _credIdCtrl.text.trim().isEmpty ? null : _credIdCtrl.text.trim(),
-            credentialUrl: _credUrlCtrl.text.trim().isEmpty ? null : _credUrlCtrl.text.trim(),
+            credentialId: _credIdCtrl.text.trim().isEmpty
+                ? null
+                : _credIdCtrl.text.trim(),
+            credentialUrl: _credUrlCtrl.text.trim().isEmpty
+                ? null
+                : _credUrlCtrl.text.trim(),
           );
     } else {
-      err = await ref.read(certificationProvider.notifier).create(
+      err = await ref
+          .read(certificationProvider.notifier)
+          .create(
             certificationName: name,
             issuingOrganization: org,
             issueDate: issueStr,
             doesNotExpire: _doesNotExpire,
             expirationDate: expStr,
-            credentialId: _credIdCtrl.text.trim().isEmpty ? null : _credIdCtrl.text.trim(),
-            credentialUrl: _credUrlCtrl.text.trim().isEmpty ? null : _credUrlCtrl.text.trim(),
+            credentialId: _credIdCtrl.text.trim().isEmpty
+                ? null
+                : _credIdCtrl.text.trim(),
+            credentialUrl: _credUrlCtrl.text.trim().isEmpty
+                ? null
+                : _credUrlCtrl.text.trim(),
           );
     }
 
     if (!mounted) return;
     if (err != null) {
-      setState(() { _loading = false; _error = err; });
+      setState(() {
+        _loading = false;
+        _error = err;
+      });
     } else {
       Navigator.pop(context);
     }
@@ -1966,36 +2320,61 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
   @override
   Widget build(BuildContext context) {
     return _FormPage(
-      title: widget.existing != null ? 'Edit Certification' : 'Add Certification',
+      title: widget.existing != null
+          ? 'Edit Certification'
+          : 'Add Certification',
       loading: _loading,
       error: _error,
       onSave: _save,
       child: Column(
         children: [
-          TextField(controller: _nameCtrl, decoration: _inputDec('Certification Name *')),
+          TextField(
+            controller: _nameCtrl,
+            decoration: _inputDec('Certification Name *'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _orgCtrl, decoration: _inputDec('Issuing Organization *')),
+          TextField(
+            controller: _orgCtrl,
+            decoration: _inputDec('Issuing Organization *'),
+          ),
           const SizedBox(height: 12),
-          _DateField(label: 'Issue Date *', date: _issueDate, onTap: () => _pickDate(true)),
+          _DateField(
+            label: 'Issue Date *',
+            date: _issueDate,
+            onTap: () => _pickDate(true),
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
               Checkbox(
                 value: _doesNotExpire,
                 activeColor: _primary,
-                onChanged: (v) => setState(() { _doesNotExpire = v ?? false; if (_doesNotExpire) _expirationDate = null; }),
+                onChanged: (v) => setState(() {
+                  _doesNotExpire = v ?? false;
+                  if (_doesNotExpire) _expirationDate = null;
+                }),
               ),
               const Text('Does not expire', style: TextStyle(fontSize: 14)),
             ],
           ),
           if (!_doesNotExpire) ...[
             const SizedBox(height: 4),
-            _DateField(label: 'Expiration Date', date: _expirationDate, onTap: () => _pickDate(false)),
+            _DateField(
+              label: 'Expiration Date',
+              date: _expirationDate,
+              onTap: () => _pickDate(false),
+            ),
             const SizedBox(height: 12),
           ],
-          TextField(controller: _credIdCtrl, decoration: _inputDec('Credential ID (optional)')),
+          TextField(
+            controller: _credIdCtrl,
+            decoration: _inputDec('Credential ID (optional)'),
+          ),
           const SizedBox(height: 12),
-          TextField(controller: _credUrlCtrl, decoration: _inputDec('Credential URL (optional)')),
+          TextField(
+            controller: _credUrlCtrl,
+            decoration: _inputDec('Credential URL (optional)'),
+          ),
         ],
       ),
     );
@@ -2066,11 +2445,14 @@ class _QuillField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.grey600,
+          ),
+        ),
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
@@ -2454,7 +2836,9 @@ class _AIResumeBannerSectionState
                       const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 10),
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
@@ -2512,8 +2896,11 @@ class _AIResumeBannerSectionState
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle_outline,
-              color: Colors.green.shade600, size: 20),
+          Icon(
+            Icons.check_circle_outline,
+            color: Colors.green.shade600,
+            size: 20,
+          ),
           const SizedBox(width: 10),
           const Expanded(
             child: Column(
@@ -2579,8 +2966,7 @@ class _AIResumeBannerSectionState
             onTap: (_parsing || _checkingFile) ? null : _pickFile,
             child: Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
               decoration: BoxDecoration(
                 color: _selectedFilePath != null
                     ? _primary.withValues(alpha: 0.04)
@@ -2686,8 +3072,7 @@ class _AIResumeBannerSectionState
     );
   }
 
-  Widget _buildInstruction(
-      IconData icon, String title, String description) {
+  Widget _buildInstruction(IconData icon, String title, String description) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -2707,19 +3092,23 @@ class _AIResumeBannerSectionState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.black87,
-                    )),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.black87,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.grey600,
-                      height: 1.4,
-                    )),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.grey600,
+                    height: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -2893,13 +3282,18 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(Icons.touch_app_outlined,
-                          size: 13, color: AppColors.grey400),
+                      Icon(
+                        Icons.touch_app_outlined,
+                        size: 13,
+                        color: AppColors.grey400,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Tap to see what\'s left',
                         style: TextStyle(
-                            fontSize: 11, color: AppColors.grey400),
+                          fontSize: 11,
+                          color: AppColors.grey400,
+                        ),
                       ),
                     ],
                   ),
@@ -2907,10 +3301,7 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                 // ── Expandable section rows ──
                 if (hasBreakdown)
                   ClipRect(
-                    child: Align(
-                      heightFactor: _anim.value,
-                      child: child,
-                    ),
+                    child: Align(heightFactor: _anim.value, child: child),
                   ),
               ],
             );
@@ -2929,8 +3320,8 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                       final sectionColor = s.isComplete
                           ? _primary
                           : s.percentage > 0
-                              ? const Color(0xFFFFB84D)
-                              : AppColors.grey400;
+                          ? const Color(0xFFFFB84D)
+                          : AppColors.grey400;
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Row(
@@ -2965,18 +3356,24 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                         ),
                                       ),
                                       if (s.isComplete)
-                                        const Icon(Icons.check_circle,
-                                            size: 14, color: _primary)
+                                        const Icon(
+                                          Icons.check_circle,
+                                          size: 14,
+                                          color: _primary,
+                                        )
                                       else
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 2),
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
                                           decoration: BoxDecoration(
                                             color: s.percentage > 0
                                                 ? const Color(0xFFFFF3E0)
                                                 : AppColors.grey100,
-                                            borderRadius:
-                                                BorderRadius.circular(20),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                           ),
                                           child: Text(
                                             '${s.percentage}%',
@@ -2998,9 +3395,9 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
                                       value: s.percentage / 100.0,
                                       minHeight: 4,
                                       backgroundColor: AppColors.grey100,
-                                      valueColor:
-                                          AlwaysStoppedAnimation<Color>(
-                                              sectionColor),
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        sectionColor,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -3036,7 +3433,9 @@ class _AnimatedProgressFillState extends State<_AnimatedProgressFill>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1000));
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
     _ctrl.forward();
   }
@@ -3131,8 +3530,7 @@ class _EditPersonalInfoPage extends ConsumerStatefulWidget {
       _EditPersonalInfoPageState();
 }
 
-class _EditPersonalInfoPageState
-    extends ConsumerState<_EditPersonalInfoPage> {
+class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   late final TextEditingController _fullNameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _headlineCtrl;
@@ -3201,21 +3599,20 @@ class _EditPersonalInfoPageState
     super.initState();
     final p = widget.profile;
     final u = widget.user;
-    _fullNameCtrl =
-        TextEditingController(text: p?.fullName ?? u?.fullName ?? '');
-    _phoneCtrl =
-        TextEditingController(text: p?.phoneNumber ?? u?.phoneNumber ?? '');
-    _headlineCtrl =
-        TextEditingController(text: p?.professionalHeadline ?? '');
+    _fullNameCtrl = TextEditingController(
+      text: p?.fullName ?? u?.fullName ?? '',
+    );
+    _phoneCtrl = TextEditingController(
+      text: p?.phoneNumber ?? u?.phoneNumber ?? '',
+    );
+    _headlineCtrl = TextEditingController(text: p?.professionalHeadline ?? '');
     _jobTitleCtrl = TextEditingController(text: p?.currentJobTitle ?? '');
     _companyCtrl = TextEditingController(text: p?.currentCompany ?? '');
     _yearsCtrl = TextEditingController(
       text: p?.yearsOfExperience != null ? '${p!.yearsOfExperience}' : '',
     );
-    _currentSalaryCtrl =
-        TextEditingController(text: p?.currentSalary ?? '');
-    _expectedSalaryCtrl =
-        TextEditingController(text: p?.expectedSalary ?? '');
+    _currentSalaryCtrl = TextEditingController(text: p?.currentSalary ?? '');
+    _expectedSalaryCtrl = TextEditingController(text: p?.expectedSalary ?? '');
     _addressCtrl = TextEditingController(text: p?.address ?? '');
     _cityCtrl = TextEditingController(text: p?.city ?? '');
     _stateCtrl = TextEditingController(text: p?.state ?? '');
@@ -3296,7 +3693,9 @@ class _EditPersonalInfoPageState
       _error = null;
     });
 
-    final err = await ref.read(profileProvider.notifier).updatePersonalInfo(
+    final err = await ref
+        .read(profileProvider.notifier)
+        .updatePersonalInfo(
           fullName: _fullNameCtrl.text.trim().isEmpty
               ? null
               : _fullNameCtrl.text.trim(),
@@ -3363,26 +3762,27 @@ class _EditPersonalInfoPageState
                       child: _imagePath != null
                           ? Image.file(File(_imagePath!), fit: BoxFit.cover)
                           : widget.profile?.profileImage != null
-                              ? Image.network(widget.profile!.profileImage!,
-                                  fit: BoxFit.cover)
-                              : Center(
-                                  child: Text(
-                                    () {
-                                      final n =
-                                          _fullNameCtrl.text.trim().isNotEmpty
-                                              ? _fullNameCtrl.text.trim()
-                                              : (widget.user?.name ?? '');
-                                      return n.isNotEmpty
-                                          ? n[0].toUpperCase()
-                                          : 'U';
-                                    }(),
-                                    style: TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.deepOrange.shade700,
-                                    ),
-                                  ),
+                          ? Image.network(
+                              widget.profile!.profileImage!,
+                              fit: BoxFit.cover,
+                            )
+                          : Center(
+                              child: Text(
+                                () {
+                                  final n = _fullNameCtrl.text.trim().isNotEmpty
+                                      ? _fullNameCtrl.text.trim()
+                                      : (widget.user?.name ?? '');
+                                  return n.isNotEmpty
+                                      ? n[0].toUpperCase()
+                                      : 'U';
+                                }(),
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.deepOrange.shade700,
                                 ),
+                              ),
+                            ),
                     ),
                   ),
                   Positioned(
@@ -3395,8 +3795,11 @@ class _EditPersonalInfoPageState
                         color: _primary,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.camera_alt,
-                          size: 14, color: Colors.white),
+                      child: const Icon(
+                        Icons.camera_alt,
+                        size: 14,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
@@ -3444,13 +3847,11 @@ class _EditPersonalInfoPageState
             value: _gender,
             isExpanded: _genderExpanded,
             options: _genderOptions,
-            onToggle: () =>
-                setState(() => _genderExpanded = !_genderExpanded),
-            onSelect: (v) =>
-                setState(() {
-                  _gender = v;
-                  _genderExpanded = false;
-                }),
+            onToggle: () => setState(() => _genderExpanded = !_genderExpanded),
+            onSelect: (v) => setState(() {
+              _gender = v;
+              _genderExpanded = false;
+            }),
           ),
           const SizedBox(height: 12),
           _DateField(
@@ -3502,25 +3903,16 @@ class _EditPersonalInfoPageState
           // Location
           _sectionLabel('Location'),
           const SizedBox(height: 12),
-          TextField(
-            controller: _addressCtrl,
-            decoration: _inputDec('Address'),
-          ),
+          TextField(controller: _addressCtrl, decoration: _inputDec('Address')),
           const SizedBox(height: 12),
-          TextField(
-            controller: _cityCtrl,
-            decoration: _inputDec('City'),
-          ),
+          TextField(controller: _cityCtrl, decoration: _inputDec('City')),
           const SizedBox(height: 12),
           TextField(
             controller: _stateCtrl,
             decoration: _inputDec('State / Province'),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _zipCtrl,
-            decoration: _inputDec('ZIP Code'),
-          ),
+          TextField(controller: _zipCtrl, decoration: _inputDec('ZIP Code')),
 
           const SizedBox(height: 20),
 
@@ -3553,9 +3945,10 @@ class _EditPersonalInfoPageState
           Text(
             'Preferred Job Types',
             style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.grey600,
+            ),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -3597,9 +3990,10 @@ class _EditPersonalInfoPageState
           Text(
             'Preferred Locations',
             style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.grey600,
+            ),
           ),
           const SizedBox(height: 8),
           if (_preferredLocations.isNotEmpty) ...[
@@ -3607,20 +4001,18 @@ class _EditPersonalInfoPageState
               spacing: 6,
               runSpacing: 4,
               children: _preferredLocations
-                  .map((loc) => Chip(
-                        label: Text(loc,
-                            style: const TextStyle(fontSize: 12)),
-                        deleteIcon: const Icon(Icons.close, size: 14),
-                        onDeleted: () =>
-                            setState(() => _preferredLocations.remove(loc)),
-                        backgroundColor: _primary.withValues(alpha: 0.1),
-                        side: BorderSide(
-                            color: _primary.withValues(alpha: 0.3)),
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 4),
-                      ))
+                  .map(
+                    (loc) => Chip(
+                      label: Text(loc, style: const TextStyle(fontSize: 12)),
+                      deleteIcon: const Icon(Icons.close, size: 14),
+                      onDeleted: () =>
+                          setState(() => _preferredLocations.remove(loc)),
+                      backgroundColor: _primary.withValues(alpha: 0.1),
+                      side: BorderSide(color: _primary.withValues(alpha: 0.3)),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                  )
                   .toList(),
             ),
             const SizedBox(height: 8),
@@ -3656,13 +4048,13 @@ class _EditPersonalInfoPageState
 }
 
 Widget _sectionLabel(String text) => Text(
-      text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: _primaryDark,
-      ),
-    );
+  text,
+  style: const TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    color: _primaryDark,
+  ),
+);
 
 // ── Blinking AI Icon ─────────────────────────────────────────────────────────
 
@@ -3683,10 +4075,13 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1400))
-      ..repeat(reverse: true);
-    _glow = Tween<double>(begin: 0.4, end: 1.0).animate(
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+    _glow = Tween<double>(
+      begin: 0.4,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -3716,8 +4111,9 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color:
-                    const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.40),
+                color: const Color(
+                  0xFF00E5A0,
+                ).withValues(alpha: 0.15 + g * 0.40),
                 blurRadius: 8 + g * 16,
                 spreadRadius: g * 3,
               ),
@@ -3725,8 +4121,7 @@ class _BlinkingAIIconState extends State<_BlinkingAIIcon>
           ),
           child: Icon(
             Icons.psychology_rounded,
-            color:
-                const Color(0xFF00E5A0).withValues(alpha: 0.5 + g * 0.5),
+            color: const Color(0xFF00E5A0).withValues(alpha: 0.5 + g * 0.5),
             size: widget.size * 0.52,
           ),
         );
@@ -3935,8 +4330,11 @@ class _ResumesTile extends StatelessWidget {
                 color: _primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.description_rounded,
-                  color: _primaryDark, size: 20),
+              child: const Icon(
+                Icons.description_rounded,
+                color: _primaryDark,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -3961,8 +4359,11 @@ class _ResumesTile extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded,
-                color: AppColors.grey400, size: 20),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.grey400,
+              size: 20,
+            ),
           ],
         ),
       ),

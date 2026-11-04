@@ -1,5 +1,9 @@
 # NidusJob App — Documentation Index
 
+## Start Here
+- [LocalSetup.md](setup/LocalSetup.md) — Run the app on a new machine (JDK, .env, emulator, troubleshooting)
+- [WorkLog.md](WorkLog.md) — Session-by-session log of work done
+
 ## Architecture
 - [Architecture.md](architecture/Architecture.md) — Layered architecture diagram (View → Provider → Repository → Network)
 - [NewFeatureGuide.md](architecture/NewFeatureGuide.md) — Step-by-step guide for adding new features
