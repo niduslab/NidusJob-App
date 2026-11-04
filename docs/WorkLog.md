@@ -10,6 +10,9 @@ Newest on top. One entry per work session.
 - Built `flutter build apk --release` (120 MB, ~11 min) for team testing. No `key.properties` → debug-signed, not Play-Store-ready.
 - Rebuilt with `--split-per-abi` → `app-arm64-v8a-release.apk` 46.6 MB (send this one to team).
 - Removed unused scratch: `demo/`, `docs/memode/`, `docs/context/` (unreferenced; recoverable from git).
+- Added `Extrenal Assets/analysis_options.yaml` excluding the folder — `UI.dart` is reference-only, its 5,600 "errors" were just unresolved `package:flutter` imports.
+- Full-app check: fixed 3 analyzer hints (`profile_view.dart` if-braces, `splash_view.dart` dialog context `mounted` guard) → `flutter analyze` clean.
+- Removed `test/widget_test.dart` (stock counter template, always failed). `flutter test`: 5/5 pass.
 
 - Took over app from previous developer.
 - No code changes.

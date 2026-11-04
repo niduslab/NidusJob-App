@@ -100,7 +100,7 @@ class _SplashViewState extends ConsumerState<SplashView>
 
     if (gate == null) return;
     final dialogContext = ref.read(navigatorKeyProvider).currentContext;
-    if (dialogContext == null) return;
+    if (dialogContext == null || !dialogContext.mounted) return;
     if (gate.updateRequired) {
       showUpdateDialog(
         dialogContext,

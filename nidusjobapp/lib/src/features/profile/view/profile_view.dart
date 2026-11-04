@@ -2206,8 +2206,9 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
     _credUrlCtrl = TextEditingController(text: e?.credentialUrl ?? '');
     _doesNotExpire = e?.doesNotExpire ?? false;
     if (e?.issueDate != null) _issueDate = DateTime.tryParse(e!.issueDate);
-    if (e?.expirationDate != null)
+    if (e?.expirationDate != null) {
       _expirationDate = DateTime.tryParse(e!.expirationDate!);
+    }
   }
 
   @override
