@@ -2,6 +2,15 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-04
+
+- Build broke: merge `fb4d850` (main → feature/api/payment+v1-latest) mangled `feed/view/feed_view.dart` (unclosed `Positioned`, widget inside `TextSpan`, missing `profileLoaded`).
+- Main side only reformatted that file → restored feature-parent version `9f887cf`. `flutter analyze` clean.
+- Note: run `flutter` from `nidusjobapp/`; app uses `.env`, not `--dart-define-from-file`.
+- Built `flutter build apk --release` (120 MB, ~11 min) for team testing. No `key.properties` → debug-signed, not Play-Store-ready.
+- Rebuilt with `--split-per-abi` → `app-arm64-v8a-release.apk` 46.6 MB (send this one to team).
+- Removed unused scratch: `demo/`, `docs/memode/`, `docs/context/` (unreferenced; recoverable from git).
+
 - Took over app from previous developer.
 - No code changes.
 - Created `nidusjobapp/.env` (was missing).

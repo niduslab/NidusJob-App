@@ -1,0 +1,5 @@
+# UI.dart is a design reference only (not part of the Flutter app, no pubspec),
+# so its imports can't resolve. Skip analysis to keep the Problems panel clean.
+analyzer:
+  exclude:
+    - "**"
