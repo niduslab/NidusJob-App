@@ -13,6 +13,9 @@ Newest on top. One entry per work session.
 - Added `Extrenal Assets/analysis_options.yaml` excluding the folder — `UI.dart` is reference-only, its 5,600 "errors" were just unresolved `package:flutter` imports.
 - Full-app check: fixed 3 analyzer hints (`profile_view.dart` if-braces, `splash_view.dart` dialog context `mounted` guard) → `flutter analyze` clean.
 - Removed `test/widget_test.dart` (stock counter template, always failed). `flutter test`: 5/5 pass.
+- Google Sign-In `ApiException: 10`: old `GOOGLE_WEB_CLIENT_ID` (`276909568469-…`, from `docs/api/GoogleSignIn.md`) is in a GCP project we can't access. Switched to Web client "Nidusjob OAuth" in GCP project **NidusJob** (`97087565057`, id `nidusjob-495910`) — the one nidusjob.com uses. Added Android client "Android client 2" there with this PC's debug SHA-1 `D0:56:93:…:AB:E2`. Confirmed: Google login works end-to-end on device (so backend uses the same Web ID). Updated `docs/api/GoogleSignIn.md`.
+- Previous developer has left — I now maintain the app alone. Kept GCP client "Nidusjob Android" (SHA-1 `B1:9F:…`): could be old dev's PC or the Codemagic `nidusjob_upload_keystore`; decide at Play Store setup. → Later same day: deleted it (old dev gone, not on Play Store; restorable 30 days). GCP now has only: Web "Nidusjob OAuth" + Android "NidusJob Android" (renamed from "Android client 2"; SHA-1 `D0:56:…`, this PC's debug key).
+- Rebuilt team APK (`--split-per-abi`) with the new Google client ID.
 
 - Took over app from previous developer.
 - No code changes.

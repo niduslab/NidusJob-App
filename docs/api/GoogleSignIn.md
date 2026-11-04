@@ -3,7 +3,7 @@ The Flutter app isn't in this workspace, so here's exactly what to change:
 Step 1 — Fix GoogleSignIn initialization
 dart
 final GoogleSignIn _googleSignIn = GoogleSignIn(
-  serverClientId: '276909568469-u8r7lbm304p1si8ml6haefmp1pdpgf92.apps.googleusercontent.com',
+  serverClientId: '97087565057-04hd9aboga5uo56urqnisj7thf47se6g.apps.googleusercontent.com', // was 276909568469-… (stale, inaccessible project)
   scopes: ['email', 'profile'],
 );
 serverClientId must be the Web Application client ID (same value as the backend's GOOGLE_CLIENT_ID). This is what ties the serverAuthCode to the correct backend client.

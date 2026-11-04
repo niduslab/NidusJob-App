@@ -34,7 +34,7 @@ Create `nidusjobapp/.env`:
 
 ```env
 API_BASE_URL=https://backend.nidusjob.com/api/v1
-GOOGLE_WEB_CLIENT_ID=276909568469-u8r7lbm304p1si8ml6haefmp1pdpgf92.apps.googleusercontent.com
+GOOGLE_WEB_CLIENT_ID=97087565057-04hd9aboga5uo56urqnisj7thf47se6g.apps.googleusercontent.com
 ```
 
 | Key | Used in | Source |
