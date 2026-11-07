@@ -59,10 +59,10 @@
 
 ## 🟢 LOW — polish
 
-- **Login `device_id`** — web sends it since 11-01. Ask backend if it is required (single-device sessions?).
-- **FCM token unregister on logout** — not done.
-- **Resume download** — `GET /jobs/download-resume/{slot}/`.
-- **Report employer UI** — repo method `reportEmployer()` exists, no button.
+- ✅ **Login `device_id`** (2026-11-07) — optional; web comment: "tells apart staff devices that share one Wi-Fi IP (Login tracking)". App sends a per-install UUID (`utils/device_id.dart`) on email login.
+- ✅ **FCM token unregister on logout** (2026-11-07) — `POST /push/devices/unregister/ {token}` (found via OPTIONS) + local `deleteToken()`; on logout and account deletion.
+- ✅ **Resume download** — already existed (resume card menu → Download).
+- ✅ **Report employer UI** (2026-11-07) — flag button on Company detail. Also FIXED job report: app sent `job_post`/free-text reason/`details`; server expects `job_id`/reason code/`description` (≥10 chars). Shared `widgets/report_sheet.dart`.
 - **Company follower count** — `GET /auth/companies/{id}/followers/`.
 - **Job categories filter** — `getCategories()` exists, unused.
 - **Delete search history** — not possible.
@@ -107,7 +107,7 @@
 | Dashboard insights | ✅ Done (PR #10) | Medium |
 | Promotional offers | 🟡 Medium | Medium |
 | Remote jobs | ✅ Done (PR #9) | Low |
-| Field requirements | 🟡 Built, test | Low |
+| Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
 | Low-priority polish (10 items) | 🟢 Low | Low each |
 | Apple Sign-In, iOS Firebase | 🍎 iOS | Medium |

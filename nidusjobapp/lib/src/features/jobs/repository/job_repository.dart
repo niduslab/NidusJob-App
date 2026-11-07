@@ -372,16 +372,18 @@ class JobRepository {
   }
 
   // POST /auth/reports/job-post/
+  // Field names / reason codes must match the web (ReportJobPostPayload):
+  // job_id, reason (spam|scam|…|other), description (required, ≥ 10 chars).
   FutureEither<void> reportJob({
     required int jobId,
     required String reason,
-    String? details,
+    required String description,
   }) async {
     try {
       await _dio.post(JobEndpoints.reportJob, data: {
-        'job_post': jobId,
+        'job_id': jobId,
         'reason': reason,
-        if (details != null && details.isNotEmpty) 'details': details,
+        'description': description,
       });
       return right(null);
     } on DioException catch (e, st) {
@@ -392,16 +394,17 @@ class JobRepository {
   }
 
   // POST /auth/reports/employer-profile/
+  // Matches web ReportEmployerProfilePayload: employer_id, reason, description.
   FutureEither<void> reportEmployer({
     required int employerId,
     required String reason,
-    String? details,
+    required String description,
   }) async {
     try {
       await _dio.post(JobEndpoints.reportEmployer, data: {
-        'employer': employerId,
+        'employer_id': employerId,
         'reason': reason,
-        if (details != null && details.isNotEmpty) 'details': details,
+        'description': description,
       });
       return right(null);
     } on DioException catch (e, st) {
