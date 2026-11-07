@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
@@ -51,18 +53,28 @@ class _NotificationsListViewState
     if (!notif.isRead) {
       ref.read(notificationListProvider.notifier).markRead(notif.id);
     }
-    _navigate(context, notif.notificationType, notif.data.ticketId);
+    _navigate(context, notif.notificationType, notif.data);
   }
 
-  static void _navigate(BuildContext context, String type, int? ticketId) {
+  static void _navigate(
+      BuildContext context, String type, NotificationData data) {
     switch (type) {
       case 'support_ticket_replied':
       case 'support_ticket_status_changed':
       case 'support_ticket_reopened':
       case 'support_ticket_created':
+        final ticketId = data.ticketId;
         context.push(ticketId != null
             ? SupportTicketView.pathFor(ticketId)
             : SupportView.routePath);
+        break;
+      case 'job_interview_invitation_sent':
+      case 'job_interview_invitation_rescheduled':
+      case 'job_interview_invitation_cancelled':
+        final token = data.invitationToken;
+        context.push(token != null
+            ? InvitationDetailView.pathFor(token)
+            : InterviewInvitationsView.routePath);
         break;
       case 'new_job_match':
       case 'job_alert':

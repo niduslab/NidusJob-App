@@ -111,10 +111,12 @@ class _ApplicationsState extends ConsumerState<Applications> {
             final t =
                 (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
             final hMargin = 40.0 * t;
-            // Ticket detail (/support/:id) has a reply bar at the bottom.
+            // Ticket detail (/support/:id) and invitation detail
+            // (/interviews/:token) have an action bar at the bottom.
             final showFab = isLoggedIn &&
                 !_noFabPaths.contains(currentPath) &&
-                !currentPath.startsWith('/support/');
+                !currentPath.startsWith('/support/') &&
+                !currentPath.startsWith('/interviews/');
             return Stack(
               children: [
                 child!,

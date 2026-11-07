@@ -8,6 +8,8 @@ import 'package:nidusjob_mobile/src/features/applications/model/application_mode
 import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
@@ -255,6 +257,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
       ),
       body: Column(
         children: [
+          const _InterviewInvitationsLink(),
           // Filter tabs only useful if the user has any applications at all.
           if (totalAll > 0)
             _FilterTabs(
@@ -336,6 +339,65 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
 }
 
 // ── Filter tabs ──────────────────────────────────────────────────────────────
+
+/// Always-visible entry to the invitations list, with a pending count.
+class _InterviewInvitationsLink extends ConsumerWidget {
+  const _InterviewInvitationsLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(pendingInvitationCountProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => context.push(InterviewInvitationsView.routePath),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.event_available_rounded,
+                    size: 20, color: AppColors.primaryDark),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Interview Invitations',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.black87,
+                    ),
+                  ),
+                ),
+                if (pending > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$pending new',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                Icon(Icons.chevron_right_rounded, color: AppColors.grey400),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _FilterTabs extends StatelessWidget {
   final String? activeFilter;

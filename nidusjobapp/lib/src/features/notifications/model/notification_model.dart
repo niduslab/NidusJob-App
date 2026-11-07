@@ -25,8 +25,15 @@ class NotificationData {
   final NotificationJobRef? job;
   /// Set on `support_ticket_*` notifications (`additional_data.ticket_id`).
   final int? ticketId;
+  /// Interview invitation token, when the backend includes it.
+  final String? invitationToken;
 
-  const NotificationData({required this.message, this.job, this.ticketId});
+  const NotificationData({
+    required this.message,
+    this.job,
+    this.ticketId,
+    this.invitationToken,
+  });
 
   factory NotificationData.fromJson(Map<String, dynamic> json) {
     final extra = json['additional_data'];
@@ -37,6 +44,9 @@ class NotificationData {
           : null,
       ticketId: extra is Map
           ? int.tryParse(extra['ticket_id']?.toString() ?? '')
+          : null,
+      invitationToken: extra is Map && extra['token'] is String
+          ? extra['token'] as String
           : null,
     );
   }

@@ -18,6 +18,8 @@ import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view
 import 'package:nidusjob_mobile/src/features/cv_scan/view/cv_scan_flow.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
@@ -261,6 +263,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SupportView.routePath,
         builder: (ctx, _) => const SupportView(),
+      ),
+      GoRoute(
+        path: InterviewInvitationsView.routePath,
+        builder: (ctx, _) => const InterviewInvitationsView(),
+      ),
+      GoRoute(
+        path: InvitationDetailView.routePath,
+        builder: (ctx, state) =>
+            InvitationDetailView(token: state.pathParameters['token']!),
       ),
       // Ticket id in the path (not `extra`) so notification taps can open it.
       GoRoute(

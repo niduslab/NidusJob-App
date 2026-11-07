@@ -1,5 +1,7 @@
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
@@ -42,6 +44,14 @@ class NotificationRouter {
         return id != null
             ? SupportTicketView.pathFor(id)
             : SupportView.routePath;
+      case 'job_interview_invitation_sent':
+      case 'job_interview_invitation_rescheduled':
+      case 'job_interview_invitation_cancelled':
+        final extra = data['additional_data'];
+        final token = data['token'] ?? (extra is Map ? extra['token'] : null);
+        return token is String && token.isNotEmpty
+            ? InvitationDetailView.pathFor(token)
+            : InterviewInvitationsView.routePath;
       default:
         return FeedView.routePath;
     }
