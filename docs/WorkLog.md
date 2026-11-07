@@ -4,6 +4,12 @@ Newest on top. One entry per work session.
 
 ## 2026-11-07
 
+- Field requirements merged (PR #12). New branch `feature/polish_push_device`:
+  - **Push cleanup (privacy fix):** signed-out phones kept getting the previous user's pushes. `FcmService.unregister()` → `POST /push/devices/unregister/ {token}` (endpoint found via OPTIONS) + `FirebaseMessaging.deleteToken()` (kills the token even if the call fails), 5 s cap. Called in `logout()` before the session is cleared, and after a successful `deleteAccount()`.
+  - **Login `device_id`:** web sends a per-browser UUID so admin Login tracking can tell apart devices on one Wi-Fi IP (optional). App: `utils/device_id.dart` per-install UUID v4 in SharedPreferences, sent on email login. Test `test/utils/device_id_test.dart`.
+  - **Report:** shared `widgets/report_sheet.dart` (9 backend reason codes, description ≥ 10 chars, stays open on error). Fixed the existing **job report** — it sent `job_post` + free-text reason + optional `details`; server (web) expects `job_id` + reason code + required `description`, so it was likely failing. `reportEmployer()` also fixed (`employer_id`, `description`) and finally wired: flag button on Company detail.
+  - Resume download already existed. Deep links left for a separate session (manifest + domain verification).
+  - `flutter analyze` clean, `flutter test` 49/49. Not yet tested on device.
 - Verification + badge merged (PR #11). New branch `feature/new_chat_field_requirements`:
   - **Start new chat — dropped:** web never lets job seekers start a conversation (only employers, from candidate cards / applications / pipeline; seekers reply). App already matches; STATUS_LEFT §14 corrected.
   - **Profile field requirements** (web `useJobSeekerFieldRules`): `profile/provider/field_rules_provider.dart` → `GET /auth/profile/jobseeker/field-requirements/`; `FieldRules` (required = `is_required` or `is_identity`; `label()` adds `*`; `missing()`); falls back to `FieldRules.none` on error (server still validates). Applied to every profile form via `_watchRules` / `_readRules` / `_optLabel` / `_requiredMsg`: Personal Info (17 fields incl. "at least one social link", preferred job types/locations, photo), Work Experience (description), Education (grade, description), Skills (proficiency, category, years), Projects (project/GitHub URL), Certifications (credential ID/URL). Save blocked with "Please fill the required fields: …". Also: conditional End/Expiration dates now show `*` (they were already validated).

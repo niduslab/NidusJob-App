@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/marquee_text.dart';
+import 'package:nidusjob_mobile/src/widgets/report_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -68,6 +69,26 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
         _loadingDetail = false;
       }),
     );
+  }
+
+  Future<void> _report() async {
+    final sent = await ReportSheet.show(
+      context,
+      title: 'Report Company',
+      onSubmit: (reason, description) async {
+        final result = await JobRepository(dio: ref.read(dioProvider))
+            .reportEmployer(
+          employerId: widget.company.id,
+          reason: reason,
+          description: description,
+        );
+        return result.fold((f) => f.message, (_) => null);
+      },
+    );
+    if (sent && mounted) {
+      context.showSuccessSnackBar(
+          'Report submitted. Thank you — we will review it shortly.');
+    }
   }
 
   Future<void> _toggleSave() async {
@@ -135,6 +156,24 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
               ),
             ),
             actions: [
+              GestureDetector(
+                onTap: _report,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Tooltip(
+                      message: 'Report company',
+                      child: Icon(Icons.outlined_flag_rounded,
+                          color: Colors.white, size: 20),
+                    ),
+                  ),
+                ),
+              ),
               GestureDetector(
                 onTap: _toggleSave,
                 child: Container(

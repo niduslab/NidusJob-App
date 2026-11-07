@@ -6,6 +6,7 @@ import 'package:nidusjob_mobile/src/features/auth/repository/endpoints.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
+import 'package:nidusjob_mobile/src/utils/device_id.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 
 class AuthRepository {
@@ -70,6 +71,8 @@ class AuthRepository {
       final res = await _dio.post(AuthEndpoints.login, data: {
         'email': email,
         'password': password,
+        // Like web: lets admin login tracking tell devices apart.
+        'device_id': ?await getDeviceId(),
       });
       final user = UserModel.fromJson(res.data['user'] as Map<String, dynamic>);
       return right(user);

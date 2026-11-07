@@ -38,8 +38,38 @@ Future<void> registerFcmToken(String token, Dio dio) async {
   }
 }
 
+/// Tells the backend to stop sending pushes to this device.
+Future<void> unregisterFcmToken(String token, Dio dio) async {
+  try {
+    await dio.post('/push/devices/unregister/', data: {'token': token});
+  } catch (_) {
+    // Non-fatal — the local token is deleted anyway (see FcmService.unregister).
+  }
+}
+
 class FcmService {
   FcmService._();
+
+  /// Call on sign-out / account deletion, BEFORE the session cookies are
+  /// cleared (the unregister call needs auth). Without this, a phone that
+  /// signed out kept receiving the previous user's notifications.
+  ///
+  /// Also deletes the token locally so it dies even if the backend call
+  /// fails; the next login registers a fresh one. Capped at ~5 s so it never
+  /// holds up sign-out.
+  static Future<void> unregister(Dio dio) async {
+    if (!isAvailable) return;
+    try {
+      await () async {
+        final token = await FirebaseMessaging.instance.getToken();
+        if (token != null) await unregisterFcmToken(token, dio);
+        await FirebaseMessaging.instance.deleteToken();
+      }()
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Offline / timeout — sign-out continues regardless.
+    }
+  }
 
   static final _localNotifications = FlutterLocalNotificationsPlugin();
   static GlobalKey<NavigatorState>? _navigatorKey;

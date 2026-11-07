@@ -70,6 +70,8 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
 
   Future<String?> logout() async {
     state = const AsyncLoading();
+    // Before the session is cleared — the unregister call needs auth.
+    await FcmService.unregister(ref.read(dioProvider));
     await _repo.logout();
     await GoogleAuthService.signOut();
     await _persist(null);
@@ -87,6 +89,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     return result.fold(
       (failure) => failure.message,
       (_) async {
+        // The server dropped the account (and its devices); still delete the
+        // local token so this phone gets nothing more.
+        await FcmService.unregister(ref.read(dioProvider));
         await GoogleAuthService.signOut();
         await _persist(null);
         invalidateAllUserProviders(ref);
