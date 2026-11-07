@@ -21,7 +21,7 @@
 - **🔴 Backend bug (blocks delete for many users):** user with a certification → 500 `update or delete on table "users" violates foreign key constraint "certifications_email_…_fk_users_email"`. `certifications.email` → `users.email` FK has no `ON DELETE CASCADE`. Check other profile tables (education, skills, projects, work-experience, resumes, applications…) for the same FK.
 - **Open:** soft vs hard delete? Endpoint found via `OPTIONS /api/v1/auth/profile/` → `Allow: GET, PATCH, DELETE`. Confirm with backend; Play Console also asks for a web URL where users can request deletion.
 
-### 2. Interview Invitations 🟡 BUILT (2026-11-07) — needs device test
+### 2. Interview Invitations ✅ DONE (2026-11-07, device-tested)
 - **Web:** `/jobseeker/interview-invitations` + slot dialog + dashboard card (refactored 2026-10-26).
 - **App:** `features/interview_invitations/` — `/interviews` (status tabs w/ counts) → `/interviews/:token` (day chips + time grid in local time, tap = hold with countdown + auto-refresh every 60 s, Confirm, Decline with note; live `interview_slot_held/released/status_changed`; release on leave). Accepted → date, Join meeting, Add to calendar (.ics). Entry: Feed banner (pending only) + Applied Jobs link. Notifications `job_interview_invitation_*` open the list (or the invite if `additional_data.token` is sent).
 - **Limits:** WS re-subscribe after a socket reconnect isn't done (screen re-open fixes it); notification token key is a guess.
@@ -96,7 +96,7 @@
 | Pending Item | Priority | Effort |
 |---|---|---|
 | Delete account | 🔴 High (Play Store) | Low |
-| Interview invitations | 🟡 Built, test | Medium–High |
+| Interview invitations | ✅ Done | Medium–High |
 | Support tickets | 🟡 Built, test | Medium |
 | Plan feature gates | 🔴 High | Medium |
 | Anti-ghosting tracker | 🟡 Medium | Medium |
