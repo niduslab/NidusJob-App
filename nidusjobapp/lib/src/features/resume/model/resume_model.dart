@@ -1,3 +1,5 @@
+import 'package:nidusjob_mobile/src/features/resume/model/ats_report_model.dart';
+
 class ResumeModel {
   final int id;
   final int slot;
@@ -7,7 +9,9 @@ class ResumeModel {
   final String? customTitle;
   final bool isPrimary;
   final DateTime uploadedAt;
-  final int? atsScore;
+  /// pending | outdated | scored | unreadable | unsupported (same as web).
+  final String atsStatus;
+  final AtsReport? atsReport;
 
   const ResumeModel({
     required this.id,
@@ -17,8 +21,20 @@ class ResumeModel {
     this.customTitle,
     required this.isPrimary,
     required this.uploadedAt,
-    this.atsScore,
+    this.atsStatus = 'pending',
+    this.atsReport,
   });
+
+  /// Only shown once scored with the current scorer version.
+  int? get atsScore => atsStatus == 'scored'
+      ? atsReport?.totalScore?.round()
+      : null;
+
+  /// pending/outdated need a (re)scan before a score can be shown.
+  bool get needsAtsScan => atsStatus == 'pending' || atsStatus == 'outdated';
+
+  bool get atsUnreadable =>
+      atsStatus == 'unreadable' || atsStatus == 'unsupported';
 
   // Priority: customTitle → originalFilename → filename from URL
   String get displayName {
@@ -45,13 +61,20 @@ class ResumeModel {
         customTitle: customTitle ?? this.customTitle,
         isPrimary: isPrimary,
         uploadedAt: uploadedAt,
-        atsScore: atsScore,
+        atsStatus: atsStatus,
+        atsReport: atsReport,
       );
 
   factory ResumeModel.fromJson(Map<String, dynamic> json) {
     final dateStr = (json['uploaded_at'] ?? json['created_at']) as String?;
-    final ats = json['ats_scores'] as Map<String, dynamic>?;
-    final pct = ats?['percentage'] ?? ats?['total_score'];
+    final report = AtsReport.fromJson(json['ats_scores']);
+    // Same resolution as web atsUi.statusOf().
+    final status = json['ats_status'] as String? ??
+        (report == null
+            ? 'pending'
+            : report.version < 2
+                ? 'outdated'
+                : (report.status.isNotEmpty ? report.status : 'scored'));
     return ResumeModel(
       id: json['id'] as int,
       slot: json['slot'] as int,
@@ -61,7 +84,8 @@ class ResumeModel {
       isPrimary: (json['is_primary'] as bool?) ?? false,
       uploadedAt:
           dateStr != null ? DateTime.parse(dateStr) : DateTime.now(),
-      atsScore: pct is num ? pct.round() : null,
+      atsStatus: status,
+      atsReport: report,
     );
   }
 }

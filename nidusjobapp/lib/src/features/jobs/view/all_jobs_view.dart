@@ -77,6 +77,51 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
         top: false,
         child: Column(
           children: [
+            // ── Work-mode filter ───────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  for (final (value, label, icon) in const [
+                    (null, 'All jobs', Icons.work_outline_rounded),
+                    ('remote', 'Remote only', Icons.public_rounded),
+                  ]) ...[
+                    ChoiceChip(
+                      avatar: Icon(
+                        icon,
+                        size: 16,
+                        color: state.filter == value
+                            ? Colors.white
+                            : AppColors.grey600,
+                      ),
+                      label: Text(label),
+                      selected: state.filter == value,
+                      onSelected: (_) => ref
+                          .read(allJobsProvider.notifier)
+                          .setFilter(value),
+                      showCheckmark: false,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: state.filter == value
+                            ? Colors.white
+                            : AppColors.grey600,
+                      ),
+                      selectedColor: AppColors.primaryDark,
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                        color: state.filter == value
+                            ? AppColors.primaryDark
+                            : AppColors.grey200,
+                      ),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20)),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
             // ── Result count strip ─────────────────────────────────
             if (!state.isLoading && state.error == null)
               Padding(
@@ -85,7 +130,8 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
                   alignment: Alignment.centerLeft,
                   child: Text(
                     state.search.isEmpty
-                        ? '${state.items.length}${state.hasMore ? '+' : ''} jobs available'
+                        ? '${state.items.length}${state.hasMore ? '+' : ''} '
+                            '${state.filter == 'remote' ? 'remote ' : ''}jobs available'
                         : '${state.items.length} result${state.items.length == 1 ? '' : 's'} for "${state.search}"',
                     style: TextStyle(fontSize: 12, color: AppColors.grey500),
                   ),
@@ -144,9 +190,12 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
               Icon(Icons.search_off_rounded, size: 56, color: AppColors.grey300),
               const SizedBox(height: 16),
               Text(
-                state.search.isEmpty
-                    ? 'No jobs found'
-                    : 'No results for "${state.search}"',
+                state.search.isNotEmpty
+                    ? 'No results for "${state.search}"'
+                    : state.filter == 'remote'
+                        ? 'No remote jobs open right now'
+                        : 'No jobs found',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -155,7 +204,11 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
               ),
               const SizedBox(height: 8),
               Text(
-                'Try a different search term.',
+                state.filter == 'remote' && state.search.isEmpty
+                    ? 'New roles are posted daily — check back soon, or '
+                        'browse all jobs.'
+                    : 'Try a different search term.',
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: AppColors.grey400),
               ),
             ],

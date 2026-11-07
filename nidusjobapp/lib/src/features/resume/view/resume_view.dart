@@ -5,8 +5,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:nidusjob_mobile/src/features/resume/model/ats_report_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/view/ats_report_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:path_provider/path_provider.dart';
@@ -27,7 +29,6 @@ class _C {
   static const errorDark = Color(0xFFDC2626);
   static const errorSurface = Color(0xFFFEF2F2);
   static const errorBorder = Color(0xFFFECACA);
-  static const warningBg = Color(0xFFFEF9C3);
   static const warningText = Color(0xFF854D0E);
   static const grey200 = Color(0xFFEEEEEE);
   static const grey300 = Color(0xFFE0E0E0);
@@ -390,13 +391,14 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
               ),
             ],
           ),
-          if (r.atsScore != null) ...[
-            const SizedBox(height: 11),
-            Container(
-                height: 1, color: _C.grey200),
-            const SizedBox(height: 9),
-            _AtsBar(score: r.atsScore!),
-          ],
+          const SizedBox(height: 11),
+          Container(height: 1, color: _C.grey200),
+          const SizedBox(height: 9),
+          _AtsSection(
+            resume: r,
+            scanning: ref.watch(atsScanningProvider).contains(r.id),
+            onScan: () => _scanAts(),
+          ),
           if (_confirmingDelete) ...[
             const SizedBox(height: 10),
             _DeleteConfirmCard(
@@ -441,6 +443,14 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
     } else {
       _showError(context, err);
     }
+  }
+
+  Future<void> _scanAts({bool force = false}) async {
+    final err = await ref
+        .read(resumeProvider.notifier)
+        .scanAts(widget.resume.id, force: force);
+    if (!mounted) return;
+    if (err != null) _showError(context, "Couldn't check this resume: $err");
   }
 
   Future<void> _setPrimary() async {
@@ -690,6 +700,101 @@ class _AtsMatchBadge extends StatelessWidget {
           color: fg,
         ),
       ),
+    );
+  }
+}
+
+// ── ATS section (scanning / unreadable / scored / not scored) ──────────────────
+
+class _AtsSection extends ConsumerWidget {
+  final ResumeModel resume;
+  final bool scanning;
+  final VoidCallback onScan;
+
+  const _AtsSection({
+    required this.resume,
+    required this.scanning,
+    required this.onScan,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = resume;
+    if (scanning) {
+      return const Row(
+        children: [
+          SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2, color: _C.brand),
+          ),
+          SizedBox(width: 10),
+          Text(
+            'Checking ATS score… reading it like an ATS would',
+            style: TextStyle(fontSize: 11.5, color: _C.textMuted),
+          ),
+        ],
+      );
+    }
+    if (r.atsUnreadable) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded,
+              size: 16, color: _C.warningText),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              r.atsStatus == 'unsupported'
+                  ? 'File type not supported for ATS checks. Upload a PDF or DOCX.'
+                  : "We couldn't read this file — if we can't, an employer's "
+                      'ATS probably can\'t either. Try a text-based PDF.',
+              style: const TextStyle(fontSize: 11.5, color: _C.warningText),
+            ),
+          ),
+        ],
+      );
+    }
+    final score = r.atsScore;
+    if (score == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onScan,
+          icon: const Icon(Icons.radar_rounded, size: 16),
+          label: const Text('Check ATS score'),
+          style: TextButton.styleFrom(
+            foregroundColor: _C.brand,
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _AtsBar(score: score),
+        if (r.atsReport != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => AtsReportSheet.show(
+                context,
+                resume: r,
+                onRecheck: () => ref
+                    .read(resumeProvider.notifier)
+                    .scanAts(r.id, force: true),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: _C.brand,
+                visualDensity: VisualDensity.compact,
+              ),
+              child: const Text('View full report →',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1044,33 +1149,23 @@ class _TitleEditRow extends StatelessWidget {
 
 // ── ATS helpers ────────────────────────────────────────────────────────────────
 
+// Same grade bands as the backend scorer and the web (see atsGrade).
 (Color, Color, String) _atsBadgeStyle(int s) {
-  if (s >= 75) return (_C.successLight, _C.successText, 'Strong match');
-  if (s >= 50) return (_C.warningBg, _C.warningText, 'Fair match');
-  return (_C.errorSurface, _C.errorDark, 'Low match');
+  final g = atsGrade(s.toDouble());
+  return (g.soft, g.color, g.label);
 }
 
 LinearGradient _atsFillGradient(int s) {
-  if (s >= 75) {
-    return const LinearGradient(
-      colors: [Color(0xFF16A34A), Color(0xFF22C55E)],
-    );
-  }
-  if (s >= 50) {
-    return const LinearGradient(
-      colors: [Color(0xFFCA8A04), Color(0xFFEAB308)],
-    );
-  }
-  return const LinearGradient(
-    colors: [Color(0xFFDC2626), Color(0xFFEF4444)],
-  );
+  final c = atsGrade(s.toDouble()).color;
+  return LinearGradient(colors: [c, c.withValues(alpha: 0.75)]);
 }
 
-String _atsDescription(int s) {
-  if (s >= 75) return 'Great keyword alignment with job listings.';
-  if (s >= 50) return 'Consider adding more relevant keywords.';
-  return 'Low match — tailor your resume to improve score.';
-}
+String _atsDescription(int s) => switch (atsGrade(s.toDouble()).label) {
+      'Excellent' => 'ATS will read this cleanly. Strong, measurable results.',
+      'Good' => 'Reads well in most ATS. A few fixes can make it Excellent.',
+      'Fair' => 'Readable, but gaps will cost you rankings.',
+      _ => 'Important info is hard for an ATS to find — see the fixes.',
+    };
 
 // ── SnackBar helpers ───────────────────────────────────────────────────────────
 

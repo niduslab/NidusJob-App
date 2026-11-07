@@ -18,7 +18,9 @@ class AllJobsNotifier extends BackendPaginatedNotifier<JobModel> {
     String? search,
     String? filter,
   }) async {
-    final result = await _repo.getAllJobs(search: search, page: page);
+    // filter = work mode ('remote' or null for all).
+    final result =
+        await _repo.getAllJobs(search: search, page: page, workMode: filter);
     return result.fold(
       (f) => throw f.message,
       (r) => (items: r.jobs, hasMore: r.hasMore),
