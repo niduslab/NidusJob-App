@@ -13,8 +13,11 @@ import 'package:nidusjob_mobile/src/features/messaging/model/chat_message_model.
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
 import 'package:nidusjob_mobile/src/features/messaging/repository/messaging_repository.dart';
+import 'package:nidusjob_mobile/src/features/subscription/model/plan_access.dart';
+import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
+import 'package:nidusjob_mobile/src/widgets/locked_feature_banner.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ChatThreadView extends ConsumerStatefulWidget {
@@ -281,8 +284,14 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     final error = event['error'] as String? ?? 'An error occurred.';
     final code = event['code'] as String?;
     if (code == 'FEATURE_DISABLED') {
-      setState(() => _canSend = false);
+      setState(() {
+        _canSend = false;
+        // The rejected send never gets a server echo — drop its bubble.
+        _messages.removeWhere((m) => m.isPending);
+      });
     }
+    // Quota may have changed (limit hit, plan expired) — re-sync the gate.
+    ref.read(subscriptionProvider.notifier).refresh();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(error), backgroundColor: AppColors.error),
     );
@@ -290,9 +299,16 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
 
   // ── Send text ──────────────────────────────────────────────────────────
 
+  /// Server lock (chat_error) or plan gate (feature_usage.direct_message).
+  bool get _sendAllowed =>
+      _canSend &&
+      planAccess(ref.read(subscriptionProvider).asData?.value,
+              PlanFeature.directMessage)
+          .allowed;
+
   void _send() {
     final text = _textCtrl.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || !_sendAllowed) return;
     final myId =
         ref.read(authProvider).whenOrNull(data: (u) => u?.id) ?? 0;
     final ws = ref.read(wsServiceProvider);
@@ -350,6 +366,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   // ── Send file ──────────────────────────────────────────────────────────
 
   Future<void> _pickAndSendFile() async {
+    if (!_sendAllowed) return;
     final result = await FilePicker.platform.pickFiles(
       withData: true,
       allowMultiple: false,
@@ -583,6 +600,9 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
         ref.watch(authProvider).whenOrNull(data: (u) => u?.id) ?? 0;
     final isConnected =
         ref.watch(Provider((ref) => ref.watch(wsServiceProvider).isConnected));
+    final access = planAccess(ref.watch(subscriptionProvider).asData?.value,
+        PlanFeature.directMessage);
+    final canSend = _canSend && access.allowed;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -616,8 +636,18 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
                         onLongPress: _showContextMenu,
                       ),
           ),
-          if (!_canSend)
-            const _QuotaBanner(),
+          if (!canSend)
+            LockedFeatureBanner(
+              title: access.allowed ? 'Messaging unavailable' : access.title,
+              message: switch (access.reason) {
+                PlanAccessReason.noSubscription =>
+                  'You need an active subscription to send messages.',
+                PlanAccessReason.limitReached =>
+                  "You've used all messages for this billing cycle. "
+                      'You can still read your chats.',
+                _ => 'Direct messaging is not included in your current plan.',
+              },
+            ),
           if (_editingMessage != null)
             _EditBar(
               message: _editingMessage!,
@@ -636,7 +666,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
             onSend: _send,
             onAttach: _pickAndSendFile,
             onTypingChanged: _onTypingChanged,
-            canSend: _canSend,
+            canSend: canSend,
             isSendingFile: _isSendingFile,
           ),
         ],
@@ -892,32 +922,6 @@ class _ContextOption extends StatelessWidget {
       dense: true,
     );
   }
-}
-
-// ── Quota banner ──────────────────────────────────────────────────────────────
-
-class _QuotaBanner extends StatelessWidget {
-  const _QuotaBanner();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        color: const Color(0xFFFFF3CD),
-        child: const Row(
-          children: [
-            Icon(Icons.lock_outline_rounded,
-                size: 16, color: Color(0xFF856404)),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Direct messaging unavailable — upgrade your plan to continue.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF856404)),
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 // ── Reply bar ─────────────────────────────────────────────────────────────────
