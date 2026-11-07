@@ -962,12 +962,33 @@ class _Label extends StatelessWidget {
   const _Label(this.text);
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(text,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF3A4A5C))),
-      );
+  Widget build(BuildContext context) {
+    // Red, larger star for required fields — same as the profile forms.
+    final required = text.endsWith(' *');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF3A4A5C)),
+          children: [
+            TextSpan(
+                text: required ? text.substring(0, text.length - 2) : text),
+            if (required)
+              TextSpan(
+                text: ' *',
+                style: TextStyle(
+                  color: Colors.red.shade600,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  height: 1,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

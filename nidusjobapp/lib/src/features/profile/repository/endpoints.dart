@@ -2,6 +2,8 @@ class ProfileEndpoints {
   static const profile = '/auth/profile/jobseeker/';
   static const deleteAvatar = '/auth/profile/jobseeker/delete-avatar/';
   static const completionBreakdown = '/auth/profile/jobseeker/completion-breakdown/';
+  static const fieldRequirements =
+      '/auth/profile/jobseeker/field-requirements/';
   static const workExperience = '/auth/profile/work-experience/';
   static String workExperienceById(int id) => '/auth/profile/work-experience/$id/';
   static const education = '/auth/profile/education/';

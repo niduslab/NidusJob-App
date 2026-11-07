@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/profile_model.dart';
+import 'package:nidusjob_mobile/src/features/profile/provider/field_rules_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
@@ -584,6 +585,14 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
       setState(() => _error = 'Enter end date or mark as current');
       return;
     }
+    final descText = _descCtrl.document.toPlainText().trim();
+    final missing = _readRules(ref).missing({
+      'work_experience.description': ('Description', descText.isEmpty),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -593,7 +602,6 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     final endStr = _isCurrent
         ? null
         : DateFormat('yyyy-MM-dd').format(_endDate!);
-    final descText = _descCtrl.document.toPlainText().trim();
     final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
@@ -638,6 +646,7 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null
           ? 'Edit Work Experience'
@@ -704,13 +713,17 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
           if (!_isCurrent) ...[
             const SizedBox(height: 4),
             _DateField(
-              label: 'End Date',
+              // Required unless "currently here" — validated in _save.
+              label: 'End Date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
             const SizedBox(height: 12),
           ],
-          _QuillField(controller: _descCtrl, label: 'Description'),
+          _QuillField(
+            controller: _descCtrl,
+            label: rules.label('work_experience.description', 'Description'),
+          ),
         ],
       ),
     );
@@ -869,6 +882,15 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
       setState(() => _error = 'Enter end date or mark as current');
       return;
     }
+    final descText = _descCtrl.document.toPlainText().trim();
+    final missing = _readRules(ref).missing({
+      'education.grade': ('Grade', _gradeCtrl.text.trim().isEmpty),
+      'education.description': ('Description', descText.isEmpty),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -881,7 +903,6 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
     final grade = _gradeCtrl.text.trim().isEmpty
         ? null
         : _gradeCtrl.text.trim();
-    final descText = _descCtrl.document.toPlainText().trim();
     final desc = descText.isEmpty ? null : QuillHtml.htmlFromDocument(_descCtrl.document);
 
     String? err;
@@ -928,6 +949,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null ? 'Edit Education' : 'Add Education',
       loading: _loading,
@@ -985,7 +1007,9 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
           const SizedBox(height: 12),
           TextField(
             controller: _gradeCtrl,
-            decoration: _inputDec('Grade (optional)'),
+            decoration: _inputDec(rules.isRequired('education.grade')
+                ? 'Grade *'
+                : 'Grade (optional)'),
           ),
           const SizedBox(height: 12),
           _DateField(
@@ -1013,18 +1037,67 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
           if (!_isCurrent) ...[
             const SizedBox(height: 4),
             _DateField(
-              label: 'End Date',
+              // Required unless "currently studying" — validated in _save.
+              label: 'End Date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
             const SizedBox(height: 12),
           ],
-          _QuillField(controller: _descCtrl, label: 'Description'),
+          _QuillField(
+            controller: _descCtrl,
+            label: rules.label('education.description', 'Description'),
+          ),
         ],
       ),
     );
   }
 }
+
+// ── Admin-configured required fields ─────────────────────────────────────────
+
+/// For labels (rebuilds when the rules arrive).
+FieldRules _watchRules(WidgetRef ref) =>
+    ref.watch(fieldRulesProvider).asData?.value ?? FieldRules.none;
+
+/// For save handlers.
+FieldRules _readRules(WidgetRef ref) =>
+    ref.read(fieldRulesProvider).asData?.value ?? FieldRules.none;
+
+/// Renders a form label; a trailing " *" becomes a red, larger star so
+/// required fields stand out (plain-text `*` was too small to notice).
+/// [style] null = inherit (InputDecoration label/floating styles).
+Widget _labelText(String label, {TextStyle? style}) {
+  final required = label.endsWith(' *');
+  final text = required ? label.substring(0, label.length - 2) : label;
+  final base = style?.fontSize ?? 14;
+  return Text.rich(
+    TextSpan(
+      style: style,
+      children: [
+        TextSpan(text: text),
+        if (required)
+          TextSpan(
+            text: ' *',
+            style: TextStyle(
+              color: Colors.red.shade600,
+              fontWeight: FontWeight.w800,
+              fontSize: base + 4,
+              height: 1,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// "Text *" when the admin requires it, otherwise "Text (optional)".
+String _optLabel(FieldRules rules, String key, String text) =>
+    rules.isRequired(key) ? '$text *' : '$text (optional)';
+
+String _requiredMsg(List<String> missing) =>
+    'Please fill the required field${missing.length == 1 ? '' : 's'}: '
+    '${missing.join(', ')}';
 
 // ── Shared Widgets ────────────────────────────────────────────────────────────
 
@@ -1391,7 +1464,7 @@ class _DropdownField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        _labelText(
           label,
           style: TextStyle(
             fontSize: 12,
@@ -1518,7 +1591,7 @@ class _DateField extends StatelessWidget {
       child: InputDecorator(
         isEmpty: !hasDate,
         decoration: InputDecoration(
-          labelText: label,
+          label: _labelText(label),
           labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
           floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
           filled: true,
@@ -1553,7 +1626,7 @@ class _DateField extends StatelessWidget {
 }
 
 InputDecoration _inputDec(String label) => InputDecoration(
-  labelText: label,
+  label: _labelText(label),
   labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
   floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
   filled: true,
@@ -1686,6 +1759,21 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
       setState(() => _error = 'Skill name is required');
       return;
     }
+    final missing = _readRules(ref).missing({
+      'skills.proficiency_level': ('Proficiency level', _proficiency == null),
+      'skills.skills_category': (
+        'Skill category',
+        _selectedCategoryLabel == null,
+      ),
+      'skills.years_of_experience': (
+        'Years of experience',
+        _yearsCtrl.text.trim().isEmpty,
+      ),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
     final years = int.tryParse(_yearsCtrl.text.trim());
     setState(() {
       _loading = true;
@@ -1732,6 +1820,7 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null ? 'Edit Skill' : 'Add Skill',
       loading: _loading,
@@ -1745,7 +1834,7 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
           ),
           const SizedBox(height: 12),
           _DropdownField(
-            label: 'Proficiency Level',
+            label: rules.label('skills.proficiency_level', 'Proficiency Level'),
             value: _proficiency,
             isExpanded: _proficiencyExpanded,
             options: SkillModel.proficiencyOptions,
@@ -1758,7 +1847,7 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
           ),
           const SizedBox(height: 12),
           _DropdownField(
-            label: 'Skill Category',
+            label: rules.label('skills.skills_category', 'Skill Category'),
             value: _selectedCategoryLabel,
             isExpanded: _categoryExpanded,
             options: SkillModel.categoryLabels,
@@ -1773,7 +1862,8 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
           TextField(
             controller: _yearsCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Years of Experience'),
+            decoration: _inputDec(rules.label(
+                'skills.years_of_experience', 'Years of Experience')),
           ),
         ],
       ),
@@ -1947,6 +2037,14 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
       setState(() => _error = 'Enter end date or mark as ongoing');
       return;
     }
+    final missing = _readRules(ref).missing({
+      'projects.project_url': ('Project URL', _urlCtrl.text.trim().isEmpty),
+      'projects.github_url': ('GitHub URL', _githubCtrl.text.trim().isEmpty),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
 
     setState(() {
       _loading = true;
@@ -2008,6 +2106,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null ? 'Edit Project' : 'Add Project',
       loading: _loading,
@@ -2100,7 +2199,8 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
           if (!_isOngoing) ...[
             const SizedBox(height: 4),
             _DateField(
-              label: 'End Date',
+              // Required unless ongoing — validated in _save.
+              label: 'End Date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
@@ -2108,12 +2208,14 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
           ],
           TextField(
             controller: _urlCtrl,
-            decoration: _inputDec('Project URL (optional)'),
+            decoration: _inputDec(
+                _optLabel(rules, 'projects.project_url', 'Project URL')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _githubCtrl,
-            decoration: _inputDec('GitHub URL (optional)'),
+            decoration: _inputDec(
+                _optLabel(rules, 'projects.github_url', 'GitHub URL')),
           ),
         ],
       ),
@@ -2270,6 +2372,17 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
       return;
     }
     final credUrl = _credUrlCtrl.text.trim();
+    final missing = _readRules(ref).missing({
+      'certifications.credential_id': (
+        'Credential ID',
+        _credIdCtrl.text.trim().isEmpty,
+      ),
+      'certifications.credential_url': ('Credential URL', credUrl.isEmpty),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
     if (credUrl.isNotEmpty && !Validators.isValidUrl(credUrl)) {
       setState(() => _error = 'Enter a valid URL (including http:// or https://)');
       return;
@@ -2334,6 +2447,7 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null
           ? 'Edit Certification'
@@ -2375,7 +2489,8 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
           if (!_doesNotExpire) ...[
             const SizedBox(height: 4),
             _DateField(
-              label: 'Expiration Date',
+              // Required unless "Does not expire" — validated in _save.
+              label: 'Expiration Date *',
               date: _expirationDate,
               onTap: () => _pickDate(false),
             ),
@@ -2383,12 +2498,14 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
           ],
           TextField(
             controller: _credIdCtrl,
-            decoration: _inputDec('Credential ID (optional)'),
+            decoration: _inputDec(_optLabel(
+                rules, 'certifications.credential_id', 'Credential ID')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _credUrlCtrl,
-            decoration: _inputDec('Credential URL (optional)'),
+            decoration: _inputDec(_optLabel(
+                rules, 'certifications.credential_url', 'Credential URL')),
           ),
         ],
       ),
@@ -2460,7 +2577,7 @@ class _QuillField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        _labelText(
           label,
           style: TextStyle(
             fontSize: 12,
@@ -3703,6 +3820,45 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   }
 
   Future<void> _save() async {
+    bool empty(TextEditingController c) => c.text.trim().isEmpty;
+    final missing = _readRules(ref).missing({
+      'full_name': ('Full name', empty(_fullNameCtrl)),
+      'phone_number': ('Phone number', empty(_phoneCtrl)),
+      'gender': ('Gender', _gender == null),
+      'date_of_birth': ('Date of birth', _dateOfBirth == null),
+      'professional_headline': ('Professional headline', empty(_headlineCtrl)),
+      'current_job_title': ('Current job title', empty(_jobTitleCtrl)),
+      'current_company': ('Current company', empty(_companyCtrl)),
+      'years_of_experience': ('Years of experience', empty(_yearsCtrl)),
+      'current_salary': ('Current salary', empty(_currentSalaryCtrl)),
+      'expected_salary': ('Expected salary', empty(_expectedSalaryCtrl)),
+      'address': ('Address', empty(_addressCtrl)),
+      'city': ('City', empty(_cityCtrl)),
+      'state': ('State', empty(_stateCtrl)),
+      'zip_code': ('ZIP code', empty(_zipCtrl)),
+      // At least one link counts, like the web.
+      'profile_urls': (
+        'a social link',
+        empty(_linkedinCtrl) && empty(_githubCtrl) && empty(_portfolioCtrl),
+      ),
+      'preferred_job_types': (
+        'Preferred job types',
+        _preferredJobTypes.isEmpty,
+      ),
+      'preferred_locations': (
+        'Preferred locations',
+        _preferredLocations.isEmpty,
+      ),
+      'profile_image': (
+        'Profile photo',
+        _imagePath == null && widget.profile?.profileImage == null,
+      ),
+    });
+    if (missing.isNotEmpty) {
+      setState(() => _error = _requiredMsg(missing));
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -3752,6 +3908,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
 
   @override
   Widget build(BuildContext context) {
+    final rules = _watchRules(ref);
     return _FormPage(
       title: 'Personal Info',
       loading: _loading,
@@ -3848,17 +4005,17 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           const SizedBox(height: 12),
           TextField(
             controller: _fullNameCtrl,
-            decoration: _inputDec('Full Name'),
+            decoration: _inputDec(rules.label('full_name', 'Full Name')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _phoneCtrl,
             keyboardType: TextInputType.phone,
-            decoration: _inputDec('Phone Number'),
+            decoration: _inputDec(rules.label('phone_number', 'Phone Number')),
           ),
           const SizedBox(height: 12),
           _DropdownField(
-            label: 'Gender',
+            label: rules.label('gender', 'Gender'),
             value: _gender,
             isExpanded: _genderExpanded,
             options: _genderOptions,
@@ -3870,7 +4027,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           ),
           const SizedBox(height: 12),
           _DateField(
-            label: 'Date of Birth',
+            label: rules.label('date_of_birth', 'Date of Birth'),
             date: _dateOfBirth,
             onTap: _pickDob,
           ),
@@ -3882,35 +4039,35 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           const SizedBox(height: 12),
           TextField(
             controller: _headlineCtrl,
-            decoration: _inputDec('Professional Headline'),
+            decoration: _inputDec(rules.label('professional_headline', 'Professional Headline')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _jobTitleCtrl,
-            decoration: _inputDec('Current Job Title'),
+            decoration: _inputDec(rules.label('current_job_title', 'Current Job Title')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _companyCtrl,
-            decoration: _inputDec('Current Company'),
+            decoration: _inputDec(rules.label('current_company', 'Current Company')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _yearsCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Years of Experience'),
+            decoration: _inputDec(rules.label('years_of_experience', 'Years of Experience')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _currentSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Current Salary (Monthly)'),
+            decoration: _inputDec(rules.label('current_salary', 'Current Salary (Monthly)')),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _expectedSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec('Expected Salary (Monthly)'),
+            decoration: _inputDec(rules.label('expected_salary', 'Expected Salary (Monthly)')),
           ),
 
           const SizedBox(height: 20),
@@ -3918,21 +4075,21 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           // Location
           _sectionLabel('Location'),
           const SizedBox(height: 12),
-          TextField(controller: _addressCtrl, decoration: _inputDec('Address')),
+          TextField(controller: _addressCtrl, decoration: _inputDec(rules.label('address', 'Address'))),
           const SizedBox(height: 12),
-          TextField(controller: _cityCtrl, decoration: _inputDec('City')),
+          TextField(controller: _cityCtrl, decoration: _inputDec(rules.label('city', 'City'))),
           const SizedBox(height: 12),
           TextField(
             controller: _stateCtrl,
-            decoration: _inputDec('State / Province'),
+            decoration: _inputDec(rules.label('state', 'State / Province')),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _zipCtrl, decoration: _inputDec('ZIP Code')),
+          TextField(controller: _zipCtrl, decoration: _inputDec(rules.label('zip_code', 'ZIP Code'))),
 
           const SizedBox(height: 20),
 
           // Social Links
-          _sectionLabel('Social Links'),
+          _sectionLabel(rules.label('profile_urls', 'Social Links')),
           const SizedBox(height: 12),
           TextField(
             controller: _linkedinCtrl,
@@ -3957,8 +4114,8 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           // Preferences
           _sectionLabel('Preferences'),
           const SizedBox(height: 12),
-          Text(
-            'Preferred Job Types',
+          _labelText(
+            rules.label('preferred_job_types', 'Preferred Job Types'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -4002,8 +4159,8 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
           ),
 
           const SizedBox(height: 16),
-          Text(
-            'Preferred Locations',
+          _labelText(
+            rules.label('preferred_locations', 'Preferred Locations'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -4062,7 +4219,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   }
 }
 
-Widget _sectionLabel(String text) => Text(
+Widget _sectionLabel(String text) => _labelText(
   text,
   style: const TextStyle(
     fontSize: 14,
