@@ -1,11 +1,14 @@
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/application_detail_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/application_tracker_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/api_error.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
+import 'package:nidusjob_mobile/src/utils/talker.dart';
 
 import 'endpoints.dart';
 
@@ -207,4 +210,55 @@ class ApplicationsRepository {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }
   }
+
+  // GET /jobs/applications/{id}/
+  FutureEither<ApplicationDetailModel> getApplicationDetail(String id) =>
+      _get(ApplicationsEndpoints.detail(id),
+          (data) => ApplicationDetailModel.fromJson(
+              data as Map<String, dynamic>));
+
+  // GET /jobs/applications/{id}/screening-answers/
+  FutureEither<List<ScreeningAnswerModel>> getScreeningAnswers(String id) =>
+      _get(
+        ApplicationsEndpoints.screeningAnswers(id),
+        (data) => (data is List ? data : const [])
+            .cast<Map<String, dynamic>>()
+            .map(ScreeningAnswerModel.fromJson)
+            .toList(),
+      );
+
+  // GET /jobs/applications/{id}/tracker/ — 403 when the plan lacks the
+  // tracker; surfaced as code [kPlanLocked].
+  FutureEither<ApplicationTrackerModel> getTracker(String id) =>
+      _get(ApplicationsEndpoints.tracker(id),
+          (data) => ApplicationTrackerModel.fromJson(
+              data as Map<String, dynamic>));
+
+  /// GET [path], unwrap `{data: …}`, and map with [parse].
+  Future<Either<Failure, T>> _get<T>(
+    String path,
+    T Function(Object? data) parse,
+  ) async {
+    try {
+      final resp = await _dio.get(path);
+      final body = resp.data;
+      final data = body is Map<String, dynamic> && body.containsKey('data')
+          ? body['data']
+          : body;
+      return right(parse(data));
+    } on DioException catch (e, st) {
+      return left(Failure(
+        message: ApiError.message(e),
+        code: e.response?.statusCode == 403 ? kPlanLocked : ApiError.code(e),
+        stackTrace: st,
+      ));
+    } catch (e, st) {
+      // Usually a response-shape mismatch — log it so it shows in Talker.
+      talker.handle(e, st, 'Parsing $path failed');
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
 }
+
+/// Failure code: the user's plan doesn't include this feature (HTTP 403).
+const kPlanLocked = 'PLAN_LOCKED';

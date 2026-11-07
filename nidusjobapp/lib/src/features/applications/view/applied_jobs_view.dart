@@ -8,10 +8,9 @@ import 'package:nidusjob_mobile/src/features/applications/model/application_mode
 import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
-import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
@@ -63,18 +62,6 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
 
   void _onSearchChanged(String value) {
     debounceSearch(value, ref.read(applicationsProvider.notifier).setSearch);
-  }
-
-  Future<void> _openDetail(ApplicationModel app) async {
-    final slug = app.jobSlug;
-    if (slug == null || slug.isEmpty) return;
-    final repo = JobRepository(dio: ref.read(dioProvider));
-    final result = await repo.getJobDetail(slug);
-    if (!mounted) return;
-    result.fold(
-      (_) {},
-      (job) => context.push(JobDetailView.routePath, extra: job),
-    );
   }
 
   Future<void> _openInterviewInfo(ApplicationModel app) async {
@@ -324,7 +311,12 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
               item.status == 'interview_scheduled';
           return _AppCard(
             app: item,
-            onTap: () => _openDetail(item),
+            // Application detail (status, ATS, answers, Live Tracker);
+            // the job post is one tap away from there.
+            onTap: () => context.push(
+              ApplicationDetailView.pathFor(item.id),
+              extra: item,
+            ),
             onInterviewTap: () => _openInterviewInfo(item),
             onSmartGuideTap: () => _openSmartGuide(item),
             onBoostTap: () => _showBoostConfirm(item),

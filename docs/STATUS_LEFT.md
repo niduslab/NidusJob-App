@@ -33,7 +33,7 @@
 - **Not done:** unread-count badge (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
-### 4. Plan Feature Gates 🟡 BUILT (2026-11-07) — needs device test
+### 4. Plan Feature Gates ✅ DONE (2026-11-07, merged PR #6/#7)
 - **Finding:** on web, job-seeker gating is only used in 2 places: the anti-ghosting tracker page (`anti_ghosting_tracker_enabled`; app doesn't have that page yet → item 5) and **Messages** (`feature_usage.features.direct_message`). `application_insights_enabled`, `profile_viewers_visible`, `shortlist_visibility_enabled` exist on the plan but web doesn't use them.
 - **App:** `CurrentSubscriptionModel.featureUsage` parses `feature_usage`; `subscription/model/plan_access.dart` → `planAccess(data, PlanFeature.directMessage)` = allowed / noSubscription / notInPlan / limitReached (same rules as web; never blocks while unknown). Reusable `widgets/locked_feature_banner.dart` with **Upgrade** → Plans. Chat thread checks before sending, shows reason-specific banner, disables input; on `chat_error` drops the rejected bubble and refreshes the subscription.
 - **When item 5 is built:** gate it with a plan-flag check (`anti_ghosting_tracker_enabled` on `subscription.plan`) + the same banner.
@@ -44,8 +44,8 @@
 
 | # | Feature | Web route / since | Endpoints |
 |---|---|---|---|
-| 5 | **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
-| 6 | **Application detail** (status, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
+| 5 | 🟡 BUILT 2026-11-07 (`application_tracker_view.dart`, gated by `anti_ghosting_tracker_enabled`) — **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
+| 6 | 🟡 BUILT 2026-11-07 (`application_detail_view.dart`, card tap) — **Application detail** (status, ATS, resume, cover letter, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
 | 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
 | 8 | **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
@@ -98,9 +98,9 @@
 | Delete account | 🔴 High (Play Store) | Low |
 | Interview invitations | ✅ Done | Medium–High |
 | Support tickets | ✅ Done | Medium |
-| Plan feature gates | 🟡 Built, test | Medium |
-| Anti-ghosting tracker | 🟡 Medium | Medium |
-| Application detail | 🟡 Medium | Low–Medium |
+| Plan feature gates | ✅ Done | Medium |
+| Anti-ghosting tracker | 🟡 Built, test | Medium |
+| Application detail | 🟡 Built, test | Low–Medium |
 | Refer & Earn | 🟡 Medium | High |
 | Job-seeker verification | 🟡 Medium | Medium–High |
 | ATS resume score | 🟡 Medium | Low–Medium |
