@@ -49,7 +49,7 @@
 | 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
 | 8 | **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
-| 10 | **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
+| 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
 | 11 | **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
 | 12 | 🟡 BUILT 2026-11-07 ("Remote only" chip in All Jobs) — **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
 | 13 | **Profile field requirements** (required asterisks/validation from server) | (08-23) | `GET /auth/profile/jobseeker/field-requirements/` |
@@ -103,10 +103,10 @@
 | Application detail | ✅ Done (PR #8) | Low–Medium |
 | Refer & Earn | 🟡 Medium | High |
 | Job-seeker verification | 🟡 Medium | Medium–High |
-| ATS resume score | 🟡 Built, test | Low–Medium |
-| Dashboard insights | 🟡 Medium | Medium |
+| ATS resume score | ✅ Done (PR #9) | Low–Medium |
+| Dashboard insights | 🟡 Built, test | Medium |
 | Promotional offers | 🟡 Medium | Medium |
-| Remote jobs | 🟡 Built, test | Low |
+| Remote jobs | ✅ Done (PR #9) | Low |
 | Field requirements | 🟡 Medium | Low |
 | New conversation | 🟡 Medium | Low |
 | Low-priority polish (10 items) | 🟢 Low | Low each |
