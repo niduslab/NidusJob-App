@@ -48,10 +48,10 @@
 | 6 | 🟡 BUILT 2026-11-07 (`application_detail_view.dart`, card tap) — **Application detail** (status, ATS, resume, cover letter, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
 | 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
 | 8 | **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
-| 9 | **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
+| 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
 | 11 | **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
-| 12 | **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
+| 12 | 🟡 BUILT 2026-11-07 ("Remote only" chip in All Jobs) — **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
 | 13 | **Profile field requirements** (required asterisks/validation from server) | (08-23) | `GET /auth/profile/jobseeker/field-requirements/` |
 | 14 | **Start a new conversation** | messages | app can only open existing threads |
 
@@ -99,14 +99,14 @@
 | Interview invitations | ✅ Done | Medium–High |
 | Support tickets | ✅ Done | Medium |
 | Plan feature gates | ✅ Done | Medium |
-| Anti-ghosting tracker | 🟡 Built, test | Medium |
-| Application detail | 🟡 Built, test | Low–Medium |
+| Anti-ghosting tracker | ✅ Done (PR #8) | Medium |
+| Application detail | ✅ Done (PR #8) | Low–Medium |
 | Refer & Earn | 🟡 Medium | High |
 | Job-seeker verification | 🟡 Medium | Medium–High |
-| ATS resume score | 🟡 Medium | Low–Medium |
+| ATS resume score | 🟡 Built, test | Low–Medium |
 | Dashboard insights | 🟡 Medium | Medium |
 | Promotional offers | 🟡 Medium | Medium |
-| Remote jobs | 🟡 Medium | Low |
+| Remote jobs | 🟡 Built, test | Low |
 | Field requirements | 🟡 Medium | Low |
 | New conversation | 🟡 Medium | Low |
 | Low-priority polish (10 items) | 🟢 Low | Low each |

@@ -29,6 +29,25 @@ class ResumeRepository {
     }
   }
 
+  /// Scores the resume now (also upgrades old-version scores). Can take a
+  /// while server-side, so the timeout is raised like on web.
+  FutureEither<ResumeModel> checkAts(int resumeId, {bool force = false}) async {
+    try {
+      final res = await _dio.post(
+        ResumeEndpoints.atsCheck,
+        data: {'resume_id': resumeId, 'force': force},
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
+      );
+      final body = res.data as Map<String, dynamic>;
+      return right(ResumeModel.fromJson(
+          (body['data'] as Map<String, dynamic>?) ?? body));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   FutureEither<void> uploadResume(String filePath) async {
     try {
       final fileName = filePath.split(RegExp(r'[/\\]')).last;

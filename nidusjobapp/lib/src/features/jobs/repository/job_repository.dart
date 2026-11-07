@@ -52,14 +52,16 @@ class JobRepository {
     }
   }
 
-  // GET /jobs/posts/?search=&page=
+  // GET /jobs/posts/?search=&page=&work_mode=
   Future<Either<Failure, ({List<JobModel> jobs, bool hasMore})>> getAllJobs({
     String? search,
     int page = 1,
+    String? workMode, // 'remote' — same filter as the web /remote-jobs page
   }) async {
     try {
       final params = <String, dynamic>{'page': page};
       if (search != null && search.isNotEmpty) params['search'] = search;
+      if (workMode != null && workMode.isNotEmpty) params['work_mode'] = workMode;
       final resp = await _dio.get(JobEndpoints.allJobs, queryParameters: params);
 
       final body = resp.data;
