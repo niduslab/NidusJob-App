@@ -131,23 +131,71 @@ class UserCreditsModel {
       );
 }
 
+/// One entry of `feature_usage.features` — the plan's per-cycle quota.
+/// `null` limit/remaining means unlimited (backend sends 'unlimited' or -1).
+class FeatureUsageModel {
+  final String label;
+  final int? cycleLimit;
+  final int? remaining;
+  final int used;
+  final bool enabled;
+
+  const FeatureUsageModel({
+    required this.label,
+    required this.cycleLimit,
+    required this.remaining,
+    required this.used,
+    required this.enabled,
+  });
+
+  static int? _quota(Object? v) {
+    final n = v is num ? v.toInt() : int.tryParse(v?.toString() ?? '');
+    return (n == null || n == -1) ? null : n;
+  }
+
+  factory FeatureUsageModel.fromJson(Map<String, dynamic> json) =>
+      FeatureUsageModel(
+        label: json['label'] as String? ?? '',
+        cycleLimit: _quota(json['cycle_limit']),
+        remaining: _quota(json['remaining_this_cycle']),
+        used: (json['used_this_cycle'] as num?)?.toInt() ?? 0,
+        enabled: json['enabled'] as bool? ?? true,
+      );
+
+  bool get isUnlimited => cycleLimit == null || remaining == null;
+}
+
 class CurrentSubscriptionModel {
   final ActiveSubscriptionModel? subscription;
   final UserCreditsModel credits;
+  /// `feature_usage.features`, keyed by feature code (e.g. 'direct_message').
+  /// Null when the backend didn't send `feature_usage` at all.
+  final Map<String, FeatureUsageModel>? featureUsage;
 
   const CurrentSubscriptionModel({
     required this.subscription,
     required this.credits,
+    this.featureUsage,
   });
 
   factory CurrentSubscriptionModel.fromJson(Map<String, dynamic> json) {
     final subJson = json['subscription'] as Map<String, dynamic>?;
     final creditsJson =
         json['credits'] as Map<String, dynamic>? ?? {};
+    final usage = json['feature_usage'];
+    final features = usage is Map ? usage['features'] : null;
     return CurrentSubscriptionModel(
       subscription:
           subJson != null ? ActiveSubscriptionModel.fromJson(subJson) : null,
       credits: UserCreditsModel.fromJson(creditsJson),
+      featureUsage: features is Map<String, dynamic>
+          ? {
+              for (final e in features.entries)
+                if (e.value is Map<String, dynamic>)
+                  e.key: FeatureUsageModel.fromJson(
+                      e.value as Map<String, dynamic>),
+            }
+          : null,
     );
   }
 }

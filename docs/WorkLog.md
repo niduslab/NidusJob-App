@@ -4,6 +4,9 @@ Newest on top. One entry per work session.
 
 ## 2026-11-07
 
+- Interview Invitations merged via PR #5; Support Tickets + Interview Invitations device-tested ✅. New branch `feature/plan_feature_gates`.
+- **Plan feature gates:** web only gates job seekers on Messages (`feature_usage.direct_message`) and the anti-ghosting tracker (app lacks that page). Added `FeatureUsageModel` + `CurrentSubscriptionModel.featureUsage`, `plan_access.dart` (`planAccess()` — web rules), `widgets/locked_feature_banner.dart` (Upgrade → Plans). `chat_thread_view.dart`: proactive gate before send/file send, reason-specific banner replaces old `_QuotaBanner`, rejected pending bubble removed + subscription refreshed on `chat_error`. Test `test/features/plan_access_test.dart` (7). `flutter analyze` clean, `flutter test` 25/25. Not yet tested on device.
+
 - Support Tickets merged via PR #4 (with delete-account). New branch `feature/interview_invitations`. **Interview Invitations** (port of web SlotPicker / JobSeekerInvitations):
   - `features/interview_invitations/` — model (row, detail, slot, confirmed interview; times `.toLocal()`), repository (`/jobs/my-interview-invitations/`, `/jobs/interview-invitations/{token}/` + `hold|release|confirm|decline`; 409 → `SLOT_TAKEN`, 410 → `INVITATION_EXPIRED`), providers (list AsyncNotifier, `pendingInvitationCountProvider`, `invitationByTokenProvider` family).
   - Views: `interview_invitations_view.dart` (tabs + cards), `invitation_detail_view.dart` (hero, day chips, slot grid, hold countdown + 60 s refresh, confirm/decline, WS live updates, release on dispose; accepted/declined/cancelled/expired/rescheduled states), `pending_invitations_banner.dart` (Feed).
@@ -15,7 +18,7 @@ Newest on top. One entry per work session.
   - Views: `support_view.dart` (list + New Ticket sheet), `support_ticket_view.dart` (chat-style thread, reply composer, resolved → Reopen banner, closed → read-only), `support_widgets.dart` (status badge, category icon, file picker w/ web limits 5 files × 5 MB).
   - Routes `/support`, `/support/:id`; Settings → Support → Help & Support; chat FAB hidden on support screens; `supportTicketsProvider` added to logout cleanup.
   - Notifications: `NotificationData.ticketId` from `additional_data.ticket_id`; in-app list + FCM router open the ticket for `support_ticket_*`.
-  - Test `test/features/support_ticket_model_test.dart`. `flutter analyze` clean, `flutter test` 15/15. Not yet tested on device.
+  - Test `test/features/support_ticket_model_test.dart`. `flutter analyze` clean, `flutter test` 15/15. Device-tested by user ✅.
 
 ## 2026-11-04
 

@@ -27,16 +27,16 @@
 - **Limits:** WS re-subscribe after a socket reconnect isn't done (screen re-open fixes it); notification token key is a guess.
 - **Endpoints:** `GET /jobs/my-interview-invitations/?status=`, `GET /jobs/interview-invitations/{token}/`, `POST …/{token}/hold/ | release/ | confirm/ {slot_id}`, `POST …/{token}/decline/ {reason}`. WS: `interview_invite_subscribe/unsubscribe`, server `interview_slot_held/released`.
 
-### 3. Support Tickets 🟡 BUILT (2026-11-07) — needs device test
+### 3. Support Tickets ✅ DONE (2026-11-07, device-tested)
 - **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
 - **App:** `features/support/` — Settings → Help & Support → `/support` (status filter, list, New Ticket sheet with up to 5 files × 5 MB) → `/support/:id` (conversation, reply with files, reopen when resolved, closed = read-only). Notification + FCM taps for `support_ticket_*` open the ticket.
 - **Not done:** unread-count badge (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
-### 4. Plan Feature Gates ❌
-- **Web:** `useJobseekerFeature` / `LockedFeatureCTA` (2026-07-13) reading plan flags `anti_ghosting_tracker_enabled`, `application_insights_enabled`, `profile_viewers_visible`, `shortlist_visibility_enabled`, and `feature_usage.direct_message` (messaging requires active plan).
-- **App:** no gating — paid features may be shown to free users, or fail with a server error.
-- **Fix:** read flags from `GET /payment/subscription/current/`, add a reusable locked-feature widget.
+### 4. Plan Feature Gates 🟡 BUILT (2026-11-07) — needs device test
+- **Finding:** on web, job-seeker gating is only used in 2 places: the anti-ghosting tracker page (`anti_ghosting_tracker_enabled`; app doesn't have that page yet → item 5) and **Messages** (`feature_usage.features.direct_message`). `application_insights_enabled`, `profile_viewers_visible`, `shortlist_visibility_enabled` exist on the plan but web doesn't use them.
+- **App:** `CurrentSubscriptionModel.featureUsage` parses `feature_usage`; `subscription/model/plan_access.dart` → `planAccess(data, PlanFeature.directMessage)` = allowed / noSubscription / notInPlan / limitReached (same rules as web; never blocks while unknown). Reusable `widgets/locked_feature_banner.dart` with **Upgrade** → Plans. Chat thread checks before sending, shows reason-specific banner, disables input; on `chat_error` drops the rejected bubble and refreshes the subscription.
+- **When item 5 is built:** gate it with a plan-flag check (`anti_ghosting_tracker_enabled` on `subscription.plan`) + the same banner.
 
 ---
 
@@ -97,8 +97,8 @@
 |---|---|---|
 | Delete account | 🔴 High (Play Store) | Low |
 | Interview invitations | ✅ Done | Medium–High |
-| Support tickets | 🟡 Built, test | Medium |
-| Plan feature gates | 🔴 High | Medium |
+| Support tickets | ✅ Done | Medium |
+| Plan feature gates | 🟡 Built, test | Medium |
 | Anti-ghosting tracker | 🟡 Medium | Medium |
 | Application detail | 🟡 Medium | Low–Medium |
 | Refer & Earn | 🟡 Medium | High |
