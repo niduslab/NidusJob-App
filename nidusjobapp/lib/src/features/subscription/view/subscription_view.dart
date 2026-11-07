@@ -59,7 +59,10 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     final nextPlan = sub != null ? _findNextPlan(sub, plans) : null;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      // Room for the global chat bubble + system nav bar so the last
+      // credit cards can scroll fully into view.
+      padding: EdgeInsets.fromLTRB(
+          16, 16, 16, 80 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         // ── Plan Card ────────────────────────────────────────────────────
         if (sub != null) ...[
@@ -709,14 +712,29 @@ class _CreditsGrid extends StatelessWidget {
       );
     }
 
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 1.6,
-      children: items.map((item) => _CreditCard(item: item)).toList(),
+    // Rows of two that size to their content — a fixed aspect-ratio grid
+    // overflows with larger system font sizes.
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _CreditCard(item: items[i])),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: i + 1 < items.length
+                        ? _CreditCard(item: items[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -762,7 +780,10 @@ class _CreditCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${item.count}',
+            // Backend sends -1 for unlimited.
+            item.count < 0 ? 'Unlimited' : '${item.count}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
