@@ -24,6 +24,8 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
+import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_invitations_banner.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
@@ -104,6 +106,8 @@ class _FeedViewState extends ConsumerState<FeedView>
       // returning from "See all". Refresh here too, so jobs deleted/expired
       // since app open don't linger as dead taps in this strip.
       ref.read(recommendedJobsProvider.notifier).refresh();
+      // New invitations may have arrived since the last visit.
+      ref.invalidate(interviewInvitationsProvider);
     });
   }
 
@@ -402,6 +406,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                           ),
                         ),
                         const SizedBox(height: 28),
+                        // ── Interview invitations waiting for a reply ──
+                        const PendingInvitationsBanner(),
                         // ── My Activity ──
                         const _MyActivitySection(),
                         const SizedBox(height: 24),
