@@ -9,4 +9,8 @@ class ApplicationsEndpoints {
   static const checkApplied = '/jobs/applications/check/';
   static String submitScreeningAnswers(String id) =>
       '/jobs/applications/$id/screening-answers/submit/';
+  static String detail(String id) => '/jobs/applications/$id/';
+  static String screeningAnswers(String id) =>
+      '/jobs/applications/$id/screening-answers/';
+  static String tracker(String id) => '/jobs/applications/$id/tracker/';
 }

@@ -80,16 +80,7 @@ class ApplicationModel {
       .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
       .join(' ');
 
-  String get statusLabel => switch (status) {
-        'submitted' => 'Submitted',
-        'under_review' => 'In Review',
-        'shortlisted' || 'silver_candidate' => 'Shortlisted',
-        'interview_scheduled' => 'Interview Scheduled',
-        'accepted' => 'Accepted',
-        'rejected' => 'Rejected',
-        'withdrawn' => 'Withdrawn',
-        _ => _toTitleCase(status),
-      };
+  String get statusLabel => applicationStatusLabel(status);
 
   String get appliedTimeAgo {
     final diff = DateTime.now().difference(appliedAt);
@@ -100,3 +91,18 @@ class ApplicationModel {
     return 'Just now';
   }
 }
+
+String applicationStatusLabel(String status) => switch (status) {
+      'submitted' => 'Submitted',
+      'under_review' => 'In Review',
+      'shortlisted' || 'silver_candidate' => 'Shortlisted',
+      'interview_scheduled' => 'Interview Scheduled',
+      'accepted' => 'Accepted',
+      'rejected' => 'Rejected',
+      'withdrawn' => 'Withdrawn',
+      _ => status
+          .split('_')
+          .where((w) => w.isNotEmpty)
+          .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+          .join(' '),
+    };

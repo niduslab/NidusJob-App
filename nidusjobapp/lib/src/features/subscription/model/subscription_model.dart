@@ -12,6 +12,8 @@ class SubscriptionPlanInfo {
   final int jobLimit;
   final double finalPrice;
   final List<String> features;
+  /// Plan flag gating the Live Application Tracker.
+  final bool antiGhostingTrackerEnabled;
 
   const SubscriptionPlanInfo({
     required this.id,
@@ -22,6 +24,7 @@ class SubscriptionPlanInfo {
     required this.jobLimit,
     required this.finalPrice,
     required this.features,
+    this.antiGhostingTrackerEnabled = false,
   });
 
   factory SubscriptionPlanInfo.fromJson(Map<String, dynamic> json) {
@@ -40,6 +43,8 @@ class SubscriptionPlanInfo {
       jobLimit: (json['job_limit'] as int?) ?? 0,
       finalPrice: double.tryParse(json['final_price']?.toString() ?? '') ?? 0.0,
       features: features,
+      antiGhostingTrackerEnabled:
+          json['anti_ghosting_tracker_enabled'] as bool? ?? false,
     );
   }
 }

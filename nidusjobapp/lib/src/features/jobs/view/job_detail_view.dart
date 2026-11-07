@@ -388,9 +388,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       ),
       body: SafeArea(
         top: false,
-        child: Stack(
-          children: [
-            Column(
+        child: Column(
               children: [
                 if (_loadingDetail)
                   LinearProgressIndicator(
@@ -400,8 +398,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                   ),
                 Expanded(
                   child: SingleChildScrollView(
-                    // Extra bottom padding so content clears the floating button
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 100),
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -424,7 +421,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         _buildDeadlineRow(j),
                       ],
                       if (j.numberOfPositions != null) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         _buildPositionsRow(j),
                       ],
                       if (_hasSalaryData(j)) ...[
@@ -508,12 +505,14 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                   ),
                 ),
               ),
-            ],
-          ),
-          // Floating apply button — bottom-right, matching nav bar style
-          Positioned(
-            bottom: 24,
-            right: 24,
+          // Apply bar — full width, pinned under the content (was a floating
+          // pill that covered cards).
+          Container(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.grey200)),
+            ),
             child: _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
@@ -697,6 +696,9 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     if (j.workType != null) parts.add(j.workType!);
     if (j.experienceLevel != null) parts.add(j.experienceLevel!);
     return Wrap(
+      // Center the separator dots on the text line.
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 4,
       children: parts
           .expand((p) => [
                 Text(p,
@@ -715,68 +717,58 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
 
   Widget _buildDeadlineRow(JobModel j) {
     final d = j.applicationDeadline!;
-    final dateStr =
-        '${d.day} ${_monthName(d.month)} ${d.year}';
-    return Row(
-      children: [
-        Icon(Icons.calendar_today_outlined,
-            size: 16, color: Colors.orange.shade600),
-        const SizedBox(width: 6),
-        Text('Deadline: $dateStr',
-            style: TextStyle(fontSize: 13, color: AppColors.grey700)),
-        if (j.daysUntilDeadline != null) ...[
-          const SizedBox(width: 8),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text('${j.daysUntilDeadline}d left',
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.orange.shade700)),
-          ),
-        ],
-      ],
+    final dateStr = '${d.day} ${_monthName(d.month)} ${d.year}';
+    // Compare calendar days — the API's days_until_deadline floors at 0, so
+    // a passed deadline used to show "0d left".
+    final now = DateTime.now();
+    final days = DateTime(d.year, d.month, d.day)
+        .difference(DateTime(now.year, now.month, now.day))
+        .inDays;
+    final (String label, Color fg, Color bg) = days < 0
+        ? ('Expired', Colors.red.shade700, Colors.red.shade50)
+        : days == 0
+            ? ('Last day', Colors.orange.shade800, Colors.orange.shade50)
+            : ('${days}d left', Colors.orange.shade800, Colors.orange.shade50);
+    return _InfoRow(
+      icon: Icons.calendar_today_outlined,
+      text: 'Deadline: $dateStr',
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      ),
     );
   }
 
   Widget _buildPositionsRow(JobModel j) {
     final n = j.numberOfPositions!;
-    return Row(
-      children: [
-        Icon(Icons.work_outline, size: 16, color: AppColors.grey600),
-        const SizedBox(width: 6),
-        Text('$n open position${n > 1 ? 's' : ''}',
-            style: TextStyle(fontSize: 13, color: AppColors.grey700)),
-      ],
+    return _InfoRow(
+      icon: Icons.work_outline,
+      text: '$n open position${n > 1 ? 's' : ''}',
     );
   }
 
   Widget _buildSalaryApplicantRow(JobModel j) {
     final hasSalary = j.salaryMin != null || j.salaryMax != null;
     final hasCount = j.applicantCount != null && j.applicantCount! > 0;
-    return Row(
-      mainAxisAlignment: hasSalary && hasCount
-          ? MainAxisAlignment.spaceBetween
-          : MainAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (hasSalary)
-          Text(j.salaryDisplay, style: AppTextStyles.subtitle),
         if (hasCount)
-          Row(
-            children: [
-              Icon(Icons.people_outline,
-                  size: 16, color: AppColors.grey500),
-              const SizedBox(width: 4),
-              Text('${j.applicantCount} Applicants',
-                  style:
-                      TextStyle(fontSize: 13, color: AppColors.grey600)),
-            ],
+          _InfoRow(
+            icon: Icons.people_outline,
+            text: '${j.applicantCount} applicant'
+                '${j.applicantCount == 1 ? '' : 's'}',
           ),
+        if (hasSalary) ...[
+          if (hasCount) const SizedBox(height: 10),
+          Text(j.salaryDisplay, style: AppTextStyles.subtitle),
+        ],
       ],
     );
   }
@@ -828,6 +820,31 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
         'Nov',
         'Dec'
       ][m];
+}
+
+// ── Info row (deadline / positions / applicants share one style) ─────────────
+
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Widget? trailing;
+
+  const _InfoRow({required this.icon, required this.text, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.grey500),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(text,
+              style: TextStyle(fontSize: 14, color: AppColors.grey700)),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+      ],
+    );
+  }
 }
 
 // ── Category chip ─────────────────────────────────────────────────────────────
@@ -929,20 +946,12 @@ class _ApplyButton extends StatelessWidget {
     return GestureDetector(
       onTap: disabled ? null : onApply,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        width: double.infinity,
+        height: 52,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(40),
-          boxShadow: disabled
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+          borderRadius: BorderRadius.circular(14),
         ),
         child: loading
             ? const SizedBox(

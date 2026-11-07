@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/application_detail_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/application_tracker_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
@@ -49,3 +51,26 @@ class ApplicationsNotifier
 
 final applicationsProvider = NotifierProvider<ApplicationsNotifier,
     BackendPaginatedState<ApplicationModel>>(ApplicationsNotifier.new);
+
+/// Application detail + screening answers (answers are optional — a failure
+/// there just shows none, like the web).
+final applicationDetailProvider = FutureProvider.autoDispose.family<
+    ({ApplicationDetailModel detail, List<ScreeningAnswerModel> answers}),
+    String>((ref, id) async {
+  final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+  final (detailResult, answersResult) =
+      await (repo.getApplicationDetail(id), repo.getScreeningAnswers(id)).wait;
+  final detail = detailResult.fold((f) => throw f.message, (d) => d);
+  final answers =
+      answersResult.fold((_) => <ScreeningAnswerModel>[], (a) => a);
+  return (detail: detail, answers: answers);
+});
+
+/// Live tracker. Throws the [Failure] (not just its message) so the view can
+/// tell a plan lock (code [kPlanLocked]) from other errors.
+final applicationTrackerProvider = FutureProvider.autoDispose
+    .family<ApplicationTrackerModel, String>((ref, id) async {
+  final repo = ApplicationsRepository(dio: ref.read(dioProvider));
+  final result = await repo.getTracker(id);
+  return result.fold((f) => throw f, (t) => t);
+});

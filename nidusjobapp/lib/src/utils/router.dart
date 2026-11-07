@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/application_tracker_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/app_version/view/maintenance_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
@@ -263,6 +266,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SupportView.routePath,
         builder: (ctx, _) => const SupportView(),
+      ),
+      GoRoute(
+        path: ApplicationDetailView.routePath,
+        builder: (ctx, state) => ApplicationDetailView(
+          applicationId: state.pathParameters['id']!,
+          application: state.extra is ApplicationModel
+              ? state.extra as ApplicationModel
+              : null,
+        ),
+      ),
+      GoRoute(
+        path: ApplicationTrackerView.routePath,
+        builder: (ctx, state) =>
+            ApplicationTrackerView(applicationId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: InterviewInvitationsView.routePath,

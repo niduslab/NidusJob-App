@@ -33,6 +33,21 @@ abstract final class PlanFeature {
   static const directMessage = 'direct_message';
 }
 
+/// Access to an on/off plan flag (e.g. `anti_ghosting_tracker_enabled`).
+/// Like [planAccess], never blocks while [data] is unknown — the backend
+/// still answers 403 if the plan lacks the feature.
+PlanAccess planFlagAccess(
+  CurrentSubscriptionModel? data,
+  bool Function(SubscriptionPlanInfo plan) flag,
+) {
+  if (data == null) return const PlanAccess(PlanAccessReason.allowed);
+  final plan = data.subscription?.plan;
+  if (plan == null) return const PlanAccess(PlanAccessReason.noSubscription);
+  return flag(plan)
+      ? const PlanAccess(PlanAccessReason.allowed)
+      : const PlanAccess(PlanAccessReason.notInPlan);
+}
+
 /// Access to a quota feature (e.g. [PlanFeature.directMessage]) for a job
 /// seeker. [data] is the value of `subscriptionProvider` (null = unknown).
 PlanAccess planAccess(CurrentSubscriptionModel? data, String feature) {
