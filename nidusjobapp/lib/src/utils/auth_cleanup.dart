@@ -14,6 +14,7 @@ import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_prov
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
+import 'package:nidusjob_mobile/src/features/verification/provider/verification_provider.dart';
 
 /// Invalidates every user-scoped provider so stale data from the previous
 /// session is never visible after logout or account switch.
@@ -47,6 +48,7 @@ void invalidateAllUserProviders(Ref ref) {
   // Dashboard
   ref.invalidate(dashboardProvider);
   ref.invalidate(dashboardInsightsProvider);
+  ref.invalidate(verificationProvider);
   // Search (clears results, query, and filters)
   ref.invalidate(searchProvider);
 }

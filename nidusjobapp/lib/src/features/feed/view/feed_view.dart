@@ -30,6 +30,7 @@ import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 
 class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
@@ -297,6 +298,16 @@ class _FeedViewState extends ConsumerState<FeedView>
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
+                                        if (profileData?.isVerified == true)
+                                          const WidgetSpan(
+                                            alignment:
+                                                PlaceholderAlignment.middle,
+                                            child: Padding(
+                                              padding:
+                                                  EdgeInsets.only(left: 5),
+                                              child: VerifiedBadge(size: 17),
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -606,14 +617,23 @@ class _FeedViewState extends ConsumerState<FeedView>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    profileData?.fullName ?? user?.name ?? 'User',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.2,
-                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        profileData?.fullName ?? user?.name ?? 'User',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                      if (profileData?.isVerified == true) ...[
+                                        const SizedBox(width: 4),
+                                        const VerifiedBadge(size: 14),
+                                      ],
+                                    ],
                                   ),
                                   Text(
                                     planLabel,

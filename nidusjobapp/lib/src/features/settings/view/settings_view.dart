@@ -15,7 +15,9 @@ import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
+import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 // Backend delete-account API isn't officially ready yet. While false, the
@@ -109,13 +111,24 @@ class SettingsView extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name.isNotEmpty ? name : 'My Account',
-                            style: const TextStyle(
-                              color: AppColors.black87,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name.isNotEmpty ? name : 'My Account',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.black87,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              if (profile?.isVerified == true) ...[
+                                const SizedBox(width: 5),
+                                const VerifiedBadge(),
+                              ],
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -128,6 +141,9 @@ class SettingsView extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    // Card opens Profile — same affordance as the rows below.
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppColors.grey400),
                   ],
                 ),
               ),
@@ -136,6 +152,13 @@ class SettingsView extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _SectionLabel('Profile'),
+                _SettingsTile(
+                  icon: Icons.verified_outlined,
+                  label: 'Profile Verification',
+                  onTap: () => context.push(VerificationView.routePath),
+                ),
+                const SizedBox(height: 24),
                 _SectionLabel('Preferences'),
                 _SettingsTile(
                   icon: Icons.notifications_outlined,

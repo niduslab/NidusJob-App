@@ -35,6 +35,7 @@ import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/utils/validators.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 const _primary = Color(0xFF2CB977);
@@ -139,9 +140,19 @@ class ProfileView extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              p?.fullName ?? user?.name ?? '',
-                              style: AppTextStyles.heading2,
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    p?.fullName ?? user?.name ?? '',
+                                    style: AppTextStyles.heading2,
+                                  ),
+                                ),
+                                if (p?.isVerified == true) ...[
+                                  const SizedBox(width: 6),
+                                  const VerifiedBadge(size: 20),
+                                ],
+                              ],
                             ),
                             const SizedBox(height: 4),
                             Row(

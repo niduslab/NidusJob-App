@@ -55,6 +55,8 @@ class ProfileModel {
   final String? currentJobTitle;
   final String? profileImage;
   final int? profileCompleted;
+  /// Verified-candidate badge (approved job-seeker verification).
+  final bool isVerified;
   final bool oneClickProfileCreationDone;
   final String? oneClickProfileCreationDoneAt;
   final String? fullName;
@@ -84,6 +86,7 @@ class ProfileModel {
     this.currentJobTitle,
     this.profileImage,
     this.profileCompleted,
+    this.isVerified = false,
     this.oneClickProfileCreationDone = false,
     this.oneClickProfileCreationDoneAt,
     this.fullName,
@@ -122,6 +125,7 @@ class ProfileModel {
       currentJobTitle: json['current_job_title'] as String?,
       profileImage: json['profile_image'] as String?,
       profileCompleted: json['profile_completed'] as int?,
+      isVerified: json['is_verified'] as bool? ?? false,
       oneClickProfileCreationDone:
           json['one_click_profile_creation_done'] as bool? ?? false,
       oneClickProfileCreationDoneAt:
@@ -183,6 +187,7 @@ class ProfileModel {
         currentJobTitle: currentJobTitle ?? this.currentJobTitle,
         profileImage: profileImage ?? this.profileImage,
         profileCompleted: profileCompleted,
+        isVerified: isVerified,
         oneClickProfileCreationDone: oneClickProfileCreationDone,
         oneClickProfileCreationDoneAt: oneClickProfileCreationDoneAt,
         fullName: fullName ?? this.fullName,
