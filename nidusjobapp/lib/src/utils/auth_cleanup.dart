@@ -46,6 +46,7 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(notificationPreferencesProvider);
   // Dashboard
   ref.invalidate(dashboardProvider);
+  ref.invalidate(dashboardInsightsProvider);
   // Search (clears results, query, and filters)
   ref.invalidate(searchProvider);
 }

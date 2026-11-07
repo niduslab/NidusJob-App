@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_insights_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/repository/dashboard_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
@@ -21,3 +22,11 @@ final dashboardProvider =
     AsyncNotifierProvider<DashboardNotifier, DashboardModel>(
   DashboardNotifier.new,
 );
+
+/// Pipeline, weekly activity, next steps, closing-soon jobs.
+final dashboardInsightsProvider =
+    FutureProvider<DashboardInsightsModel>((ref) async {
+  final result =
+      await DashboardRepository(dio: ref.read(dioProvider)).getInsights();
+  return result.fold((f) => throw f.message, (d) => d);
+});

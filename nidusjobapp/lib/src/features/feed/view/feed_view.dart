@@ -24,6 +24,7 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/features/dashboard/view/dashboard_insights_section.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_invitations_banner.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
@@ -108,6 +109,7 @@ class _FeedViewState extends ConsumerState<FeedView>
       ref.read(recommendedJobsProvider.notifier).refresh();
       // New invitations may have arrived since the last visit.
       ref.invalidate(interviewInvitationsProvider);
+      ref.invalidate(dashboardInsightsProvider);
     });
   }
 
@@ -413,6 +415,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                         const SizedBox(height: 24),
                         // ── Quick actions ──
                         const _QuickActionsSection(),
+                        // ── Next steps / pipeline / weekly activity ──
+                        const DashboardInsightsSection(),
                         const SizedBox(height: 24),
                         // ── AI Resume promotional banner ──
                         GestureDetector(
