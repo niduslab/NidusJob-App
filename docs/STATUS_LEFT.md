@@ -47,7 +47,7 @@
 | 5 | 🟡 BUILT 2026-11-07 (`application_tracker_view.dart`, gated by `anti_ghosting_tracker_enabled`) — **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
 | 6 | 🟡 BUILT 2026-11-07 (`application_detail_view.dart`, card tap) — **Application detail** (status, ATS, resume, cover letter, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
 | 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
-| 8 | **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
+| 8 | 🟡 BUILT 2026-11-07 (`features/verification/`, `/verification`) — **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
 | 11 | **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
@@ -102,9 +102,9 @@
 | Anti-ghosting tracker | ✅ Done (PR #8) | Medium |
 | Application detail | ✅ Done (PR #8) | Low–Medium |
 | Refer & Earn | 🟡 Medium | High |
-| Job-seeker verification | 🟡 Medium | Medium–High |
+| Job-seeker verification | 🟡 Built, test | Medium–High |
 | ATS resume score | ✅ Done (PR #9) | Low–Medium |
-| Dashboard insights | 🟡 Built, test | Medium |
+| Dashboard insights | ✅ Done (PR #10) | Medium |
 | Promotional offers | 🟡 Medium | Medium |
 | Remote jobs | ✅ Done (PR #9) | Low |
 | Field requirements | 🟡 Medium | Low |

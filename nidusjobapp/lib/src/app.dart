@@ -30,6 +30,7 @@ const _noFabPaths = <String>{
   '/', '/jobs/all', '/companies', '/settings',
   '/jobs/detail',
   '/support', // has its own "New Ticket" FAB
+  '/verification', // submit button sits at the bottom
 };
 
 class Applications extends ConsumerStatefulWidget {

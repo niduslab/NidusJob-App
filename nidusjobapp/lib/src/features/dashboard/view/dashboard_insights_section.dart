@@ -16,7 +16,7 @@ import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 
 const _teal = Color(0xFF004744);
 
@@ -99,7 +99,7 @@ class _NextStepsCard extends ConsumerWidget {
     final steps = <_Step>[
       _profileStep(context, pct, missing),
       _resumeStep(context),
-      _verificationStep(pct),
+      _verificationStep(context, pct),
     ];
     final done = steps.where((s) => s.state == _StepState.done).length;
 
@@ -222,12 +222,8 @@ class _NextStepsCard extends ConsumerWidget {
     );
   }
 
-  /// Verification lives on the web for now — the todo step opens it there.
-  _Step _verificationStep(int pct) {
-    void openWeb() => launchUrl(
-          Uri.parse('https://nidusjob.com/jobseeker/verification'),
-          mode: LaunchMode.externalApplication,
-        );
+  _Step _verificationStep(BuildContext context, int pct) {
+    void open() => context.push(VerificationView.routePath);
     const icon = Icons.verified_outlined;
     return switch (insights.verificationStatus) {
       'verified' => (
@@ -235,37 +231,37 @@ class _NextStepsCard extends ConsumerWidget {
           icon: icon,
           title: 'Verified badge active',
           detail: 'Employers see the badge beside your name.',
-          onTap: null,
+          onTap: open,
         ),
       'pending' || 'under_review' => (
           state: _StepState.waiting,
           icon: icon,
           title: 'Verification under review',
           detail: 'You will be notified as soon as it is decided.',
-          onTap: null,
+          onTap: open,
         ),
       'additional_required' => (
           state: _StepState.todo,
           icon: icon,
           title: 'Verification needs more documents',
-          detail: 'Upload what the reviewer asked for on nidusjob.com.',
-          onTap: openWeb,
+          detail: 'Upload what the reviewer asked for.',
+          onTap: open,
         ),
       'rejected' => (
           state: _StepState.todo,
           icon: icon,
           title: 'Verification was not approved',
-          detail: 'See the reason and submit again on nidusjob.com.',
-          onTap: openWeb,
+          detail: 'See the reason and submit again.',
+          onTap: open,
         ),
       _ => (
           state: _StepState.todo,
           icon: icon,
           title: 'Get the verified badge',
           detail: pct >= 100
-              ? 'Employers see a badge beside your name. Apply on nidusjob.com.'
+              ? 'Employers see a badge beside your name in every list.'
               : 'Unlocks once your profile is 100% complete.',
-          onTap: pct >= 100 ? openWeb : null,
+          onTap: pct >= 100 ? open : null,
         ),
     };
   }
