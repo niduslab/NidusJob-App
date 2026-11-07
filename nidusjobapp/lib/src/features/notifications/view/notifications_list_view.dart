@@ -7,6 +7,8 @@ import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class NotificationsListView extends ConsumerStatefulWidget {
@@ -49,11 +51,19 @@ class _NotificationsListViewState
     if (!notif.isRead) {
       ref.read(notificationListProvider.notifier).markRead(notif.id);
     }
-    _navigate(context, notif.notificationType);
+    _navigate(context, notif.notificationType, notif.data.ticketId);
   }
 
-  static void _navigate(BuildContext context, String type) {
+  static void _navigate(BuildContext context, String type, int? ticketId) {
     switch (type) {
+      case 'support_ticket_replied':
+      case 'support_ticket_status_changed':
+      case 'support_ticket_reopened':
+      case 'support_ticket_created':
+        context.push(ticketId != null
+            ? SupportTicketView.pathFor(ticketId)
+            : SupportView.routePath);
+        break;
       case 'new_job_match':
       case 'job_alert':
         context.push(RecommendedJobsView.routePath);

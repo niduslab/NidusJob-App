@@ -14,6 +14,7 @@ import 'package:nidusjob_mobile/src/features/notifications/view/notification_set
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
@@ -174,6 +175,13 @@ class SettingsView extends ConsumerWidget {
                   icon: Icons.receipt_long_outlined,
                   label: 'Billing History',
                   onTap: () => context.push(BillingHistoryView.routePath),
+                ),
+                const SizedBox(height: 24),
+                _SectionLabel('Support'),
+                _SettingsTile(
+                  icon: Icons.support_agent_rounded,
+                  label: 'Help & Support',
+                  onTap: () => context.push(SupportView.routePath),
                 ),
                 const SizedBox(height: 24),
                 _SectionLabel('Legal'),

@@ -2,6 +2,16 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-07
+
+- `feature/delete_account` was NOT merged (neither local nor origin `main` had `7aead20`). Fast-forwarded local `main` to it — **push `main`**.
+- New branch `feature/support_tickets`. **Support Tickets** (port of web `/jobseeker/support`):
+  - `features/support/` — model (ticket/reply/attachment, `TKT-0042` ref), repository (`GET/POST /support/tickets/`, `GET …/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`; multipart `attachments` repeated), providers (`supportTicketsProvider` paginated + status filter; `supportTicketDetailProvider` autoDispose family with reply/reopen, syncs list).
+  - Views: `support_view.dart` (list + New Ticket sheet), `support_ticket_view.dart` (chat-style thread, reply composer, resolved → Reopen banner, closed → read-only), `support_widgets.dart` (status badge, category icon, file picker w/ web limits 5 files × 5 MB).
+  - Routes `/support`, `/support/:id`; Settings → Support → Help & Support; chat FAB hidden on support screens; `supportTicketsProvider` added to logout cleanup.
+  - Notifications: `NotificationData.ticketId` from `additional_data.ticket_id`; in-app list + FCM router open the ticket for `support_ticket_*`.
+  - Test `test/features/support_ticket_model_test.dart`. `flutter analyze` clean, `flutter test` 15/15. Not yet tested on device.
+
 ## 2026-11-04
 
 - Build broke: merge `fb4d850` (main → feature/api/payment+v1-latest) mangled `feed/view/feed_view.dart` (unclosed `Positioned`, widget inside `TextSpan`, missing `profileLoaded`).

@@ -23,17 +23,23 @@ class NotificationJobRef {
 class NotificationData {
   final String message;
   final NotificationJobRef? job;
+  /// Set on `support_ticket_*` notifications (`additional_data.ticket_id`).
+  final int? ticketId;
 
-  const NotificationData({required this.message, this.job});
+  const NotificationData({required this.message, this.job, this.ticketId});
 
-  factory NotificationData.fromJson(Map<String, dynamic> json) =>
-      NotificationData(
-        message: (json['message'] as String?) ?? '',
-        job: json['job'] is Map<String, dynamic>
-            ? NotificationJobRef.fromJson(
-                json['job'] as Map<String, dynamic>)
-            : null,
-      );
+  factory NotificationData.fromJson(Map<String, dynamic> json) {
+    final extra = json['additional_data'];
+    return NotificationData(
+      message: (json['message'] as String?) ?? '',
+      job: json['job'] is Map<String, dynamic>
+          ? NotificationJobRef.fromJson(json['job'] as Map<String, dynamic>)
+          : null,
+      ticketId: extra is Map
+          ? int.tryParse(extra['ticket_id']?.toString() ?? '')
+          : null,
+    );
+  }
 }
 
 class NotificationModel {

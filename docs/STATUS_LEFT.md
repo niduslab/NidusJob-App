@@ -26,9 +26,10 @@
 - **App:** only shows interview details for an application. Users cannot answer an employer's invitation.
 - **Endpoints:** `GET /jobs/my-interview-invitations/?status=`, `GET /jobs/interview-invitations/{token}/`, `POST …/{token}/hold/ | release/ | confirm/ {slot_id}`, `POST …/{token}/decline/ {reason}`. WS: `interview_invite_subscribe/unsubscribe`, server `interview_slot_held/released`.
 
-### 3. Support Tickets ❌
+### 3. Support Tickets 🟡 BUILT (2026-11-07) — needs device test
 - **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
-- **App:** none. Notification click-through to "support" has nowhere to go.
+- **App:** `features/support/` — Settings → Help & Support → `/support` (status filter, list, New Ticket sheet with up to 5 files × 5 MB) → `/support/:id` (conversation, reply with files, reopen when resolved, closed = read-only). Notification + FCM taps for `support_ticket_*` open the ticket.
+- **Not done:** unread-count badge (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
 ### 4. Plan Feature Gates ❌
@@ -95,7 +96,7 @@
 |---|---|---|
 | Delete account | 🔴 High (Play Store) | Low |
 | Interview invitations | 🔴 High | Medium–High |
-| Support tickets | 🔴 High | Medium |
+| Support tickets | 🟡 Built, test | Medium |
 | Plan feature gates | 🔴 High | Medium |
 | Anti-ghosting tracker | 🟡 Medium | Medium |
 | Application detail | 🟡 Medium | Low–Medium |
