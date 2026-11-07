@@ -3,6 +3,8 @@ import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 
 /// Maps a notification's [data] payload to a GoRouter route path.
 ///
@@ -29,6 +31,17 @@ class NotificationRouter {
       case 'discount_coupon':
       case 'plan_expiry':
         return NotificationSettingsView.routePath;
+      case 'support_ticket_replied':
+      case 'support_ticket_status_changed':
+      case 'support_ticket_reopened':
+      case 'support_ticket_created':
+        // FCM data values are strings; the id may be flat or nested.
+        final extra = data['additional_data'];
+        final raw = data['ticket_id'] ?? (extra is Map ? extra['ticket_id'] : null);
+        final id = int.tryParse(raw?.toString() ?? '');
+        return id != null
+            ? SupportTicketView.pathFor(id)
+            : SupportView.routePath;
       default:
         return FeedView.routePath;
     }

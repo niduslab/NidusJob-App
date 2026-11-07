@@ -25,16 +25,16 @@ class ApiError {
   static String message(DioException e) {
     final data = e.response?.data;
     if (data is Map<String, dynamic>) {
-      // 1. Specific field errors — most informative.
-      final errors = data['errors'];
-      if (errors is Map) {
-        for (final entry in (errors as Map<String, dynamic>).entries) {
-          if (_isSentinelCode(entry.key)) continue;
-          final list = entry.value;
-          if (list is List && list.isNotEmpty) {
-            return list.first.toString();
-          }
-        }
+      // 1. Specific field errors — most informative. Some endpoints only
+      //    fill the `_legacy` wrapper, so look there too.
+      final legacy = data['_legacy'];
+      for (final errors in [
+        data['errors'],
+        if (legacy is Map) legacy['errors'],
+        if (legacy is Map) legacy['error'],
+      ]) {
+        final msg = _firstFieldMessage(errors);
+        if (msg != null) return msg;
       }
 
       final title = data['title'];
@@ -44,10 +44,20 @@ class ApiError {
       final detail = data['detail'];
       String? detailMsg;
       if (detail is String) {
-        detailMsg = _looksLikePythonRepr(detail)
-            ? _extractFromPythonRepr(detail)
-            : detail;
+        if (_looksLikePythonRepr(detail)) {
+          // A field validation error the backend wrapped in a generic title
+          // (e.g. 500 "Internal Server Error"). The field message alone is
+          // what the user needs — the title would only confuse them.
+          final extracted = _extractFromPythonRepr(detail);
+          if (extracted != null) return extracted;
+        } else {
+          detailMsg = detail;
+        }
       }
+
+      // 5xx with a plain detail is an internal exception (DB errors, stack
+      // text, user emails) — never show it to the user.
+      if ((e.response?.statusCode ?? 0) >= 500) return LocalErrors.serverError;
 
       // 3. Combine title + detail when both available; otherwise whichever exists.
       if (titleStr != null && detailMsg != null) return '$titleStr: $detailMsg';
@@ -83,6 +93,28 @@ class ApiError {
           if (_isSentinelCode(key)) return key;
         }
       }
+    }
+    return null;
+  }
+
+  // First human-readable message in a field-errors map. Values may be a list
+  // of strings, a plain string, or a nested map (e.g. {"details": {...}}).
+  // Wrapper keys whose string values are generic, not a field's message.
+  static const _metaKeys = {
+    'type', 'code', 'title', 'message', 'detail', 'details', 'error', 'status',
+  };
+
+  static String? _firstFieldMessage(Object? errors, [int depth = 0]) {
+    if (errors is! Map || depth > 2) return null;
+    for (final entry in errors.entries) {
+      if (_isSentinelCode(entry.key)) continue;
+      final v = entry.value;
+      if (v is List && v.isNotEmpty && v.first is String) return v.first as String;
+      if (v is String && v.isNotEmpty && !_metaKeys.contains(entry.key)) {
+        return v;
+      }
+      final nested = _firstFieldMessage(v, depth + 1);
+      if (nested != null) return nested;
     }
     return null;
   }

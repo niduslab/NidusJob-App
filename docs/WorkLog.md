@@ -2,6 +2,16 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-07
+
+- `feature/delete_account` was NOT merged (neither local nor origin `main` had `7aead20`). Fast-forwarded local `main` to it — **push `main`**.
+- New branch `feature/support_tickets`. **Support Tickets** (port of web `/jobseeker/support`):
+  - `features/support/` — model (ticket/reply/attachment, `TKT-0042` ref), repository (`GET/POST /support/tickets/`, `GET …/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`; multipart `attachments` repeated), providers (`supportTicketsProvider` paginated + status filter; `supportTicketDetailProvider` autoDispose family with reply/reopen, syncs list).
+  - Views: `support_view.dart` (list + New Ticket sheet), `support_ticket_view.dart` (chat-style thread, reply composer, resolved → Reopen banner, closed → read-only), `support_widgets.dart` (status badge, category icon, file picker w/ web limits 5 files × 5 MB).
+  - Routes `/support`, `/support/:id`; Settings → Support → Help & Support; chat FAB hidden on support screens; `supportTicketsProvider` added to logout cleanup.
+  - Notifications: `NotificationData.ticketId` from `additional_data.ticket_id`; in-app list + FCM router open the ticket for `support_ticket_*`.
+  - Test `test/features/support_ticket_model_test.dart`. `flutter analyze` clean, `flutter test` 15/15. Not yet tested on device.
+
 ## 2026-11-04
 
 - Build broke: merge `fb4d850` (main → feature/api/payment+v1-latest) mangled `feed/view/feed_view.dart` (unclosed `Positioned`, widget inside `TextSpan`, missing `profileLoaded`).
@@ -17,6 +27,13 @@ Newest on top. One entry per work session.
 - Previous developer has left — I now maintain the app alone. Kept GCP client "Nidusjob Android" (SHA-1 `B1:9F:…`): could be old dev's PC or the Codemagic `nidusjob_upload_keystore`; decide at Play Store setup. → Later same day: deleted it (old dev gone, not on Play Store; restorable 30 days). GCP now has only: Web "Nidusjob OAuth" + Android "NidusJob Android" (renamed from "Android client 2"; SHA-1 `D0:56:…`, this PC's debug key).
 - Rebuilt team APK (`--split-per-abi`) with the new Google client ID.
 - Full web-vs-app feature audit (frontend `main` @ `c6a9f3d` 2026-11-03 + live sitemap). Rewrote `docs/STATUS_LEFT.md`: 7 of the 10 July items were already done; new gaps listed (delete account, interview invitations, support tickets, plan gates, Refer & Earn, verification, ATS, offers, …).
+- **Delete Account** (Play Store requirement): `AuthEndpoints.deleteAccount` → `AuthRepository.deleteAccount()` (`DELETE /auth/profile/`, clears cookies on success only) → `AuthNotifier.deleteAccount()` (Google sign-out, clear cache, invalidate user providers) → Settings tile + `_DeleteAccountDialog` (type DELETE). `flutter analyze` clean. Not yet tested against backend — no docs for that DELETE; found via OPTIONS.
+  - First device test → 500 `password` + `confirm_deletion` required. Now sends `{password, confirm_deletion: true}`; dialog has password field. Backend bugs noted in STATUS_LEFT §1 (500 vs 400; social users have no password).
+  - ✅ Delete works on device (email/password account).
+  - Wrong password showed "Internal Server Error: …". Fixed in `utils/api_error.dart`: when `detail` is a Python `ErrorDetail` repr, show only the extracted field message (applies app-wide). Added `test/utils/api_error_test.dart` (4 cases). `flutter test`: 9/9 pass.
+  - Delete of a user with certifications → backend 500 FK violation (`certifications.email` → `users.email`, no cascade). Backend must fix; logged in STATUS_LEFT §1. App now never shows raw 5xx detail: `ApiError` returns `LocalErrors.serverError` for 5xx unless detail is an extractable validation message. Tests 6/6 in `api_error_test.dart`.
+- Backend dev: delete-account API not officially ready (will be before Play Store). Added `_kAccountDeletionEnabled = false` flag in `settings_view.dart` → "Coming soon" dialog; real `_DeleteAccountDialog` + repo/provider code kept for later.
+- Profile About delete → 400 "Validation failed" (field error only inside `_legacy.error`). `ApiError` now also searches `_legacy.errors` / `_legacy.error` (nested, string or list values). Removed About's delete button (`_ItemRow.onDelete` now optional) — About is required server-side and web only allows edit. Tests 12/12.
 
 - Took over app from previous developer.
 - No code changes.

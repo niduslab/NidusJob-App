@@ -11,19 +11,25 @@
 
 ## 🔴 HIGH — needed before Play Store / core flows broken
 
-### 1. Delete Account ❌
+### 1. Delete Account 🟡 BUILT, SWITCHED OFF — waiting for backend API
+- **Now (2026-11-04):** backend dev says the delete-account API isn't officially built yet. `_kAccountDeletionEnabled = false` in `settings_view.dart` → tile shows a "Coming soon" dialog. Full flow below is kept.
+- **Before Play Store:** backend ships the API (+ fixes below) → set flag to `true` → re-test with a throwaway account.
 - **Why:** Google Play policy requires in-app account deletion for any app that lets users sign up. Store review will reject without it.
-- **App:** no delete option anywhere.
-- **Fix:** Settings → "Delete account" with confirm dialog. Confirm the endpoint with backend (web has no job-seeker UI for it either).
+- **App (2026-11-04):** Settings → Account → "Delete Account" → type `DELETE` → `DELETE /auth/profile/` → local session cleared → Login screen. Server error message is shown as-is if the call fails.
+- **Body (learned from 500 error):** `{password, confirm_deletion}` — app sends `confirm_deletion: true`; dialog now asks for password.
+- **Backend issues to raise:** (a) returns 500 instead of 400 on validation errors; (b) requiring `password` blocks Google/LinkedIn-only users from deleting — Play policy needs every user to be able to delete.
+- **🔴 Backend bug (blocks delete for many users):** user with a certification → 500 `update or delete on table "users" violates foreign key constraint "certifications_email_…_fk_users_email"`. `certifications.email` → `users.email` FK has no `ON DELETE CASCADE`. Check other profile tables (education, skills, projects, work-experience, resumes, applications…) for the same FK.
+- **Open:** soft vs hard delete? Endpoint found via `OPTIONS /api/v1/auth/profile/` → `Allow: GET, PATCH, DELETE`. Confirm with backend; Play Console also asks for a web URL where users can request deletion.
 
 ### 2. Interview Invitations (pick / confirm / decline slot) ❌
 - **Web:** `/jobseeker/interview-invitations` + slot dialog + dashboard card (refactored 2026-10-26).
 - **App:** only shows interview details for an application. Users cannot answer an employer's invitation.
 - **Endpoints:** `GET /jobs/my-interview-invitations/?status=`, `GET /jobs/interview-invitations/{token}/`, `POST …/{token}/hold/ | release/ | confirm/ {slot_id}`, `POST …/{token}/decline/ {reason}`. WS: `interview_invite_subscribe/unsubscribe`, server `interview_slot_held/released`.
 
-### 3. Support Tickets ❌
+### 3. Support Tickets 🟡 BUILT (2026-11-07) — needs device test
 - **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
-- **App:** none. Notification click-through to "support" has nowhere to go.
+- **App:** `features/support/` — Settings → Help & Support → `/support` (status filter, list, New Ticket sheet with up to 5 files × 5 MB) → `/support/:id` (conversation, reply with files, reopen when resolved, closed = read-only). Notification + FCM taps for `support_ticket_*` open the ticket.
+- **Not done:** unread-count badge (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
 ### 4. Plan Feature Gates ❌
@@ -90,7 +96,7 @@
 |---|---|---|
 | Delete account | 🔴 High (Play Store) | Low |
 | Interview invitations | 🔴 High | Medium–High |
-| Support tickets | 🔴 High | Medium |
+| Support tickets | 🟡 Built, test | Medium |
 | Plan feature gates | 🔴 High | Medium |
 | Anti-ghosting tracker | 🟡 Medium | Medium |
 | Application detail | 🟡 Medium | Low–Medium |

@@ -29,6 +29,7 @@ const _noFabPaths = <String>{
   '/messages', '/messages/thread',
   '/', '/jobs/all', '/companies', '/settings',
   '/jobs/detail',
+  '/support', // has its own "New Ticket" FAB
 };
 
 class Applications extends ConsumerStatefulWidget {
@@ -110,7 +111,10 @@ class _ApplicationsState extends ConsumerState<Applications> {
             final t =
                 (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
             final hMargin = 40.0 * t;
-            final showFab = isLoggedIn && !_noFabPaths.contains(currentPath);
+            // Ticket detail (/support/:id) has a reply bar at the bottom.
+            final showFab = isLoggedIn &&
+                !_noFabPaths.contains(currentPath) &&
+                !currentPath.startsWith('/support/');
             return Stack(
               children: [
                 child!,

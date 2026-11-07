@@ -240,6 +240,23 @@ class AuthRepository {
     }
   }
 
+  /// Permanently deletes the signed-in user's account (Play Store requirement).
+  /// Cookies are cleared only on success — on failure the user stays signed in.
+  FutureEither<void> deleteAccount({required String password}) async {
+    try {
+      await _dio.delete(AuthEndpoints.deleteAccount, data: {
+        'password': password,
+        'confirm_deletion': true,
+      });
+      await _cookieJar.deleteAll();
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   Future<String?> _getRefreshToken() => _getCookieValue('nidus_refresh');
   Future<String?> _getAccessToken() => _getCookieValue('nidus_access');
 

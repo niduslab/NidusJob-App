@@ -36,6 +36,8 @@ import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_v
 import 'package:nidusjob_mobile/src/features/subscription/view/checkout_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
+import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
@@ -255,6 +257,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: NotificationsListView.routePath,
         builder: (ctx, _) => const NotificationsListView(),
+      ),
+      GoRoute(
+        path: SupportView.routePath,
+        builder: (ctx, _) => const SupportView(),
+      ),
+      // Ticket id in the path (not `extra`) so notification taps can open it.
+      GoRoute(
+        path: SupportTicketView.routePath,
+        redirect: (ctx, state) =>
+            int.tryParse(state.pathParameters['id'] ?? '') == null
+                ? SupportView.routePath
+                : null,
+        builder: (ctx, state) => SupportTicketView(
+          ticketId: int.parse(state.pathParameters['id']!),
+        ),
       ),
       if (kDebugMode)
         GoRoute(
