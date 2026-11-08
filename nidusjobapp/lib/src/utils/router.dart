@@ -32,6 +32,7 @@ import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_vie
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
+import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/resume_view.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
@@ -286,6 +287,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: InterviewInvitationsView.routePath,
         builder: (ctx, _) => const InterviewInvitationsView(),
+      ),
+      GoRoute(
+        path: ReferEarnView.routePath,
+        builder: (ctx, _) => const ReferEarnView(),
       ),
       GoRoute(
         path: OfferView.routePath,

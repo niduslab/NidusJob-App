@@ -25,6 +25,7 @@ class AuthRepository {
     required String passwordConfirm,
     String? fullName,
     String? phoneNumber,
+    String? referralCode,
   }) async {
     try {
       final body = <String, dynamic>{
@@ -34,6 +35,8 @@ class AuthRepository {
         'user_type': 'job_seeker',
         'full_name': ?fullName,
         'phone_number': ?phoneNumber,
+        // Same field the web sends from ?referral= links.
+        'referral_code': ?referralCode,
       };
       final res = await _dio.post(AuthEndpoints.register, data: body);
       return right(res.data as Map<String, dynamic>);

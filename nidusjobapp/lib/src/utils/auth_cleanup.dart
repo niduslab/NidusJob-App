@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/all_jobs_provider.dar
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
+import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
@@ -49,6 +50,12 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(dashboardProvider);
   ref.invalidate(dashboardInsightsProvider);
   ref.invalidate(verificationProvider);
+  // Refer & Earn
+  ref.invalidate(referralDashboardProvider);
+  ref.invalidate(referralQrProvider);
+  ref.invalidate(myReferralsProvider);
+  ref.invalidate(referralEarningsProvider);
+  ref.invalidate(cashoutsProvider);
   // Search (clears results, query, and filters)
   ref.invalidate(searchProvider);
 }

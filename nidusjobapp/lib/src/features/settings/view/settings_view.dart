@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
+import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
@@ -157,6 +158,11 @@ class SettingsView extends ConsumerWidget {
                   icon: Icons.verified_outlined,
                   label: 'Profile Verification',
                   onTap: () => context.push(VerificationView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.card_giftcard_rounded,
+                  label: 'Refer & Earn',
+                  onTap: () => context.push(ReferEarnView.routePath),
                 ),
                 const SizedBox(height: 24),
                 _SectionLabel('Preferences'),

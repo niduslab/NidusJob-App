@@ -46,7 +46,7 @@
 |---|---|---|---|
 | 5 | 🟡 BUILT 2026-11-07 (`application_tracker_view.dart`, gated by `anti_ghosting_tracker_enabled`) — **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
 | 6 | 🟡 BUILT 2026-11-07 (`application_detail_view.dart`, card tap) — **Application detail** (status, ATS, resume, cover letter, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
-| 7 | **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
+| 7 | 🟡 BUILT 2026-11-08 (`features/referrals/`, `/refer-earn`, signup referral code) — **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
 | 8 | 🟡 BUILT 2026-11-07 (`features/verification/`, `/verification`) — **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
@@ -70,6 +70,7 @@
 - **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
 - **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
 
+- **Snackbar redesign** (planned, own branch `feature/snackbar_redesign` after Refer & Earn merges) — `utils/snack_utils.dart`: success ~2.5s / error ~5s, close ×, leading ✓/⚠ icon, replace (not queue) previous; skip "copied" snack on Android 13+ (system shows its own). Then move the ~140 raw `SnackBar(` call sites onto the helper.
 ---
 
 ## 🍎 iOS only (when iOS release is planned)
@@ -101,11 +102,11 @@
 | Plan feature gates | ✅ Done | Medium |
 | Anti-ghosting tracker | ✅ Done (PR #8) | Medium |
 | Application detail | ✅ Done (PR #8) | Low–Medium |
-| Refer & Earn | 🟡 Medium | High |
+| Refer & Earn | 🟡 Built, test | High |
 | Job-seeker verification | ✅ Done (PR #11) | Medium–High |
 | ATS resume score | ✅ Done (PR #9) | Low–Medium |
 | Dashboard insights | ✅ Done (PR #10) | Medium |
-| Promotional offers | 🟡 Built, test | Medium |
+| Promotional offers | ✅ Done (PR #14; shows when a job-seeker offer is live) | Medium |
 | Remote jobs | ✅ Done (PR #9) | Low |
 | Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
