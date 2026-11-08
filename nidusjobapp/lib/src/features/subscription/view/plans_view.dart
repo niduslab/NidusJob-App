@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
@@ -150,7 +151,7 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
 
   Future<void> _handleBuyPlan(SubscriptionPlan plan) async {
     if (plan.isFree) {
-      checkoutSnack('You are already on the free plan.');
+      context.showInfoSnackBar('You are already on the free plan.');
       return;
     }
     // Paid plans go through the dedicated checkout page (preview + coupon).

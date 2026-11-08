@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/repository/subscription_repository.dart';
@@ -105,11 +104,6 @@ mixin SslCheckoutMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
   void checkoutSnack(String msg, {bool success = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: success ? AppColors.primary : null,
-      ),
-    );
+    success ? context.showSuccessSnackBar(msg) : context.showErrorSnackBar(msg);
   }
 }

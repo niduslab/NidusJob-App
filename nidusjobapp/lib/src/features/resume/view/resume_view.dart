@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/ats_report_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
@@ -18,7 +19,6 @@ import 'package:url_launcher/url_launcher.dart';
 class _C {
   static const brand = Color(0xFF2CB977);
   static const brandLight = Color(0xFF1E5C44);
-  static const brandDark = Color(0xFF184840);
   static const bg = Color(0xFFE8F7EE);
   static const cardBorder = Color(0xFFD1E8DC);
   static const textDark = Color(0xFF1A2B4A);
@@ -1169,58 +1169,12 @@ String _atsDescription(int s) => switch (atsGrade(s.toDouble()).label) {
 
 // ── SnackBar helpers ───────────────────────────────────────────────────────────
 
-void _showSuccess(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Row(
-        children: [
-          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF25D97C)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(msg)),
-        ],
-      ),
-      backgroundColor: _C.brandDark,
-      behavior: SnackBarBehavior.floating,
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      duration: const Duration(seconds: 3),
-    ),
-  );
-}
+// Thin wrappers over the app-wide helper (utils/snack_utils.dart).
+void _showSuccess(BuildContext context, String msg) =>
+    context.showSuccessSnackBar(msg);
 
-void _showError(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(msg),
-      backgroundColor: _C.errorDark,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    ),
-  );
-}
+void _showError(BuildContext context, String msg) =>
+    context.showErrorSnackBar(msg);
 
-void _showLoading(BuildContext context, String msg) {
-  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Row(
-        children: [
-          const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-                color: Colors.white, strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(msg)),
-        ],
-      ),
-      backgroundColor: _C.brandDark,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      duration: const Duration(seconds: 60),
-    ),
-  );
-}
+void _showLoading(BuildContext context, String msg) =>
+    context.showLoadingSnackBar(msg);

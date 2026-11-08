@@ -70,7 +70,7 @@
 - **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
 - **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
 
-- **Snackbar redesign** (planned, own branch `feature/snackbar_redesign` after Refer & Earn merges) — `utils/snack_utils.dart`: success ~2.5s / error ~5s, close ×, leading ✓/⚠ icon, replace (not queue) previous; skip "copied" snack on Android 13+ (system shows its own). Then move the ~140 raw `SnackBar(` call sites onto the helper.
+- 🟡 **Snackbar redesign** (built on branch `feature/snackbar_redesign` after Refer & Earn merges) — `utils/snack_utils.dart`: success ~2.5s / error ~5s, close ×, leading ✓/⚠ icon, replace (not queue) previous; skip "copied" snack on Android 13+ (system shows its own). Then move the ~140 raw `SnackBar(` call sites onto the helper.
 ---
 
 ## 🍎 iOS only (when iOS release is planned)

@@ -402,7 +402,7 @@ class FacebookPageShareCard extends ConsumerWidget {
     };
     if (url == null) {
       await Clipboard.setData(ClipboardData(text: pageUrl));
-      if (context.mounted) context.showSuccessSnackBar('Link copied');
+      if (context.mounted) await context.showCopiedSnackBar('Link copied');
     } else {
       final ok = await launchUrl(
         Uri.parse(url),

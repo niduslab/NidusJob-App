@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
@@ -56,9 +57,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the link')),
-      );
+      context.showErrorSnackBar('Could not open the link');
     }
   }
 
@@ -86,8 +85,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
       final err =
           await ref.read(externalJobsProvider.notifier).removeJob(job.id);
       if (err != null && mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(err)));
+        context.showErrorSnackBar(err);
       }
     }
   }
@@ -95,15 +93,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
   Future<void> _showAddSheet() async {
     final added = await _AddExternalJobSheet.show(context);
     if (added == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('External job saved'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.primaryDark,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      context.showSuccessSnackBar('External job saved');
     }
   }
 
@@ -250,15 +240,7 @@ class _AddExternalJobSheetState extends ConsumerState<_AddExternalJobSheet> {
     if (!mounted) return;
     if (err != null) {
       setState(() => _isSubmitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(err),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade600,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      context.showErrorSnackBar(err);
     } else {
       Navigator.pop(context, true);
     }

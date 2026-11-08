@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
@@ -116,7 +117,7 @@ class _NotificationsListViewState
       final err =
           await ref.read(notificationListProvider.notifier).deleteAll();
       if (err != null) {
-        messenger.showSnackBar(SnackBar(content: Text(err)));
+        messenger.showErrorSnackBar(err);
       }
     }
   }

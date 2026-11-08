@@ -2845,11 +2845,7 @@ class _AIResumeBannerSectionState
     final ext = (result.files.single.extension ?? '').toLowerCase();
     if (!_allowedExtensions.contains(ext)) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Only PDF, DOC, and DOCX files are allowed.'),
-          ),
-        );
+        context.showErrorSnackBar('Only PDF, DOC, and DOCX files are allowed.');
       }
       return;
     }
@@ -2861,14 +2857,10 @@ class _AIResumeBannerSectionState
     setState(() => _checkingFile = false);
 
     if (!hasText) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "This file doesn't have readable text — it looks like a "
-            'scanned image or an empty template. Please upload a '
-            'text-based CV.',
-          ),
-        ),
+      context.showErrorSnackBar(
+        "This file doesn't have readable text — it looks like a "
+        'scanned image or an empty template. Please upload a '
+        'text-based CV.',
       );
       return;
     }
@@ -2891,8 +2883,7 @@ class _AIResumeBannerSectionState
     setState(() => _parsing = false);
 
     if (result.error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error!)));
+      context.showErrorSnackBar(result.error!);
       return;
     }
 
@@ -3794,8 +3785,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
     final err = await ref.read(profileProvider.notifier).deleteAvatar();
     if (!mounted) return;
     if (err != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(err)));
+      context.showErrorSnackBar(err);
     }
   }
 
