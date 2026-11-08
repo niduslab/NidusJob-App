@@ -4,6 +4,7 @@ Newest on top. One entry per work session.
 
 ## 2026-11-08
 
+- Branch `feature/play_store_prep`: removed `codemagic.yaml` (old developer's Codemagic account + key). `flutter build appbundle --release` OK (13 min, 96.5 MB), `keytool -printcert` confirms the new upload key SHA-1 `96:D3:…:39:81`. Added release-signing section to `setup/LocalSetup.md` §8 (no password). Tried the Gradle 9.3.1 / AGP 9.1.0 / Kotlin 2.4.0 upgrade (Flutter 3.47 template versions) → build failed (`file_picker` 8.x compiled against SDK 34; 4 plugins still apply KGP) → reverted; deferred until plugins are upgraded (see STATUS_LEFT).
 - Snackbar redesign merged (PR #16). **Play Store prep started:**
   - Play Console (`niduslabusa@gmail.com`, personal account "Niduslab"): app `com.nidusjob.nidusjob_mobile` exists, **Closed testing**, last update Aug 23 2026. Play App Signing on. To do: "Declare trader status" by Feb 2027; check the 12-testers / 14-days closed-test rule before Production.
   - Upload key `BB:24:…:13:73` belonged to the old developer (not on this PC, not in repo; `codemagic.yaml` referenced it in their Codemagic account — no access). Created new upload key `D:\2026\NidusLab\Nidus Job\keys\nidusjob-upload.jks` (PKCS12, RSA 2048, alias `upload`, valid to 2054, SHA-1 `96:D3:88:…:39:81`); password generated, never printed, stored only in git-ignored `android/key.properties`. Exported `upload_certificate.pem` → **upload-key reset requested** (reason: developer left) — pending.
