@@ -30,6 +30,8 @@ import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/offers/provider/offer_provider.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
+import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
+import 'package:nidusjob_mobile/src/features/referrals/view/referral_promo.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
@@ -114,6 +116,12 @@ class _FeedViewState extends ConsumerState<FeedView>
       ref.invalidate(interviewInvitationsProvider);
       ref.invalidate(dashboardInsightsProvider);
       ref.invalidate(activeOffersProvider);
+      // Refer & Earn: banner data + throttled promo popup (web shows it
+      // 1.5s after dashboard load).
+      ref.invalidate(referralDashboardProvider);
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (mounted) maybeShowReferEarnPromo(context, ref);
+      });
     });
   }
 
@@ -433,6 +441,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                         const _QuickActionsSection(),
                         // ── Next steps / pipeline / weekly activity ──
                         const DashboardInsightsSection(),
+                        // ── Refer & Earn (hidden when program is off) ──
+                        const ReferEarnBanner(),
                         const SizedBox(height: 24),
                         // ── AI Resume promotional banner ──
                         GestureDetector(

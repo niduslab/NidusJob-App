@@ -168,6 +168,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     required String passwordConfirm,
     String? fullName,
     String? phoneNumber,
+    String? referralCode,
   }) async {
     final result = await _repo.register(
       email: email,
@@ -175,6 +176,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
       passwordConfirm: passwordConfirm,
       fullName: fullName,
       phoneNumber: phoneNumber,
+      referralCode: referralCode,
     );
     return result.fold((f) => f.message, (_) => null);
   }

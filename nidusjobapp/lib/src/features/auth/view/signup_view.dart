@@ -28,11 +28,14 @@ class _SignupViewState extends ConsumerState<SignupView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  // Optional — credits the person who invited them (Refer & Earn).
+  final _referralController = TextEditingController();
 
   final _firstNameFocusNode = FocusNode();
   final _lastNameFocusNode = FocusNode();
   final _phoneFocusNode = FocusNode();
   final _emailFocusNode = FocusNode();
+  final _referralFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
   final _confirmFocusNode = FocusNode();
 
@@ -75,6 +78,7 @@ class _SignupViewState extends ConsumerState<SignupView> {
       _emailFocusNode,
       _passwordFocusNode,
       _confirmFocusNode,
+      _referralFocusNode,
     ]) {
       fn.addListener(() => setState(() {}));
     }
@@ -88,6 +92,8 @@ class _SignupViewState extends ConsumerState<SignupView> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
+    _referralController.dispose();
+    _referralFocusNode.dispose();
     _firstNameFocusNode.dispose();
     _lastNameFocusNode.dispose();
     _phoneFocusNode.dispose();
@@ -131,6 +137,9 @@ class _SignupViewState extends ConsumerState<SignupView> {
       passwordConfirm: confirm,
       fullName: '$firstName $lastName',
       phoneNumber: phone,
+      referralCode: _referralController.text.trim().isEmpty
+          ? null
+          : _referralController.text.trim(),
     );
 
     if (!mounted) return;
@@ -313,6 +322,15 @@ class _SignupViewState extends ConsumerState<SignupView> {
                 visible: _confirmVisible,
                 onToggle: () =>
                     setState(() => _confirmVisible = !_confirmVisible),
+              ),
+              const SizedBox(height: 18),
+
+              _buildLabel('Referral Code (optional)'),
+              _buildField(
+                controller: _referralController,
+                focusNode: _referralFocusNode,
+                hint: 'Got an invite? Enter the code',
+                icon: Icons.card_giftcard_rounded,
               ),
               const SizedBox(height: 20),
 
