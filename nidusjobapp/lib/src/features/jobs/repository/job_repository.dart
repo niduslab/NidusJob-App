@@ -423,11 +423,21 @@ class JobRepository {
       if (raw is List) {
         list = raw;
       } else if (raw is Map<String, dynamic>) {
-        list = (raw['data'] as List<dynamic>?) ?? (raw['results'] as List<dynamic>?) ?? [];
+        // Live shape: {data: {categories: [...], predefined: [...]}}
+        final data = raw['data'];
+        if (data is List) {
+          list = data;
+        } else if (data is Map<String, dynamic>) {
+          list = (data['categories'] as List<dynamic>?) ??
+              (data['predefined'] as List<dynamic>?) ??
+              [];
+        } else {
+          list = (raw['results'] as List<dynamic>?) ?? [];
+        }
       } else {
         list = [];
       }
-      return right(list.cast<Map<String, dynamic>>().toList());
+      return right(list.whereType<Map<String, dynamic>>().toList());
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

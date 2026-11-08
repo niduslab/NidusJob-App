@@ -1,17 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/model/parsed_cv.dart';
-import 'package:nidusjob_mobile/src/features/cv_scan/repository/cv_scan_repository.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/education_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/model/skill_model.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
-import 'package:nidusjob_mobile/src/model/failure.dart';
-import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/validators.dart';
-
-final cvScanRepositoryProvider = Provider<CvScanRepository>(
-  (ref) => CvScanRepository(dio: ref.read(dioProvider)),
-);
 
 final cvImportControllerProvider = Provider<CvImportController>(
   (ref) => CvImportController(ref),
@@ -38,9 +30,6 @@ class CvSaveResult {
 class CvImportController {
   final Ref _ref;
   CvImportController(this._ref);
-
-  Future<Either<Failure, ParsedCv>> parse(String cvText) =>
-      _ref.read(cvScanRepositoryProvider).parseCvText(cvText);
 
   /// Saves the confirmed CV into the profile, mirroring the web flow:
   /// one profile PATCH plus a POST per sub-resource record. Never throws —

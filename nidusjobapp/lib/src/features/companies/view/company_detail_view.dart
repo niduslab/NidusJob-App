@@ -125,7 +125,10 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
         });
         context.showErrorSnackBar(f.message);
       },
-      (_) {},
+      // Use the server's count — the +1/−1 above is only a guess.
+      (count) {
+        if (count != null) setState(() => _followersCount = count);
+      },
     );
   }
 

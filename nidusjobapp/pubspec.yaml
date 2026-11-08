@@ -45,9 +45,6 @@ dependencies:
   firebase_messaging: ^15.2.4
   flutter_local_notifications: ^18.0.1
   web_socket_channel: ^3.0.1
-  image_picker: ^1.1.2
-  google_mlkit_text_recognition: ^0.15.0
-  pdf: ^3.11.1
   archive: ^4.0.9
   syncfusion_flutter_pdf: ^33.2.13
   flutter_quill_delta_from_html: ^1.5.3

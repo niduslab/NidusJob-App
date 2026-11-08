@@ -70,12 +70,12 @@
 - ✅ **FCM token unregister on logout** (2026-11-07) — `POST /push/devices/unregister/ {token}` (found via OPTIONS) + local `deleteToken()`; on logout and account deletion.
 - ✅ **Resume download** — already existed (resume card menu → Download).
 - ✅ **Report employer UI** (2026-11-07) — flag button on Company detail. Also FIXED job report: app sent `job_post`/free-text reason/`details`; server expects `job_id`/reason code/`description` (≥10 chars). Shared `widgets/report_sheet.dart`.
-- **Company follower count** — `GET /auth/companies/{id}/followers/`.
-- **Job categories filter** — `getCategories()` exists, unused.
+- ✅ **Company follower count** (2026-11-08) — was already shown (Follow button, from `followers_count`); `/companies/{id}/followers/` is the employer-only "My Followers" list, not needed for job seekers. Now syncs the count from the follow/unfollow response (like web) instead of guessing ±1.
+- ✅ **Job categories filter** (2026-11-08) — search filter used a hard-coded 11-item list missing e.g. Sales (most jobs), Human Resources, Management. Now loads the live `GET /jobs/categories/` list (40, sorted by open jobs; top 12 + "+N more"), labels formatted like web, built-in list as fallback. Fixed `getCategories()` parsing (`data.categories`).
 - **Delete search history** — not possible.
 - **Deep links** — no `/jobs/:slug` / `/companies/:slug` URL routes (needed for shared links + notifications).
 - **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
-- **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
+- ✅ **Unreachable code** (2026-11-08) — removed the camera "scan printed CV" path (`/cv-scan` route, `OcrService`, `TextPdfBuilder`, `CvScanRepository`; packages `google_mlkit_text_recognition`, `image_picker`, `pdf` — ML Kit alone was 13.4 MB of the AAB) and `HowItWorksView`. Kept `CvScanFlow` as the review/save screen for One Click Resume (PDF CV parse — web parity). Web has no camera scan.
 - ✅ **Toast / snackbar redesign** (2026-11-08, merged PR #16) — `utils/snack_utils.dart`: premium white card (shadow, coloured edge, icon badge, × inside, action button inside, shrinking time-left bar, swipe to dismiss). Success 2.5s, info 4s, error 5s, loading until replaced, push preview (title + body). New toast replaces the old one. "Copied" toast skipped on Android 13+ (system shows its own; `device_info_plus`). All 21 hand-built snackbars moved onto it; only the dev `.env` warning in `app.dart` stays raw.
 
 ---
@@ -119,5 +119,5 @@
 | Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
 | Toast / snackbar redesign | ✅ Done (PR #16) | Low |
-| Low-priority polish (5 open: follower count, categories filter, deep links, analytics, unreachable code) | 🟢 Low | Low each |
+| Low-priority polish (2 open: deep links, analytics) | 🟢 Low | Low each |
 | Apple Sign-In, iOS Firebase | 🍎 iOS | Medium |
