@@ -71,14 +71,18 @@ class CompanyRepository {
     }
   }
 
-  FutureEither<bool> followCompany(String slug, {required bool follow}) async {
+  /// Returns the server's new follower count (null if it didn't send one).
+  FutureEither<int?> followCompany(String slug, {required bool follow}) async {
     try {
-      if (follow) {
-        await _dio.post(CompanyEndpoints.follow(slug));
-      } else {
-        await _dio.delete(CompanyEndpoints.follow(slug));
-      }
-      return right(follow);
+      final resp = follow
+          ? await _dio.post(CompanyEndpoints.follow(slug))
+          : await _dio.delete(CompanyEndpoints.follow(slug));
+      final body = resp.data;
+      final data = body is Map<String, dynamic> ? body['data'] : null;
+      final count = data is Map<String, dynamic>
+          ? data['followers_count']
+          : (body is Map<String, dynamic> ? body['followers_count'] : null);
+      return right(count is num ? count.toInt() : null);
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

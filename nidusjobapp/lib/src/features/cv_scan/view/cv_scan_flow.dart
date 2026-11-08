@@ -3,41 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/model/parsed_cv.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/provider/cv_scan_provider.dart';
-import 'package:nidusjob_mobile/src/features/cv_scan/service/ocr_service.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/view/widgets/slide_to_confirm.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/utils/validators.dart';
 
-enum _Stage { intro, extracting, review, saving }
-
-/// Full-screen flow: photograph a paper CV → on-device OCR → AI structure →
+/// Review + save step for One Click Resume (PDF CV parsed by the backend):
 /// editable review with forced slide-to-confirm on vital fields → save.
 ///
-/// Also reused as the review+save step for One Click Resume: pass
-/// [initialCv] (already parsed by the one-click endpoint) to skip capture/OCR
-/// and open straight to the review stage.
+/// (The old "photograph a printed CV" camera/OCR path was removed 2026-11-08 —
+/// it was never reachable and Google ML Kit added ~4–5 MB per install.)
 class CvScanFlow extends ConsumerStatefulWidget {
-  static const routePath = '/cv-scan';
-  final ParsedCv? initialCv;
-  const CvScanFlow({super.key, this.initialCv});
+  final ParsedCv initialCv;
+  const CvScanFlow({super.key, required this.initialCv});
 
   @override
   ConsumerState<CvScanFlow> createState() => _CvScanFlowState();
 }
 
 class _CvScanFlowState extends ConsumerState<CvScanFlow> {
-  final _ocr = OcrService();
-  final _pages = <String>[];
-
-  late _Stage _stage;
-  String _busyMsg = '';
+  bool _saving = false;
   ParsedCv? _cv;
 
   @override
   void initState() {
     super.initState();
     _cv = widget.initialCv;
-    _stage = widget.initialCv != null ? _Stage.review : _Stage.intro;
   }
 
   // Vital-field confirmation gates.
@@ -47,68 +37,12 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
 
   bool get _allVitalConfirmed => _emailOk && _phoneOk && _addressOk;
 
-  // ── Capture + extract ────────────────────────────────────────────────
-
-  Future<void> _capture() async {
-    final path = await _ocr.capturePage();
-    if (path != null) setState(() => _pages.add(path));
-  }
-
-  Future<void> _extract() async {
-    if (_pages.isEmpty) return;
-    setState(() {
-      _stage = _Stage.extracting;
-      _busyMsg = 'Reading your CV…';
-    });
-
-    String text;
-    try {
-      text = await _ocr.recognize(_pages);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _stage = _Stage.intro);
-      context.showErrorSnackBar('Could not read the image. Try a clearer photo.');
-      return;
-    }
-
-    if (text.trim().length < 100) {
-      if (!mounted) return;
-      setState(() => _stage = _Stage.intro);
-      context.showErrorSnackBar(
-        'Not enough readable text. Retake in good light, filling the frame.',
-      );
-      return;
-    }
-
-    setState(() => _busyMsg = 'Structuring your details…');
-    final result = await ref.read(cvImportControllerProvider).parse(text);
-    if (!mounted) return;
-    result.fold(
-      (f) {
-        setState(() => _stage = _Stage.intro);
-        context.showErrorSnackBar(f.message);
-      },
-      (cv) {
-        setState(() {
-          _cv = cv;
-          _emailOk = false;
-          _phoneOk = false;
-          _addressOk = false;
-          _stage = _Stage.review;
-        });
-      },
-    );
-  }
-
   // ── Save ─────────────────────────────────────────────────────────────
 
   Future<void> _save() async {
     final cv = _cv;
     if (cv == null || !_allVitalConfirmed) return;
-    setState(() {
-      _stage = _Stage.saving;
-      _busyMsg = 'Saving to your profile…';
-    });
+    setState(() => _saving = true);
     final result = await ref.read(cvImportControllerProvider).save(cv);
     if (!mounted) return;
 
@@ -132,95 +66,26 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(widget.initialCv != null ? 'Review your CV' : 'Scan CV'),
+        title: const Text('Review your CV'),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textDark,
         elevation: 0,
       ),
-      body: switch (_stage) {
-        _Stage.intro => _buildIntro(),
-        _Stage.extracting || _Stage.saving => _buildBusy(),
-        _Stage.review => _buildReview(),
-      },
+      body: _saving ? _buildBusy() : _buildReview(),
     );
   }
 
-  // ── Intro / capture ────────────────────────────────────────────────
-
-  Widget _buildBusy() => Center(
+  Widget _buildBusy() => const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: AppColors.primary),
-            const SizedBox(height: 20),
-            Text(_busyMsg, style: const TextStyle(color: AppColors.textMuted)),
+            CircularProgressIndicator(color: AppColors.primary),
+            SizedBox(height: 20),
+            Text('Saving to your profile…',
+                style: TextStyle(color: AppColors.textMuted)),
           ],
         ),
       );
-
-  Widget _buildIntro() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 8),
-          const Icon(Icons.document_scanner_outlined,
-              size: 64, color: AppColors.primary),
-          const SizedBox(height: 16),
-          const Text(
-            'Photograph your printed CV',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'We read it on your phone, structure it with AI, then let you check '
-            'the important details before saving to your profile.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 24),
-          if (_pages.isNotEmpty) ...[
-            Text('${_pages.length} page(s) captured',
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _pages.length; i++)
-                  Chip(
-                    label: Text('Page ${i + 1}'),
-                    onDeleted: () => setState(() => _pages.removeAt(i)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-          ],
-          OutlinedButton.icon(
-            onPressed: _capture,
-            icon: const Icon(Icons.camera_alt_outlined),
-            label: Text(_pages.isEmpty ? 'Open camera' : 'Add another page'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _pages.isEmpty ? null : _extract,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            child: const Text('Extract & continue'),
-          ),
-        ],
-      ),
-    );
-  }
 
   // ── Review ──────────────────────────────────────────────────────────
 

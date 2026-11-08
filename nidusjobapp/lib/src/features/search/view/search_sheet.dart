@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
@@ -59,8 +60,13 @@ const _kEducationMap = {
   'Not Required': 'none',
 };
 
+/// Fallback only — the sheet loads the live list from `GET /jobs/categories/`
+/// (sorted by open jobs) and uses this if that call fails.
 const _kCategoryMap = {
+  'Sales': 'sales',
   'Marketing': 'marketing',
+  'Human Resources': 'human_resources',
+  'Management': 'management',
   'Development': 'development',
   'AI': 'ai',
   'AI Engineer': 'ai-engineer',
@@ -72,6 +78,18 @@ const _kCategoryMap = {
   'Law & Firm': 'law-firm',
   'Security': 'security',
 };
+
+/// Live categories (label → slug), loaded once per app run.
+Map<String, String>? _cachedCategories;
+
+/// Same as web: "Customer_Service" → "Customer Service".
+String _categoryLabel(String name) => name
+    .trim()
+    .replaceAll(RegExp(r'[_-]'), ' ')
+    .replaceAllMapped(RegExp(r'\w'), (m) => m[0]!.toUpperCase());
+
+/// How many categories show before "+N more".
+const _kCollapsedCategories = 12;
 
 const _kPayRangeMap = {
   '0 – 10,000': '0_10000',
@@ -228,6 +246,10 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   String _category = '';
   String _payRange = '';
 
+  // Category label → slug: live list once loaded, built-in list until then.
+  Map<String, String> _categories = _cachedCategories ?? _kCategoryMap;
+  bool _showAllCategories = false;
+
   int get _activeFilterCount {
     int n = 0;
     if (_jobType.isNotEmpty) n++;
@@ -266,7 +288,37 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
       _loadApiData();
+      _loadCategories();
     });
+  }
+
+  Future<void> _loadCategories() async {
+    if (_cachedCategories != null) return;
+    final res = await JobRepository(dio: ref.read(dioProvider)).getCategories();
+    final live = res.fold((_) => <String, String>{}, (list) {
+      final m = <String, String>{};
+      for (final c in list) {
+        final name = c['name'];
+        final slug = c['slug'];
+        if (name is! String || slug is! String || name.trim().isEmpty) continue;
+        m.putIfAbsent(_categoryLabel(name), () => slug);
+      }
+      return m;
+    });
+    if (live.isEmpty) return;
+    _cachedCategories = live;
+    if (mounted) setState(() => _categories = live);
+  }
+
+  /// Top categories (most open jobs first) + the selected one, or all.
+  List<String> get _visibleCategories {
+    final all = _categories.keys.toList();
+    if (_showAllCategories || all.length <= _kCollapsedCategories + 2) {
+      return all;
+    }
+    final top = all.take(_kCollapsedCategories).toList();
+    if (_category.isNotEmpty && !top.contains(_category)) top.add(_category);
+    return top;
   }
 
   Future<void> _loadApiData() async {
@@ -306,7 +358,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       jobType: _kJobTypeMap[_jobType] ?? '',
       experienceLevel: _kExperienceMap[_experience] ?? '',
       education: _kEducationMap[_education] ?? '',
-      jobCategory: _kCategoryMap[_category] ?? '',
+      jobCategory: _categories[_category] ?? _kCategoryMap[_category] ?? '',
       payRange: _kPayRangeMap[_payRange] ?? '',
     );
 
@@ -695,9 +747,18 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
           ),
           _filterChips(
             'Category',
-            _kCategoryMap.keys.toList(),
+            _visibleCategories,
             _category,
             (v) => setState(() => _category = v),
+            trailing: _categories.length > _kCollapsedCategories + 2
+                ? _moreChip(
+                    _showAllCategories
+                        ? 'Show less'
+                        : '+${_categories.length - _kCollapsedCategories} more',
+                    () => setState(
+                        () => _showAllCategories = !_showAllCategories),
+                  )
+                : null,
           ),
           _filterChips(
             'Job Type',
@@ -722,8 +783,30 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     );
   }
 
+  Widget _moreChip(String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.35),
+            width: 1.2,
+          ),
+        ),
+        child: Text(label,
+            style: const TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+                fontSize: 12)),
+      ),
+    );
+  }
+
   Widget _filterChips(String title, List<String> options, String selected,
-      void Function(String) onSelect) {
+      void Function(String) onSelect, {Widget? trailing}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -736,7 +819,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
         Wrap(
           spacing: 6,
           runSpacing: 6,
-          children: options.map((opt) {
+          children: options.map<Widget>((opt) {
             final sel = selected == opt;
             return GestureDetector(
               onTap: () => onSelect(sel ? '' : opt),
@@ -761,7 +844,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         fontSize: 12)),
               ),
             );
-          }).toList(),
+          }).followedBy([?trailing]).toList(),
         ),
         const SizedBox(height: 14),
       ],

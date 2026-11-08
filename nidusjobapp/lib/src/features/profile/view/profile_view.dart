@@ -228,18 +228,6 @@ class ProfileView extends ConsumerWidget {
 
               const SizedBox(height: 12),
 
-              // ── Scan printed CV with camera ── (disabled, keep code for later)
-              // Padding(
-              //   padding: const EdgeInsets.symmetric(horizontal: 16),
-              //   child: OutlinedButton.icon(
-              //     onPressed: () => context.push(CvScanFlow.routePath),
-              //     icon: const Icon(Icons.document_scanner_outlined),
-              //     label: const Text('Scan printed CV with camera'),
-              //     style: OutlinedButton.styleFrom(
-              //       minimumSize: const Size.fromHeight(48),
-              //     ),
-              //   ),
-              // ),
 
               // const SizedBox(height: 8),
 

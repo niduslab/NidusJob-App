@@ -72,7 +72,7 @@ First Android build takes ~8 min (Gradle download + SDK platform). Later builds 
 | Google Sign-In `ApiException: 10` | This machine's debug SHA-1 not registered in Google Cloud | Add SHA-1 below to the Android OAuth client in Google Cloud Console (needs project owner access) |
 | Log: `Impeller opt-out deprecated` | Old run used `--no-enable-impeller` | Warning only, ignore |
 | Code change not visible in app | App was installed by `adb install` / not started by `flutter run`, or no reload | Start with `flutter run -d emulator-5554`, save file, press `r` (or `R` if state is stuck) |
-| `flutter run` warns Gradle 8.14 / AGP 8.11.1 / Kotlin 2.2.20 support "will soon be dropped" | Android build tooling older than Flutter 3.47 wants | Safe to ignore for now. **Tech debt:** upgrade to Gradle ≥9.1, AGP ≥9.0.1, Kotlin ≥2.3.20 as a separate tested task (also removes the JDK 17 requirement) |
+| `flutter run` warns Gradle 8.14 / AGP 8.11.1 / Kotlin 2.2.20 support "will soon be dropped" | Android build tooling older than Flutter 3.47 wants | Safe to ignore for now. **Tech debt:** upgrade to Gradle ≥9.1, AGP ≥9.0.1, Kotlin ≥2.3.20 as a separate tested task. Tried 2026-11-08 (9.3.1 / 9.1.0 / 2.4.0): fails until `file_picker`, `share_plus`, `device_info_plus`, `package_info_plus`, `flutter_web_auth_2` get major upgrades (SDK 36 / built-in Kotlin) |
 
 Debug keystore SHA-1 (this machine, `%USERPROFILE%\.android\debug.keystore`):
 `D0:56:93:A2:65:A4:CB:81:01:33:0A:94:FF:7D:42:31:BE:D8:AB:E2`
@@ -86,5 +86,37 @@ Debug keystore SHA-1 (this machine, `%USERPROFILE%\.android\debug.keystore`):
 
 - [ ] Is there a staging/local backend, or do we always hit production?
 - [ ] Who owns the Google Cloud project (for SHA-1 registration)?
-- [ ] Release keystore location + passwords (for Play Store builds)?
+- [x] Release keystore location + passwords → see §8 (new upload key created 2026-11-08; old developer's key was never handed over).
 - [ ] Test account credentials?
+
+## 8. Release signing (Play Store builds)
+
+Play uses **Play App Signing**: Google holds the app signing key (SHA-1 `83:6A:…:35:09`); we only hold the **upload key**, which signs the AAB we upload.
+
+| Item | Value |
+|---|---|
+| Keystore | `D:\2026\NidusLab\Nidus Job\keys\nidusjob-upload.jks` (outside the repo); backup in company storage |
+| Type / alias | PKCS12, RSA 2048, alias `upload`, valid to 2054 |
+| Upload SHA-1 | `96:D3:88:D7:57:7C:24:22:0A:D9:51:41:8C:B2:4B:3D:FC:05:39:81` |
+| Password | Only in `nidusjobapp/android/key.properties` (git-ignored) + company password manager. Never commit or paste it. |
+
+`nidusjobapp/android/key.properties` (git-ignored; store and key password are the same for PKCS12):
+
+```properties
+storePassword=<password>
+keyPassword=<password>
+keyAlias=upload
+storeFile=D:/2026/NidusLab/Nidus Job/keys/nidusjob-upload.jks
+```
+
+If `key.properties` is missing, `build.gradle.kts` silently signs release builds with the **debug** key, and Play will reject that AAB.
+
+Build + check:
+
+```powershell
+cd nidusjobapp
+flutter build appbundle --release   # bump version in pubspec.yaml first: versionCode must be > last uploaded
+keytool -printcert -jarfile build\app\outputs\bundle\release\app-release.aab   # SHA1 must be 96:D3:…:39:81
+```
+
+New PC: copy the `.jks` from backup and create `key.properties` as above. Lost key: Play Console → Test and release → App integrity → App signing → *Request upload key reset*.

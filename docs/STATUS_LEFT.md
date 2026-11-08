@@ -40,10 +40,9 @@
 
 ### Play Store tech prep 🟡 IN PROGRESS (2026-11-08)
 - ✅ App found in Play Console (Closed testing). ✅ New upload key created; reset requested — **pending Google approval**. ✅ Play app-signing SHA-1 added to GCP (Google login for Play builds). See WorkLog 2026-11-08.
-- ⏳ Back up `.jks` + password · GCP client for new upload SHA-1 · remove `codemagic.yaml` · Gradle warnings · release build test · declare trader status (Feb 2027) · 12-testers/14-days closed test before Production.
-- **Release keystore** — app is still signed with the debug key; create an upload keystore + `key.properties` (keep it out of git).
-- **Google Sign-In SHA-1** — add the Play App Signing SHA-1 (from Play Console) and the upload-key SHA-1 to the GCP Android client, or Google login fails in the store build. GCP today has only this PC's debug SHA-1.
-- **Gradle / AGP / Kotlin deprecation warnings** — see `setup/LocalSetup.md` §5.
+- ✅ `codemagic.yaml` removed. ✅ Release AAB builds and is signed with the new upload key (SHA-1 `96:D3:…:39:81`, 96.5 MB). Release signing documented in `setup/LocalSetup.md` §8.
+- ⏳ Back up `.jks` + password · GCP client for new upload SHA-1 · declare trader status (Feb 2027) · 12-testers/14-days closed test before Production · after reset approval: bump version code, upload AAB to Closed testing, test login / Google login / FCM / payment.
+- **Gradle / AGP / Kotlin warnings (deferred, not blocking)** — "support will soon be dropped" only; build works. Tried Gradle 9.3.1 + AGP 9.1.0 + Kotlin 2.4.0 → fails: `file_picker` 8.x compiles against SDK 34, and `device_info_plus`, `flutter_web_auth_2`, `package_info_plus`, `share_plus` still apply the Kotlin Gradle Plugin. Needs major plugin upgrades first (file_picker 8→13, share_plus 10→13 with API changes, etc.) — do as its own tested branch after the store release.
 - **Delete account** (item 1) must be switched on first.
 
 ---
@@ -71,12 +70,12 @@
 - ✅ **FCM token unregister on logout** (2026-11-07) — `POST /push/devices/unregister/ {token}` (found via OPTIONS) + local `deleteToken()`; on logout and account deletion.
 - ✅ **Resume download** — already existed (resume card menu → Download).
 - ✅ **Report employer UI** (2026-11-07) — flag button on Company detail. Also FIXED job report: app sent `job_post`/free-text reason/`details`; server expects `job_id`/reason code/`description` (≥10 chars). Shared `widgets/report_sheet.dart`.
-- **Company follower count** — `GET /auth/companies/{id}/followers/`.
-- **Job categories filter** — `getCategories()` exists, unused.
+- ✅ **Company follower count** (2026-11-08) — was already shown (Follow button, from `followers_count`); `/companies/{id}/followers/` is the employer-only "My Followers" list, not needed for job seekers. Now syncs the count from the follow/unfollow response (like web) instead of guessing ±1.
+- ✅ **Job categories filter** (2026-11-08) — search filter used a hard-coded 11-item list missing e.g. Sales (most jobs), Human Resources, Management. Now loads the live `GET /jobs/categories/` list (40, sorted by open jobs; top 12 + "+N more"), labels formatted like web, built-in list as fallback. Fixed `getCategories()` parsing (`data.categories`).
 - **Delete search history** — not possible.
 - **Deep links** — no `/jobs/:slug` / `/companies/:slug` URL routes (needed for shared links + notifications).
 - **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
-- **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
+- ✅ **Unreachable code** (2026-11-08) — removed the camera "scan printed CV" path (`/cv-scan` route, `OcrService`, `TextPdfBuilder`, `CvScanRepository`; packages `google_mlkit_text_recognition`, `image_picker`, `pdf` — ML Kit alone was 13.4 MB of the AAB) and `HowItWorksView`. Kept `CvScanFlow` as the review/save screen for One Click Resume (PDF CV parse — web parity). Web has no camera scan.
 - ✅ **Toast / snackbar redesign** (2026-11-08, merged PR #16) — `utils/snack_utils.dart`: premium white card (shadow, coloured edge, icon badge, × inside, action button inside, shrinking time-left bar, swipe to dismiss). Success 2.5s, info 4s, error 5s, loading until replaced, push preview (title + body). New toast replaces the old one. "Copied" toast skipped on Android 13+ (system shows its own; `device_info_plus`). All 21 hand-built snackbars moved onto it; only the dev `.env` warning in `app.dart` stays raw.
 
 ---
@@ -120,5 +119,5 @@
 | Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
 | Toast / snackbar redesign | ✅ Done (PR #16) | Low |
-| Low-priority polish (5 open: follower count, categories filter, deep links, analytics, unreachable code) | 🟢 Low | Low each |
+| Low-priority polish (2 open: deep links, analytics) | 🟢 Low | Low each |
 | Apple Sign-In, iOS Firebase | 🍎 iOS | Medium |

@@ -18,7 +18,6 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
-import 'package:nidusjob_mobile/src/features/cv_scan/view/cv_scan_flow.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
@@ -50,7 +49,6 @@ import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dar
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_view.dart';
-import 'package:nidusjob_mobile/src/features/onboarding/view/how_it_works_view.dart';
 import 'package:nidusjob_mobile/src/features/onboarding/view/onboarding_view.dart';
 import 'package:nidusjob_mobile/src/features/splash/view/splash_view.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
@@ -93,10 +91,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: MaintenanceView.routePath,
         builder: (ctx, state) =>
             MaintenanceView(message: state.extra as String? ?? ''),
-      ),
-      GoRoute(
-        path: HowItWorksView.routePath,
-        builder: (ctx, _) => const HowItWorksView(),
       ),
       GoRoute(
         path: LoginView.routePath,
@@ -165,10 +159,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ResumeView.routePath,
         builder: (ctx, _) => const ResumeView(),
-      ),
-      GoRoute(
-        path: CvScanFlow.routePath,
-        builder: (ctx, _) => const CvScanFlow(),
       ),
       GoRoute(
         path: JobDetailView.routePath,
@@ -387,7 +377,6 @@ class _RouterNotifier extends ChangeNotifier {
     SplashView.routePath,
     OnboardingView.routePath,
     MaintenanceView.routePath,
-    HowItWorksView.routePath,
     TermsView.routePath,
     PrivacyPolicyView.routePath,
     ReturnRefundPolicyView.routePath,
