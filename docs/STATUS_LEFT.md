@@ -1,5 +1,5 @@
 # NidusJob Mobile App — Features Pending / Not Yet Implemented
-**Last Updated:** November 4, 2026 (full re-audit)
+**Last Updated:** November 8, 2026 (full re-audit Nov 4; progress updates since)
 **Compared against:** NidusJob Web (`nidus-job-frontend`, `main` @ `c6a9f3d`, 2026-11-03) + live sitemap of nidusjob.com
 **Scope:** job-seeker features only. Employer / admin / C-suite are out of scope (see bottom).
 
@@ -38,6 +38,12 @@
 - **App:** `CurrentSubscriptionModel.featureUsage` parses `feature_usage`; `subscription/model/plan_access.dart` → `planAccess(data, PlanFeature.directMessage)` = allowed / noSubscription / notInPlan / limitReached (same rules as web; never blocks while unknown). Reusable `widgets/locked_feature_banner.dart` with **Upgrade** → Plans. Chat thread checks before sending, shows reason-specific banner, disables input; on `chat_error` drops the rejected bubble and refreshes the subscription.
 - **When item 5 is built:** gate it with a plan-flag check (`anti_ghosting_tracker_enabled` on `subscription.plan`) + the same banner.
 
+### Play Store tech prep ❌ NOT STARTED
+- **Release keystore** — app is still signed with the debug key; create an upload keystore + `key.properties` (keep it out of git).
+- **Google Sign-In SHA-1** — add the Play App Signing SHA-1 (from Play Console) and the upload-key SHA-1 to the GCP Android client, or Google login fails in the store build. GCP today has only this PC's debug SHA-1.
+- **Gradle / AGP / Kotlin deprecation warnings** — see `setup/LocalSetup.md` §5.
+- **Delete account** (item 1) must be switched on first.
+
 ---
 
 ## 🟡 MEDIUM — clear gaps vs web
@@ -46,7 +52,7 @@
 |---|---|---|---|
 | 5 | 🟡 BUILT 2026-11-07 (`application_tracker_view.dart`, gated by `anti_ghosting_tracker_enabled`) — **Anti-ghosting application tracker** | `/jobseeker/applied-jobs/:id/tracker` (07-13) | `GET /jobs/applications/{id}/tracker/` (plan-gated) |
 | 6 | 🟡 BUILT 2026-11-07 (`application_detail_view.dart`, card tap) — **Application detail** (status, ATS, resume, cover letter, screening answers) | details modal | `GET /jobs/applications/{id}/`, `GET /jobs/applications/{id}/screening-answers/` |
-| 7 | 🟡 BUILT 2026-11-08 (`features/referrals/`, `/refer-earn`, signup referral code) — **Refer & Earn** (QR, referrals, earnings, bKash/Nagad cash-out) | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/ · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`. Also send `referral_code` at signup. |
+| 7 | ✅ DONE 2026-11-08, merged PR #15 (`features/referrals/`, `/refer-earn`) — **Refer & Earn**: code/link/QR, Share on Facebook, referral rules, Share our Facebook page (brand icons), stats, wallet, bKash/Nagad cash-out, Referrals (status filter) / Earnings / Cashouts tabs, signup referral code. Also web's promo modal → Home popup (max once / 3 days, "Don't show again", only when program on; live reward amount, not web's hard-coded 300 BDT / laptops) + Home banner. Backend could add campaign fields so prize text isn't hard-coded. | `/jobseeker/refer-earn` (07-15) | `GET /referrals/me/dashboard/ · qr/ · referrals/?status= · earnings/`, `GET/POST /referrals/me/cashouts/`, `POST …/cashouts/{id}/cancel/`, `POST /referrals/me/facebook-share/`. `referral_code` at signup. |
 | 8 | 🟡 BUILT 2026-11-07 (`features/verification/`, `/verification`) — **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
@@ -69,8 +75,8 @@
 - **Deep links** — no `/jobs/:slug` / `/companies/:slug` URL routes (needed for shared links + notifications).
 - **Analytics** — web has GTM events (`sign_up`, `profile_complete`, `job_apply`, `cv_create`, `search`); app has none (Firebase Analytics is the natural fit).
 - **Unreachable code** — CV scan flow (`/cv-scan`, entry commented out in `profile_view.dart`), `HowItWorksView`.
+- ✅ **Toast / snackbar redesign** (2026-11-08, merged PR #16) — `utils/snack_utils.dart`: premium white card (shadow, coloured edge, icon badge, × inside, action button inside, shrinking time-left bar, swipe to dismiss). Success 2.5s, info 4s, error 5s, loading until replaced, push preview (title + body). New toast replaces the old one. "Copied" toast skipped on Android 13+ (system shows its own; `device_info_plus`). All 21 hand-built snackbars moved onto it; only the dev `.env` warning in `app.dart` stays raw.
 
-- 🟡 **Snackbar redesign** (built on branch `feature/snackbar_redesign` after Refer & Earn merges) — `utils/snack_utils.dart`: success ~2.5s / error ~5s, close ×, leading ✓/⚠ icon, replace (not queue) previous; skip "copied" snack on Android 13+ (system shows its own). Then move the ~140 raw `SnackBar(` call sites onto the helper.
 ---
 
 ## 🍎 iOS only (when iOS release is planned)
@@ -96,13 +102,14 @@
 
 | Pending Item | Priority | Effort |
 |---|---|---|
-| Delete account | 🔴 High (Play Store) | Low |
+| Delete account | 🔴 High (Play Store) — built, waiting for backend API | Low |
+| Play Store tech prep (keystore, SHA-1, Gradle) | 🔴 High (Play Store) | Low–Medium |
 | Interview invitations | ✅ Done | Medium–High |
 | Support tickets | ✅ Done | Medium |
 | Plan feature gates | ✅ Done | Medium |
 | Anti-ghosting tracker | ✅ Done (PR #8) | Medium |
 | Application detail | ✅ Done (PR #8) | Low–Medium |
-| Refer & Earn | 🟡 Built, test | High |
+| Refer & Earn (+ Home popup & banner) | ✅ Done (PR #15) | High |
 | Job-seeker verification | ✅ Done (PR #11) | Medium–High |
 | ATS resume score | ✅ Done (PR #9) | Low–Medium |
 | Dashboard insights | ✅ Done (PR #10) | Medium |
@@ -110,5 +117,6 @@
 | Remote jobs | ✅ Done (PR #9) | Low |
 | Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
-| Low-priority polish (10 items) | 🟢 Low | Low each |
+| Toast / snackbar redesign | ✅ Done (PR #16) | Low |
+| Low-priority polish (5 open: follower count, categories filter, deep links, analytics, unreachable code) | 🟢 Low | Low each |
 | Apple Sign-In, iOS Firebase | 🍎 iOS | Medium |
