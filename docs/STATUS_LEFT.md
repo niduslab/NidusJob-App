@@ -38,7 +38,9 @@
 - **App:** `CurrentSubscriptionModel.featureUsage` parses `feature_usage`; `subscription/model/plan_access.dart` → `planAccess(data, PlanFeature.directMessage)` = allowed / noSubscription / notInPlan / limitReached (same rules as web; never blocks while unknown). Reusable `widgets/locked_feature_banner.dart` with **Upgrade** → Plans. Chat thread checks before sending, shows reason-specific banner, disables input; on `chat_error` drops the rejected bubble and refreshes the subscription.
 - **When item 5 is built:** gate it with a plan-flag check (`anti_ghosting_tracker_enabled` on `subscription.plan`) + the same banner.
 
-### Play Store tech prep ❌ NOT STARTED
+### Play Store tech prep 🟡 IN PROGRESS (2026-11-08)
+- ✅ App found in Play Console (Closed testing). ✅ New upload key created; reset requested — **pending Google approval**. ✅ Play app-signing SHA-1 added to GCP (Google login for Play builds). See WorkLog 2026-11-08.
+- ⏳ Back up `.jks` + password · GCP client for new upload SHA-1 · remove `codemagic.yaml` · Gradle warnings · release build test · declare trader status (Feb 2027) · 12-testers/14-days closed test before Production.
 - **Release keystore** — app is still signed with the debug key; create an upload keystore + `key.properties` (keep it out of git).
 - **Google Sign-In SHA-1** — add the Play App Signing SHA-1 (from Play Console) and the upload-key SHA-1 to the GCP Android client, or Google login fails in the store build. GCP today has only this PC's debug SHA-1.
 - **Gradle / AGP / Kotlin deprecation warnings** — see `setup/LocalSetup.md` §5.

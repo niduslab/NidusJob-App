@@ -32,3 +32,16 @@ serverClientId value matches GOOGLE_CLIENT_ID in .env exactly
 The client in Google Cloud Console is type "Web application" (not Android)
 Your app's SHA-1 is registered under the Android OAuth client in Cloud Console (fixes ApiException: 10)
 serverAuthCode is non-null after sign-in (it's null if serverClientId is missing/wrong)
+
+## OAuth clients (GCP project "NidusJob", 97087565057) — as of 2026-11-08
+
+One Android client per signing key (package `com.nidusjob.nidusjob_mobile`). The app never uses the Android client IDs — Google matches package + SHA-1. The app only uses the Web client ID.
+
+| Name | Type | SHA-1 | Used by |
+|---|---|---|---|
+| Nidusjob OAuth | Web | — | `GOOGLE_WEB_CLIENT_ID` / backend token exchange |
+| NidusJob Android | Android | `D0:56:…:AB:E2` (debug key, maintainer's PC) | `flutter run` from that PC |
+| NidusJob Android (Play signing) | Android (`97087565057-kg8dcsuab1uitr08amsctldpml40v9nf`) | `83:6A:FD:F2:88:29:99:EA:D4:5D:B2:5E:26:8A:55:2D:EA:08:35:09` (Google Play app signing key) | App installed from Google Play |
+| *(to add)* NidusJob Android (upload key) | Android | `96:D3:88:D7:57:7C:24:22:0A:D9:51:41:8C:B2:4B:3D:FC:05:39:81` (new upload key) | Release APKs installed by hand |
+
+Upload key: old developer's `BB:24:D9:…:13:73` was never handed over. New upload key created 2026-11-08 (`D:\2026\NidusLab\Nidus Job\keys\nidusjob-upload.jks`, alias `upload`, password only in git-ignored `android/key.properties` + company backup). Play Console upload-key reset requested 2026-11-08 (reason: developer left) — pending Google approval.
