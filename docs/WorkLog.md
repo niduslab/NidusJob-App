@@ -2,6 +2,15 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-08
+
+- Polish (push cleanup, device_id, reports) merged (PR #13); report sheet made scrollable (keyboard overflow). New branch `feature/promo_offers`:
+  - **Promo offers** (port of web OfferTopBar / OfferLanding / OfferClaiming): `features/offers/` — `OfferModel` (prices, badge, CTA, ends_at, highlights, coupon code, support contact) + `OfferTheme` (the 7 admin themes, same colours as web `utils/offerThemes.ts`; unknown → brand_forest); `OfferRepository` (`GET /payment/offers/active/?audience=job_seeker` — any placement, the app has one surface, `GET /payment/offers/{slug}/`, `POST …/claim/` → `SubscriptionPlan` + `CouponResult`); providers (`activeOffersProvider` swallows errors, `offerBySlugProvider`, session-only `dismissedOffersProvider` like web).
+  - UI: `OfferBanner` (gradient, badge, old/new price, live countdown when < 30 days, ✕ dismiss for the session) on Home (after invitation banner) and top of Plans; `OfferView` `/offer/:slug` (hero, % off + saving, countdown, What's included, coupon code, Need help? tel/mail, bottom Claim bar → `CheckoutView` with `CheckoutArgs.subscription(plan, autoCoupon:)`). `CheckoutArgs.autoCoupon` pre-fills the coupon. Chat FAB hidden on `/offer/`. Home refreshes offers on open.
+  - "Card not showing" on device: only live offer was audience=employer (correct to hide). Also dropped the `placement=top_bar` filter so a job-seeker offer set to modal/pricing-card only still shows.
+  - Not ported: the web's popup modal placement (intrusive on mobile — banner instead).
+  - Test `test/features/offer_model_test.dart`. `flutter analyze` clean, `flutter test` 52/52. Not yet tested on device.
+
 ## 2026-11-07
 
 - Field requirements merged (PR #12). New branch `feature/polish_push_device`:
