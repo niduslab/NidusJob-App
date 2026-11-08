@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/chat_message_model.dart';
@@ -292,9 +293,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     }
     // Quota may have changed (limit hit, plan expired) — re-sync the gate.
     ref.read(subscriptionProvider.notifier).refresh();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error), backgroundColor: AppColors.error),
-    );
+    context.showErrorSnackBar(error);
   }
 
   // ── Send text ──────────────────────────────────────────────────────────
@@ -563,12 +562,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
 
   void _copyMessage(ChatMessageModel msg) {
     Clipboard.setData(ClipboardData(text: msg.content));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Copied to clipboard'),
-        duration: Duration(seconds: 1),
-      ),
-    );
+    context.showCopiedSnackBar('Message copied');
   }
 
   void _sendTypingStopped() {

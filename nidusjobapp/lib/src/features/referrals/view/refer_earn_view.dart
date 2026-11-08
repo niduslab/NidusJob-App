@@ -205,7 +205,7 @@ class _InviteCard extends ConsumerWidget {
 
   void _copy(BuildContext context, String text, String what) {
     Clipboard.setData(ClipboardData(text: text));
-    context.showSuccessSnackBar('$what copied');
+    context.showCopiedSnackBar('$what copied');
   }
 
   @override

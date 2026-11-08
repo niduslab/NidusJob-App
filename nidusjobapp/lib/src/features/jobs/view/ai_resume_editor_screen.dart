@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
@@ -228,15 +229,7 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
     result.fold(
       (failure) {
         setState(() => _isRegenerating = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(failure.message),
-            backgroundColor: Colors.red.shade600,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-          ),
-        );
+        context.showErrorSnackBar(failure.message);
       },
       (bytes) => setState(() {
         _data = updatedData;
@@ -250,15 +243,8 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
   void _useThisResume() {
     final updatedData = _buildUpdatedData();
     if (_pdfBytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-              'Generate the PDF first using "Regenerate PDF"'),
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      context.showInfoSnackBar(
+          'Generate the PDF first using "Regenerate PDF"');
       return;
     }
     Navigator.pop<_EditorResult>(

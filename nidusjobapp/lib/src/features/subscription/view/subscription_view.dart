@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
@@ -111,9 +112,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     final err =
         await ref.read(subscriptionProvider.notifier).cancelDowngrade();
     if (!mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(err ?? 'Scheduled downgrade cancelled')),
-    );
+    err != null
+        ? messenger.showErrorSnackBar(err)
+        : messenger.showSuccessSnackBar('Scheduled downgrade cancelled');
   }
 
   Future<void> _confirmCancel(BuildContext context) async {
@@ -141,11 +142,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
       final err =
           await ref.read(subscriptionProvider.notifier).cancelSubscription();
       if (err != null) {
-        messenger.showSnackBar(SnackBar(content: Text(err)));
+        messenger.showErrorSnackBar(err);
       } else {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Subscription cancelled successfully')),
-        );
+        messenger.showSuccessSnackBar('Subscription cancelled successfully');
       }
     }
   }
