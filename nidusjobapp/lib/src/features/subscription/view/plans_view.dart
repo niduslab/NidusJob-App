@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/checkout_mixin.dart';
@@ -47,6 +48,12 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
       body: Column(
         children: [
           const SizedBox(height: 16),
+          // Live promo offer — best spot to convert (banner hides itself
+          // when there is none or the user closed it).
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: OfferBanner(),
+          ),
           _MainToggle(
             isPricing: _isPricingTab,
             onPricing: () => setState(() => _isPricingTab = true),

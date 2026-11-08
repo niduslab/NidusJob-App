@@ -28,6 +28,8 @@ import 'package:nidusjob_mobile/src/features/dashboard/view/dashboard_insights_s
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_invitations_banner.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
+import 'package:nidusjob_mobile/src/features/offers/provider/offer_provider.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
@@ -111,6 +113,7 @@ class _FeedViewState extends ConsumerState<FeedView>
       // New invitations may have arrived since the last visit.
       ref.invalidate(interviewInvitationsProvider);
       ref.invalidate(dashboardInsightsProvider);
+      ref.invalidate(activeOffersProvider);
     });
   }
 
@@ -421,6 +424,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                         const SizedBox(height: 28),
                         // ── Interview invitations waiting for a reply ──
                         const PendingInvitationsBanner(),
+                        // ── Live promo offer (admin-managed) ──
+                        const OfferBanner(),
                         // ── My Activity ──
                         const _MyActivitySection(),
                         const SizedBox(height: 24),

@@ -48,6 +48,7 @@ import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.
 import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_view.dart';
 import 'package:nidusjob_mobile/src/features/onboarding/view/how_it_works_view.dart';
 import 'package:nidusjob_mobile/src/features/onboarding/view/onboarding_view.dart';
 import 'package:nidusjob_mobile/src/features/splash/view/splash_view.dart';
@@ -285,6 +286,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: InterviewInvitationsView.routePath,
         builder: (ctx, _) => const InterviewInvitationsView(),
+      ),
+      GoRoute(
+        path: OfferView.routePath,
+        builder: (ctx, state) =>
+            OfferView(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: VerificationView.routePath,

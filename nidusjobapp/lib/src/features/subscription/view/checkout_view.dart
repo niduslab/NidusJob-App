@@ -13,14 +13,18 @@ class CheckoutArgs {
   final CheckoutMode mode;
   final SubscriptionPlan? plan; // subscription mode
   final CreditPackage? package; // credits mode
+  /// Pre-applied discount from a claimed promo offer (web `autoCoupon`).
+  final CouponResult? autoCoupon;
 
-  const CheckoutArgs.subscription(SubscriptionPlan this.plan)
+  const CheckoutArgs.subscription(SubscriptionPlan this.plan,
+      {this.autoCoupon})
       : mode = CheckoutMode.subscription,
         package = null;
 
   const CheckoutArgs.credits(CreditPackage this.package)
       : mode = CheckoutMode.credits,
-        plan = null;
+        plan = null,
+        autoCoupon = null;
 }
 
 /// Dedicated checkout page (Android prefers a page over a modal). Handles the
@@ -59,6 +63,11 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   @override
   void initState() {
     super.initState();
+    final auto = _args.autoCoupon;
+    if (auto != null) {
+      _coupon = auto;
+      _couponCtrl.text = auto.couponCode;
+    }
     if (_args.mode == CheckoutMode.subscription) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadPreview());
     }

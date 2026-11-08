@@ -117,7 +117,8 @@ class _ApplicationsState extends ConsumerState<Applications> {
             final showFab = isLoggedIn &&
                 !_noFabPaths.contains(currentPath) &&
                 !currentPath.startsWith('/support/') &&
-                !currentPath.startsWith('/interviews/');
+                !currentPath.startsWith('/interviews/') &&
+                !currentPath.startsWith('/offer/');
             return Stack(
               children: [
                 child!,

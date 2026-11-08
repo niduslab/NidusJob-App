@@ -50,7 +50,7 @@
 | 8 | 🟡 BUILT 2026-11-07 (`features/verification/`, `/verification`) — **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
-| 11 | **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
+| 11 | 🟡 BUILT 2026-11-08 (`features/offers/`: Home + Plans banner, `/offer/:slug`, claim → checkout w/ auto coupon; modal popup not ported) — **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
 | 12 | 🟡 BUILT 2026-11-07 ("Remote only" chip in All Jobs) — **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
 | 13 | 🟡 BUILT 2026-11-07 (`field_rules_provider.dart`, all profile forms) — **Profile field requirements** (required asterisks/validation from server) | (08-23) | `GET /auth/profile/jobseeker/field-requirements/` |
 | 14 | ❌ NOT A GAP — **Start a new conversation** | web: only employers start chats (candidate cards / pipeline); job seekers reply only. App already matches. | — |
@@ -105,7 +105,7 @@
 | Job-seeker verification | ✅ Done (PR #11) | Medium–High |
 | ATS resume score | ✅ Done (PR #9) | Low–Medium |
 | Dashboard insights | ✅ Done (PR #10) | Medium |
-| Promotional offers | 🟡 Medium | Medium |
+| Promotional offers | 🟡 Built, test | Medium |
 | Remote jobs | ✅ Done (PR #9) | Low |
 | Field requirements | ✅ Done (PR #12) | Low |
 | New conversation | ❌ Not needed (web parity) | — |
