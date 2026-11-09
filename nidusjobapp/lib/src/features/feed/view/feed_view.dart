@@ -35,6 +35,8 @@ import 'package:nidusjob_mobile/src/features/referrals/view/referral_promo.dart'
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
+import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 
 class FeedView extends ConsumerStatefulWidget {
   const FeedView({super.key});
@@ -1443,6 +1445,18 @@ class _FeedJobCard extends StatelessWidget {
     required this.cardHeight,
   });
 
+  Future<void> _toggleSave(BuildContext context) async {
+    final err =
+        await ref.read(recommendedJobsProvider.notifier).toggleSave(job.id);
+    if (!context.mounted) return;
+    if (err != null) return context.showErrorSnackBar(err);
+    context.showSaveToast(
+      thing: SavedThing.job,
+      saved: job.isSaved, // provider flips this object in place
+      onUndo: () => _toggleSave(context),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -1510,9 +1524,7 @@ class _FeedJobCard extends StatelessWidget {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () => ref
-                      .read(recommendedJobsProvider.notifier)
-                      .toggleSave(job.id),
+                  onTap: () => _toggleSave(context),
                   child: Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(

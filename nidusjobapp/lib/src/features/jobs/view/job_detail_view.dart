@@ -17,6 +17,7 @@ import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
 import 'package:nidusjob_mobile/src/widgets/report_sheet.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:go_router/go_router.dart';
@@ -166,7 +167,13 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     if (err != null) {
       setState(() => _isSaved = !_isSaved); // revert
       messenger.showErrorSnackBar(err);
+      return;
     }
+    context.showSaveToast(
+      thing: SavedThing.job,
+      saved: _isSaved,
+      onUndo: () => _onToggleSave(jobId),
+    );
   }
 
   @override

@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// Green "Verified Candidate" seal shown beside a verified job seeker's name.
-/// Same colours as the web `VerifiedBadge` (tone "seeker").
+/// Green "Verified" seal shown beside a verified job seeker's or company's
+/// name. Same colours as the web `VerifiedBadge` (tone "seeker").
 class VerifiedBadge extends StatelessWidget {
   final double size;
-  const VerifiedBadge({super.key, this.size = 16});
+  final String tooltip;
+  const VerifiedBadge({
+    super.key,
+    this.size = 16,
+    this.tooltip = 'Verified Candidate',
+  });
 
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Verified Candidate',
+      message: tooltip,
       child: ShaderMask(
         blendMode: BlendMode.srcIn,
         shaderCallback: (r) => const LinearGradient(

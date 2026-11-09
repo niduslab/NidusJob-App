@@ -8,6 +8,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
@@ -44,7 +45,20 @@ class _SearchResultsViewState extends ConsumerState<SearchResultsView> {
 
   Future<void> _onSave(String jobId) async {
     final err = await ref.read(searchProvider.notifier).toggleSave(jobId);
-    if (err != null && mounted) context.showErrorSnackBar(err);
+    if (!mounted) return;
+    if (err != null) return context.showErrorSnackBar(err);
+    final saved = ref
+        .read(searchProvider)
+        .results
+        .where((j) => j.id == jobId)
+        .firstOrNull
+        ?.isSaved;
+    if (saved == null) return;
+    context.showSaveToast(
+      thing: SavedThing.job,
+      saved: saved,
+      onUndo: () => _onSave(jobId),
+    );
   }
 
   @override
