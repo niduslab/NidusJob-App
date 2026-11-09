@@ -47,6 +47,13 @@
 
 ---
 
+### Design system rollout 🟡 IN PROGRESS (2026-11-09)
+Goal: no "AI vibe" — one palette, type scale and component set, same as nidusjob.com. Rules + previews: https://claude.ai/artifact/7v6EMkvn3m1D4TRSuUdqEQ
+- ✅ Step 1 — design system page (web teal `#004744` + mint `#A8FBD3`, Satoshi/Inter, 8 text styles, spacing, radii, shadows, motion rules).
+- ✅ Step 2 — foundation (`feature/design_system_foundation`): bundled fonts, tokens (`app_colors` / `app_text` / `app_tokens`), Material theme (`app_theme.dart`); old colour names are aliases to tokens; `google_fonts` removed; `flutter_animate` added.
+- ⏳ Step 3 — screens in batches with screenshots: A Home, bottom bar (icon-only pill), Jobs, Job detail · B Companies, Profile, Resume · C Applications, Chat, Notifications · D Settings, Subscription, Referrals, rest. Replace the 173 hard-coded colours + 1,036 hand-written TextStyles; remove gradients (e.g. Follow button, toasts' coloured edge).
+- ⏳ Step 4 — guard test (no hard-coded `Color(0x…)` / fontSize in views), remove legacy aliases.
+
 ## 🟡 MEDIUM — clear gaps vs web
 
 | # | Feature | Web route / since | Endpoints |
