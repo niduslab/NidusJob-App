@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:flutter/material.dart';
 
 // ATS report stored on each resume as `ats_scores`, produced by
@@ -17,8 +18,8 @@ List<String> _list(Object? v) =>
   if (score >= 85) {
     return (
       label: 'Excellent',
-      color: const Color(0xFF15803D),
-      soft: const Color(0xFFDCFCE7),
+      color: AppColors.successText,
+      soft: AppColors.mint50,
       summary: 'Applicant tracking systems will read this resume cleanly '
           'and it shows strong, measurable results.',
     );
@@ -26,8 +27,8 @@ List<String> _list(Object? v) =>
   if (score >= 70) {
     return (
       label: 'Good',
-      color: const Color(0xFF0F766E),
-      soft: const Color(0xFFCCFBF1),
+      color: AppColors.brand700,
+      soft: AppColors.brand50,
       summary: 'Most ATS will read this resume correctly. A few fixes below '
           'can push it into Excellent.',
     );
@@ -35,8 +36,8 @@ List<String> _list(Object? v) =>
   if (score >= 55) {
     return (
       label: 'Fair',
-      color: const Color(0xFFB45309),
-      soft: const Color(0xFFFEF3C7),
+      color: AppColors.warningText,
+      soft: AppColors.warningSoft,
       summary: 'An ATS can read it, but gaps in structure or content will '
           'cost you rankings. Start with the top fixes.',
     );
@@ -44,28 +45,29 @@ List<String> _list(Object? v) =>
   if (score >= 40) {
     return (
       label: 'Needs work',
-      color: const Color(0xFFC2410C),
-      soft: const Color(0xFFFFEDD5),
+      color: AppColors.errorText,
+      soft: AppColors.errorSoft,
       summary: 'Important information is missing or hard for an ATS to '
           'find. The fixes below matter a lot.',
     );
   }
   return (
     label: 'Poor',
-    color: const Color(0xFFB91C1C),
-    soft: const Color(0xFFFEE2E2),
+    color: AppColors.errorText,
+    soft: AppColors.errorSoft,
     summary:
         'Most ATS will struggle with this resume. Fix the critical issues first.',
   );
 }
 
-/// Colour for a part score (category / check) by how much of max it earned.
+/// Mark colour (bars, icons) for a part score by how much of max it earned.
+/// Design-system status colours; text next to it stays neutral.
 Color atsRatioColor(double score, double max) {
   final r = max > 0 ? score / max : 0;
-  if (r >= 0.85) return const Color(0xFF16A34A);
-  if (r >= 0.6) return const Color(0xFF0D9488);
-  if (r >= 0.35) return const Color(0xFFD97706);
-  return const Color(0xFFDC2626);
+  if (r >= 0.85) return AppColors.success;
+  if (r >= 0.6) return AppColors.brand600;
+  if (r >= 0.35) return AppColors.warningText;
+  return AppColors.error;
 }
 
 class AtsCategory {

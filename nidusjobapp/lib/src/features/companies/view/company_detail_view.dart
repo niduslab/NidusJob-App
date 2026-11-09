@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/repository/company_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
@@ -12,15 +14,17 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/report_sheet.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-// Page palette — soft neutral canvas, white cards, brand green accents.
-const _kCanvas = Color(0xFFF4F6F5);
-const _kCardBorder = Color(0xFFE9EDEB);
-const _kBody = Color(0xFF475467);
+// Social networks keep their own colours, on the "Connect" row only
+// (design system: brand marks).
+const _kLinkedIn = Color(0xFF0A66C2);
+const _kFacebook = Color(0xFF1877F2);
+const _kX = Color(0xFF000000);
 
 class CompanyDetailView extends ConsumerStatefulWidget {
   static const routePath = '/companies/detail';
@@ -155,17 +159,17 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
     ].join('  ·  ');
 
     return Scaffold(
-      backgroundColor: _kCanvas,
+      backgroundColor: AppColors.canvas,
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
             expandedHeight: 236,
             pinned: true,
-            backgroundColor: AppColors.primaryDark,
+            backgroundColor: AppColors.brand950,
             surfaceTintColor: Colors.transparent,
             automaticallyImplyLeading: false,
             leading: Padding(
-              padding: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.only(left: AppSpacing.s8),
               child: _GlassButton(
                 icon: Icons.arrow_back_rounded,
                 tooltip: 'Back',
@@ -175,16 +179,12 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
             // Name appears in the bar once the header collapses.
             title: AnimatedOpacity(
               opacity: innerBoxIsScrolled ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
+              duration: AppMotion.base,
               child: Text(
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppText.subtitle.copyWith(color: AppColors.surface),
               ),
             ),
             actions: [
@@ -193,7 +193,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                 tooltip: 'Report company',
                 onTap: _report,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.s8),
               _GlassButton(
                 icon: _isSaved
                     ? Icons.bookmark_rounded
@@ -201,74 +201,57 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                 tooltip: _isSaved ? 'Saved' : 'Save company',
                 onTap: _toggleSave,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s12),
             ],
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.pin,
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (_profile?.coverImageUrl != null)
+                  // Flat brand teal; a cover photo only when the company
+                  // uploaded one, under a scrim so the name stays readable.
+                  const ColoredBox(color: AppColors.brand950),
+                  if (_profile?.coverImageUrl != null) ...[
                     Image.network(
                       _profile!.coverImageUrl!,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stack) => _defaultBanner,
-                    )
-                  else
-                    _defaultBanner,
-                  // Readability scrim: light at the top, deep at the bottom.
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0, 0.45, 1],
-                        colors: [
-                          Colors.black.withValues(alpha: 0.25),
-                          AppColors.primaryDarkest.withValues(alpha: 0.35),
-                          AppColors.primaryDarkest.withValues(alpha: 0.92),
-                        ],
+                      errorBuilder: (context, error, stack) =>
+                          const SizedBox.shrink(),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, 0.45, 1],
+                          colors: [
+                            AppColors.brandHover.withValues(alpha: 0.35),
+                            AppColors.brand950.withValues(alpha: 0.45),
+                            AppColors.brand950.withValues(alpha: 0.94),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   Positioned(
-                    left: 20,
-                    right: 20,
+                    left: AppSpacing.s16,
+                    right: AppSpacing.s16,
                     bottom: 64,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Container(
-                          width: 72,
-                          height: 72,
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 18,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                        DecoratedBox(
+                          decoration: const BoxDecoration(
+                            borderRadius: AppRadius.mdAll,
+                            boxShadow: AppShadows.float,
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(17),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: logoUrl != null
-                                  ? Image.network(
-                                      logoUrl,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (ctx, e, s) =>
-                                          _logoFallback(name),
-                                    )
-                                  : _logoFallback(name),
-                            ),
+                          child: JobCompanyLogo(
+                            url: logoUrl,
+                            name: name,
+                            size: 72,
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppSpacing.s12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,12 +267,8 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                                       name,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 22,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.3,
+                                      style: AppText.headline.copyWith(
+                                        color: AppColors.surface,
                                       ),
                                     ),
                                   ),
@@ -297,11 +276,11 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                                     Container(
                                       // White disc so the green seal reads
                                       // on the dark cover.
-                                      margin:
-                                          const EdgeInsets.only(left: 6, top: 3),
+                                      margin: const EdgeInsets.only(
+                                          left: AppSpacing.s4, top: 4),
                                       padding: const EdgeInsets.all(1.5),
                                       decoration: const BoxDecoration(
-                                        color: Colors.white,
+                                        color: AppColors.surface,
                                         shape: BoxShape.circle,
                                       ),
                                       child: const VerifiedBadge(
@@ -312,15 +291,13 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                                 ],
                               ),
                               if (subtitle.isNotEmpty) ...[
-                                const SizedBox(height: 6),
+                                const SizedBox(height: AppSpacing.s4),
                                 Text(
                                   subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.8),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
+                                  style: AppText.label.copyWith(
+                                    color: AppColors.mint200,
                                   ),
                                 ),
                               ],
@@ -337,27 +314,28 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
               preferredSize: const Size.fromHeight(52),
               child: Container(
                 height: 52,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16, 0, AppSpacing.s16, AppSpacing.s8),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
+                    color: AppColors.surface.withValues(alpha: 0.12),
+                    borderRadius: AppRadius.mdAll,
                   ),
                   child: TabBar(
                     controller: _tabCtrl,
                     indicatorSize: TabBarIndicatorSize.tab,
-                    indicator: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
+                    indicator: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.smAll,
                     ),
                     indicatorPadding: const EdgeInsets.all(3),
                     dividerColor: Colors.transparent,
-                    labelColor: AppColors.primaryDark,
-                    unselectedLabelColor: Colors.white.withValues(alpha: 0.8),
-                    labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 14),
-                    unselectedLabelStyle: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 14),
+                    labelColor: AppColors.brand950,
+                    unselectedLabelColor:
+                        AppColors.surface.withValues(alpha: 0.85),
+                    labelStyle:
+                        AppText.label.copyWith(fontWeight: FontWeight.w600),
+                    unselectedLabelStyle: AppText.label,
                     tabs: [
                       const Tab(text: 'About'),
                       Tab(
@@ -389,60 +367,6 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
       ),
     );
   }
-
-  Widget get _defaultBanner => Stack(
-        fit: StackFit.expand,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppColors.primaryDarkest,
-                  AppColors.primaryDark,
-                  AppColors.primaryLight,
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: -60,
-            right: -50,
-            child: Container(
-              width: 220,
-              height: 220,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.primary.withValues(alpha: 0.14),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -80,
-            left: -40,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppColors.accent.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-        ],
-      );
-
-  Widget _logoFallback(String name) => Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : 'C',
-          style: const TextStyle(
-            color: AppColors.primary,
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      );
 }
 
 // ── About tab ─────────────────────────────────────────────────────────────────
@@ -493,38 +417,39 @@ class _AboutTab extends StatelessWidget {
         (
           'Website',
           const Icon(Icons.language_rounded),
-          AppColors.primaryDark,
+          AppColors.title,
           company.websiteUrl!,
         ),
       if (p?.linkedinUrl != null)
         (
           'LinkedIn',
           const FaIcon(FontAwesomeIcons.linkedin),
-          const Color(0xFF0A66C2),
+          _kLinkedIn,
           p!.linkedinUrl!,
         ),
       if (p?.facebookUrl != null)
         (
           'Facebook',
           const FaIcon(FontAwesomeIcons.facebook),
-          const Color(0xFF1877F2),
+          _kFacebook,
           p!.facebookUrl!,
         ),
       if (p?.twitterUrl != null)
         (
           'Twitter',
           const FaIcon(FontAwesomeIcons.xTwitter),
-          const Color(0xFF000000),
+          _kX,
           p!.twitterUrl!,
         ),
     ];
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPad),
+      padding: EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, bottomPad),
       children: [
         // ── Quick facts ──
         _Card(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.s16),
           child: IntrinsicHeight(
             child: Row(
               children: [
@@ -549,7 +474,7 @@ class _AboutTab extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.s12),
 
         // ── Actions ──
         Row(
@@ -560,7 +485,7 @@ class _AboutTab extends StatelessWidget {
                 onTap: onFollow,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.s8),
             _SquareAction(
               icon: Icons.ios_share_rounded,
               tooltip: 'Share',
@@ -571,20 +496,9 @@ class _AboutTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: AppSpacing.s24),
 
-        if (p == null && loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2.5, color: AppColors.primary),
-              ),
-            ),
-          ),
+        if (p == null && loading) const _AboutSkeleton(),
 
         // ── Overview ──
         if (overview.isNotEmpty)
@@ -595,7 +509,7 @@ class _AboutTab extends StatelessWidget {
               children: [
                 for (var i = 0; i < overview.length; i++) ...[
                   if (i > 0)
-                    const Divider(height: 20, color: _kCardBorder),
+                    const Divider(height: AppSpacing.s24),
                   _InfoRow(
                     icon: overview[i].$1,
                     label: overview[i].$2,
@@ -628,8 +542,8 @@ class _AboutTab extends StatelessWidget {
             icon: Icons.card_giftcard_rounded,
             title: 'Perks & benefits',
             child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.s8,
+              runSpacing: AppSpacing.s8,
               children:
                   p.benefitsList.map((b) => _BenefitChip(label: b)).toList(),
             ),
@@ -657,8 +571,8 @@ class _AboutTab extends StatelessWidget {
             child: memberships.length == 1
                 ? _BodyText(memberships.first)
                 : Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
                     children: [
                       for (final m in memberships) _MembershipChip(m),
                     ],
@@ -679,8 +593,8 @@ class _AboutTab extends StatelessWidget {
             icon: Icons.link_rounded,
             title: 'Connect',
             child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: AppSpacing.s8,
+              runSpacing: AppSpacing.s8,
               children: [
                 for (final s in socials)
                   _SocialButton(
@@ -783,100 +697,42 @@ class _JobsTabState extends ConsumerState<_JobsTab> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      return const JobListSkeleton(
+        count: 3,
+        padding: EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 0),
       );
     }
 
     if (_error != null && _jobs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.wifi_off_rounded, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 16),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, color: Colors.black54),
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: _fetchJobs,
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
+      return AppErrorState(message: _error!, onRetry: _fetchJobs);
     }
 
     if (_jobs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: const BoxDecoration(
-                  color: AppColors.accentLight,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.work_outline_rounded,
-                    size: 32, color: AppColors.primary),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'No open positions right now',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Follow this company to hear when they post a new job.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.5, color: AppColors.textMuted),
-              ),
-            ],
-          ),
-        ),
+      return const AppEmptyState(
+        icon: Icons.work_outline_rounded,
+        title: 'No open positions right now',
+        message: 'Follow this company to hear when they post a new job.',
       );
     }
 
     return ListView.builder(
-      padding: EdgeInsets.fromLTRB(
-          16, 16, 16, 112 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, 112 + MediaQuery.paddingOf(context).bottom),
       itemCount: _jobs.length + (_hasMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == _jobs.length) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: _loadingMore
-                ? const Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.primary),
-                    ),
-                  )
-                : TextButton(
+          return _loadingMore
+              ? const JobCardSkeleton()
+              : Center(
+                  child: TextButton(
                     onPressed: () {
                       _page++;
                       _fetchJobs(loadMore: true);
                     },
-                    child: const Text('Load more'),
+                    child: const Text('Load more jobs'),
                   ),
-          );
+                );
         }
         final job = _jobs[index];
         return JobCard(
@@ -891,7 +747,7 @@ class _JobsTabState extends ConsumerState<_JobsTab> {
 
 // ── Building blocks ───────────────────────────────────────────────────────────
 
-/// Round translucent button on the cover image.
+/// Round translucent button over the dark cover.
 class _GlassButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -909,9 +765,9 @@ class _GlassButton extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: Colors.black.withValues(alpha: 0.22),
+          color: AppColors.surface.withValues(alpha: 0.14),
           shape: CircleBorder(
-            side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
+            side: BorderSide(color: AppColors.surface.withValues(alpha: 0.2)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -919,7 +775,7 @@ class _GlassButton extends StatelessWidget {
             child: SizedBox(
               width: 40,
               height: 40,
-              child: Icon(icon, color: Colors.white, size: 20),
+              child: Icon(icon, color: AppColors.surface, size: 20),
             ),
           ),
         ),
@@ -928,11 +784,15 @@ class _GlassButton extends StatelessWidget {
   }
 }
 
+/// Design-system card: `surface` + border + `shadow-card`, `radius-lg`.
 class _Card extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
 
-  const _Card({required this.child, this.padding = const EdgeInsets.all(16)});
+  const _Card({
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpacing.s16),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -940,23 +800,17 @@ class _Card extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _kCardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
       ),
       child: child,
     );
   }
 }
 
-/// White card with an icon + title header.
+/// Card with a small icon tile + section title.
 class _Section extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -971,7 +825,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: _Card(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -979,29 +833,19 @@ class _Section extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: AppColors.accentLight,
-                    borderRadius: BorderRadius.circular(10),
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: AppColors.sunken,
+                    borderRadius: AppRadius.smAll,
                   ),
-                  child: Icon(icon, size: 18, color: AppColors.primaryDark),
+                  child: Icon(icon, size: 18, color: AppColors.brand950),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
+                const SizedBox(width: AppSpacing.s12),
+                Expanded(child: Text(title, style: AppText.title)),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.s12),
             child,
           ],
         ),
@@ -1020,7 +864,7 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1029,24 +873,15 @@ class _Fact extends StatelessWidget {
               child: Text(
                 value,
                 maxLines: 1,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryDark,
-                  letterSpacing: -0.3,
-                ),
+                style: AppText.title.copyWith(color: AppColors.brand950),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textMuted,
-              ),
+              style: AppText.caption,
             ),
           ],
         ),
@@ -1060,9 +895,10 @@ class _FactDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const VerticalDivider(width: 1, thickness: 1, color: _kCardBorder);
+      const VerticalDivider(width: 1, thickness: 1, color: AppColors.border);
 }
 
+/// Primary "Follow company" (filled) ↔ secondary "Following" (outlined).
 class _FollowButton extends StatelessWidget {
   final bool isFollowing;
   final VoidCallback onTap;
@@ -1071,64 +907,28 @@ class _FollowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = isFollowing ? AppColors.primaryDark : Colors.white;
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        height: 50,
-        decoration: BoxDecoration(
-          gradient: isFollowing
-              ? null
-              : const LinearGradient(
-                  colors: [AppColors.primary, Color(0xFF1E9E63)],
-                ),
-          color: isFollowing ? Colors.white : null,
-          borderRadius: BorderRadius.circular(14),
-          border: isFollowing
-              ? Border.all(color: AppColors.cardBorder, width: 1.4)
-              : null,
-          boxShadow: isFollowing
-              ? null
-              : [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 180),
-            child: Row(
-              key: ValueKey(isFollowing),
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isFollowing ? Icons.check_rounded : Icons.add_rounded,
-                  color: fg,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isFollowing ? 'Following' : 'Follow company',
-                  style: TextStyle(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return AnimatedSwitcher(
+      duration: AppMotion.fast,
+      child: SizedBox(
+        key: ValueKey(isFollowing),
+        width: double.infinity,
+        child: isFollowing
+            ? OutlinedButton.icon(
+                onPressed: onTap,
+                icon: const Icon(Icons.check_rounded, size: 20),
+                label: const Text('Following'),
+              )
+            : FilledButton.icon(
+                onPressed: onTap,
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Follow company'),
+              ),
       ),
     );
   }
 }
 
+/// 48×48 secondary icon button beside the primary action.
 class _SquareAction extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -1144,21 +944,14 @@ class _SquareAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.cardBorder, width: 1.4),
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          maximumSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 50,
-            height: 50,
-            child: Icon(icon, size: 21, color: AppColors.primaryDark),
-          ),
-        ),
+        child: Icon(icon, size: 20, color: AppColors.title),
       ),
     );
   }
@@ -1180,28 +973,21 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 19, color: AppColors.primary),
-        const SizedBox(width: 12),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 20, color: AppColors.muted),
+        ),
+        const SizedBox(width: AppSpacing.s12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 2),
+              Text(label, style: AppText.caption),
               Text(
                 value,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.35,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
+                style: AppText.body.copyWith(
+                  color: AppColors.title,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
@@ -1218,7 +1004,7 @@ class _BodyText extends StatelessWidget {
 
   const _BodyText(this.text, {this.maxLines});
 
-  static const style = TextStyle(color: _kBody, height: 1.6, fontSize: 14.5);
+  static const style = AppText.body;
 
   @override
   Widget build(BuildContext context) => Text(
@@ -1259,8 +1045,8 @@ class _ExpandableTextState extends State<_ExpandableText> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              duration: AppMotion.base,
+              curve: AppMotion.enter,
               alignment: Alignment.topCenter,
               child: _BodyText(
                 widget.text,
@@ -1268,28 +1054,30 @@ class _ExpandableTextState extends State<_ExpandableText> {
               ),
             ),
             if (overflows) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s4),
               GestureDetector(
                 onTap: () => setState(() => _expanded = !_expanded),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _expanded ? 'Show less' : 'Read more',
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _expanded ? 'Show less' : 'Read more',
+                        style: AppText.label.copyWith(
+                          color: AppColors.brand700,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                  ],
+                      Icon(
+                        _expanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: AppColors.brand700,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1300,6 +1088,7 @@ class _ExpandableTextState extends State<_ExpandableText> {
   }
 }
 
+/// The company's mission as a quiet quote block (no stripe, no gradient).
 class _MissionQuote extends StatelessWidget {
   final String text;
 
@@ -1309,35 +1098,22 @@ class _MissionQuote extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.accentLight,
-            AppColors.accentLight.withValues(alpha: 0.35),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        border: const Border(
-          left: BorderSide(color: AppColors.primary, width: 3),
-        ),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.format_quote_rounded,
-              size: 26, color: AppColors.primary),
-          const SizedBox(height: 4),
+              size: 24, color: AppColors.brand600),
+          const SizedBox(height: AppSpacing.s4),
           Text(
             text,
-            style: const TextStyle(
-              color: AppColors.primaryDark,
-              height: 1.6,
-              fontSize: 14.5,
+            style: AppText.body.copyWith(
+              color: AppColors.title,
               fontStyle: FontStyle.italic,
-              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -1346,6 +1122,7 @@ class _MissionQuote extends StatelessWidget {
   }
 }
 
+/// Neutral chip with an icon picked from the perk's wording.
 class _BenefitChip extends StatelessWidget {
   final String label;
 
@@ -1382,27 +1159,18 @@ class _BenefitChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF6FBF8),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_icon(label), size: 16, color: AppColors.primary),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primaryDark,
-              ),
-            ),
-          ),
+          Icon(_icon(label), size: 16, color: AppColors.brand700),
+          const SizedBox(width: AppSpacing.s8),
+          Flexible(child: Text(label, style: AppText.label)),
         ],
       ),
     );
@@ -1417,31 +1185,24 @@ class _AchievementRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            margin: const EdgeInsets.only(top: 1),
-            width: 22,
-            height: 22,
+            width: 6,
+            height: 6,
+            margin: const EdgeInsets.only(top: 8, left: 2),
             decoration: const BoxDecoration(
-              color: Color(0xFFFFF4D6),
+              color: AppColors.brand600,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.star_rounded,
-                size: 14, color: Color(0xFFD99A00)),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: AppColors.textDark,
-                height: 1.45,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
+              style: AppText.body.copyWith(color: AppColors.title),
             ),
           ),
         ],
@@ -1458,34 +1219,27 @@ class _MembershipChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _kCardBorder, width: 1.2),
+        color: AppColors.surface,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.verified_outlined,
-              size: 16, color: AppColors.primary),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
-              ),
-            ),
-          ),
+              size: 16, color: AppColors.brand700),
+          const SizedBox(width: AppSpacing.s8),
+          Flexible(child: Text(label, style: AppText.label)),
         ],
       ),
     );
   }
 }
 
+/// Secondary outlined pill that opens the company's site or social page.
 class _SocialButton extends StatelessWidget {
   final String label;
   final Widget icon;
@@ -1502,10 +1256,10 @@ class _SocialButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: _kCardBorder, width: 1.2),
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(color: AppColors.borderStrong),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1515,28 +1269,78 @@ class _SocialButton extends StatelessWidget {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
           }
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconTheme(
-                data: IconThemeData(size: 17, color: color),
-                child: icon,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconTheme(
+                  data: IconThemeData(size: 18, color: color),
+                  child: icon,
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.s8),
+                Text(
+                  label,
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Placeholder cards while the company profile loads.
+class _AboutSkeleton extends StatelessWidget {
+  const _AboutSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(List<Widget> rows) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+          child: _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: rows,
+            ),
+          ),
+        );
+    return Column(
+      children: [
+        card(const [
+          Row(children: [
+            SkeletonBox(width: 32, height: 32),
+            SizedBox(width: AppSpacing.s12),
+            SkeletonBox(width: 110, height: 16),
+          ]),
+          SizedBox(height: AppSpacing.s16),
+          SkeletonBox(width: 220, height: 12),
+          SizedBox(height: AppSpacing.s12),
+          SkeletonBox(width: 180, height: 12),
+          SizedBox(height: AppSpacing.s12),
+          SkeletonBox(width: 240, height: 12),
+        ]),
+        card(const [
+          Row(children: [
+            SkeletonBox(width: 32, height: 32),
+            SizedBox(width: AppSpacing.s12),
+            SkeletonBox(width: 80, height: 16),
+          ]),
+          SizedBox(height: AppSpacing.s16),
+          SkeletonBox(height: 12),
+          SizedBox(height: AppSpacing.s8),
+          SkeletonBox(height: 12),
+          SizedBox(height: AppSpacing.s8),
+          SkeletonBox(width: 200, height: 12),
+        ]),
+      ],
     );
   }
 }

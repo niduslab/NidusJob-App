@@ -137,7 +137,17 @@ ThemeData buildAppTheme() {
       fillColor: AppColors.surface,
       hintStyle: AppText.body.copyWith(color: AppColors.subtle),
       labelStyle: AppText.label.copyWith(color: AppColors.muted),
-      floatingLabelStyle: AppText.label.copyWith(color: AppColors.brand700),
+      // Floating label is teal only while the field is focused, red on
+      // error, otherwise muted (was always teal → every filled form
+      // looked "active").
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
+        final color = states.contains(WidgetState.error)
+            ? AppColors.errorText
+            : states.contains(WidgetState.focused)
+                ? AppColors.brand700
+                : AppColors.muted;
+        return AppText.label.copyWith(color: color);
+      }),
       helperStyle: AppText.caption,
       errorStyle: AppText.caption.copyWith(color: AppColors.errorText),
       prefixIconColor: AppColors.muted,

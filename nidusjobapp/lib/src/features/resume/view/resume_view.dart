@@ -5,6 +5,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/ats_report_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
@@ -12,30 +15,10 @@ import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dar
 import 'package:nidusjob_mobile/src/features/resume/view/ats_report_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-
-class _C {
-  static const brand = Color(0xFF2CB977);
-  static const brandLight = Color(0xFF1E5C44);
-  static const bg = Color(0xFFE8F7EE);
-  static const cardBorder = Color(0xFFD1E8DC);
-  static const textDark = Color(0xFF1A2B4A);
-  static const textMuted = Color(0xFF6B7280);
-  static const successLight = Color(0xFFDCFCE7);
-  static const successText = Color(0xFF15803D);
-  static const error = Color(0xFFEF4444);
-  static const errorDark = Color(0xFFDC2626);
-  static const errorSurface = Color(0xFFFEF2F2);
-  static const errorBorder = Color(0xFFFECACA);
-  static const warningText = Color(0xFF854D0E);
-  static const grey200 = Color(0xFFEEEEEE);
-  static const grey300 = Color(0xFFE0E0E0);
-  static const grey400 = Color(0xFFBDBDBD);
-  static const grey500 = Color(0xFF9E9E9E);
-  static const surface = Color(0xFFF4F6F9);
-}
 
 class ResumeView extends ConsumerWidget {
   const ResumeView({super.key});
@@ -48,60 +31,71 @@ class ResumeView extends ConsumerWidget {
     final state = ref.watch(resumeProvider);
     final resumes = state.asData?.value ?? [];
     final isLoading = state.isLoading;
+    final firstLoad = isLoading && !state.hasValue;
 
     return Scaffold(
-      backgroundColor: _C.surface,
+      backgroundColor: AppColors.canvas,
       appBar: AppHeader(
-        title: 'My Resumes',
+        title: 'My resumes',
         showBell: false,
         actions: [
-          if (isLoading)
+          if (isLoading && !firstLoad)
             const Padding(
-              padding: EdgeInsets.only(right: 8),
+              padding: EdgeInsets.only(right: AppSpacing.s16),
               child: Center(
                 child: SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                      color: _C.brand, strokeWidth: 2),
+                      color: AppColors.brand600, strokeWidth: 2),
                 ),
               ),
             ),
         ],
       ),
-      body: RefreshIndicator(
-        color: _C.brand,
-        onRefresh: () => ref.refresh(resumeProvider.future),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            const _AtsInfoBanner(),
-            const SizedBox(height: 14),
-            _SectionHeader(used: resumes.length, total: _maxSlots),
-            const SizedBox(height: 14),
-            ...List.generate(_maxSlots, (i) {
-              final slot = i + 1;
-              final resume = resumes
-                  .cast<ResumeModel?>()
-                  .firstWhere((r) => r?.slot == slot, orElse: () => null);
-              if (resume != null) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _ResumeCard(resume: resume),
-                );
-              }
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _EmptySlot(
-                  slot: slot,
-                  onUpload: () => _pickAndUpload(context, ref),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
+      body: state.hasError && !state.hasValue
+          ? AppErrorState(
+              message: "We couldn't load your resumes. Check your "
+                  'connection and try again.',
+              onRetry: () => ref.invalidate(resumeProvider),
+            )
+          : RefreshIndicator(
+              color: AppColors.brand950,
+              onRefresh: () => ref.refresh(resumeProvider.future),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+                    AppSpacing.s16,
+                    AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
+                children: [
+                  const _AtsInfoBanner(),
+                  const SizedBox(height: AppSpacing.s24),
+                  _SectionHeader(used: resumes.length, total: _maxSlots),
+                  const SizedBox(height: AppSpacing.s12),
+                  ...List.generate(_maxSlots, (i) {
+                    if (firstLoad) {
+                      return const Padding(
+                        padding: EdgeInsets.only(bottom: AppSpacing.s12),
+                        child: _ResumeCardSkeleton(),
+                      );
+                    }
+                    final slot = i + 1;
+                    final resume = resumes.cast<ResumeModel?>().firstWhere(
+                        (r) => r?.slot == slot,
+                        orElse: () => null);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+                      child: resume != null
+                          ? _ResumeCard(resume: resume)
+                          : _EmptySlot(
+                              slot: slot,
+                              onUpload: () => _pickAndUpload(context, ref),
+                            ),
+                    );
+                  }),
+                ],
+              ),
+            ),
     );
   }
 
@@ -143,7 +137,17 @@ class ResumeView extends ConsumerWidget {
   }
 }
 
-// ── ATS info banner ────────────────────────────────────────────────────────────
+// ── Shared card shell ─────────────────────────────────────────────────────────
+
+/// Design-system card: `surface` + border + `shadow-card`, `radius-lg`.
+BoxDecoration _cardDecoration() => BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: AppRadius.lgAll,
+      border: Border.all(color: AppColors.border),
+      boxShadow: AppShadows.card,
+    );
+
+// ── ATS info banner ───────────────────────────────────────────────────────────
 
 class _AtsInfoBanner extends StatelessWidget {
   const _AtsInfoBanner();
@@ -151,40 +155,39 @@ class _AtsInfoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 10, 13, 10),
-      decoration: BoxDecoration(
-        color: _C.bg,
-        border: Border.all(color: _C.cardBorder),
-        borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
             padding: EdgeInsets.only(top: 1),
-            child: Icon(Icons.info_outline_rounded, size: 16, color: _C.brand),
+            child: Icon(Icons.info_outline_rounded,
+                size: 18, color: AppColors.brand600),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
-            child: RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 11.5,
-                  height: 1.45,
-                  color: _C.brandLight,
-                ),
+            child: Text.rich(
+              TextSpan(
                 children: [
                   TextSpan(
                     text: 'ATS score',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: AppText.caption.copyWith(
+                      color: AppColors.title,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  TextSpan(
-                    text:
-                        ' reflects how well your resume matches job listings. '
-                        'Keep your primary CV above 75% for best results.',
+                  const TextSpan(
+                    text: ' shows how well software used by employers can '
+                        'read your resume. Keep your primary resume above '
+                        '75% for the best results.',
                   ),
                 ],
               ),
+              style: AppText.caption.copyWith(color: AppColors.body),
             ),
           ),
         ],
@@ -193,7 +196,7 @@ class _AtsInfoBanner extends StatelessWidget {
   }
 }
 
-// ── Section header ─────────────────────────────────────────────────────────────
+// ── Section header ────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
   final int used;
@@ -207,52 +210,36 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Text(
-              'Saved resumes',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: _C.textDark,
-              ),
-            ),
-            const SizedBox(width: 8),
+            Text('Saved resumes', style: AppText.title),
+            const SizedBox(width: AppSpacing.s8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-              decoration: BoxDecoration(
-                color: _C.bg,
-                border: Border.all(color: _C.cardBorder),
-                borderRadius: BorderRadius.circular(20),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s8, vertical: 2),
+              decoration: const BoxDecoration(
+                color: AppColors.sunken,
+                borderRadius: AppRadius.fullAll,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.layers_outlined,
-                      size: 12, color: _C.brandLight),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$used/$total used',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: _C.brandLight,
-                    ),
-                  ),
-                ],
+              child: Text(
+                '$used/$total used',
+                style: AppText.caption.copyWith(
+                  color: AppColors.body,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 3),
-        const Text(
-          'One resume can be set as primary for quick applications.',
-          style: TextStyle(fontSize: 12, height: 1.4, color: _C.textMuted),
+        const SizedBox(height: AppSpacing.s4),
+        Text(
+          'Set one resume as primary to apply in one tap.',
+          style: AppText.caption,
         ),
       ],
     );
   }
 }
 
-// ── Resume card ────────────────────────────────────────────────────────────────
+// ── Resume card ───────────────────────────────────────────────────────────────
 
 class _ResumeCard extends ConsumerStatefulWidget {
   final ResumeModel resume;
@@ -286,18 +273,12 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
     final r = widget.resume;
     final ext = r.fileExtension.toUpperCase();
     final isPdf = ext == 'PDF';
-    final dateStr = DateFormat('MMM d, yyyy').format(r.uploadedAt.toLocal());
+    final dateStr = DateFormat('d MMM y').format(r.uploadedAt.toLocal());
 
     return Container(
-      decoration: BoxDecoration(
-        color: r.isPrimary ? const Color(0xFFFDFFFE) : Colors.white,
-        border: Border.all(
-          color: r.isPrimary ? _C.brand : _C.cardBorder,
-          width: r.isPrimary ? 1.5 : 1,
-        ),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+      decoration: _cardDecoration(),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s8, AppSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -305,7 +286,7 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _FileIcon(isPdf: isPdf, label: ext.isEmpty ? 'FILE' : ext),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,88 +304,59 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
                         r.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _C.textDark,
-                        ),
+                        style: AppText.subtitle,
                       ),
                     const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(Icons.calendar_today_outlined,
-                            size: 11, color: _C.textMuted),
-                        const SizedBox(width: 3),
-                        Text(
-                          dateStr,
-                          style: const TextStyle(
-                              fontSize: 11, color: _C.textMuted),
-                        ),
-                      ],
-                    ),
-                    if (r.isPrimary) ...[
-                      const SizedBox(height: 5),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: _C.successLight,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.star_rounded,
-                                size: 11, color: _C.successText),
-                            SizedBox(width: 3),
-                            Text(
-                              'Primary',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: _C.successText,
-                              ),
-                            ),
-                          ],
-                        ),
+                    Text('Uploaded $dateStr', style: AppText.caption),
+                    if (r.isPrimary || r.atsScore != null) ...[
+                      const SizedBox(height: AppSpacing.s8),
+                      Wrap(
+                        spacing: AppSpacing.s8,
+                        runSpacing: AppSpacing.s8,
+                        children: [
+                          if (r.isPrimary) const _PrimaryChip(),
+                          if (r.atsScore != null)
+                            _AtsMatchBadge(score: r.atsScore!),
+                        ],
                       ),
                     ],
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _KebabMenu(
-                    isPrimary: r.isPrimary,
-                    sharing: _sharing,
-                    onSetPrimary: _setPrimary,
-                    onEditTitle: _startEditTitle,
-                    onDownload: _download,
-                    onShare: _share,
-                    onDelete: () => setState(() => _confirmingDelete = true),
-                  ),
-                  const SizedBox(height: 5),
-                  if (r.atsScore != null) _AtsMatchBadge(score: r.atsScore!),
-                ],
+              _KebabMenu(
+                isPrimary: r.isPrimary,
+                sharing: _sharing,
+                onSetPrimary: _setPrimary,
+                onEditTitle: _startEditTitle,
+                onDownload: _download,
+                onShare: _share,
+                onDelete: () => setState(() => _confirmingDelete = true),
               ),
             ],
           ),
-          const SizedBox(height: 11),
-          Container(height: 1, color: _C.grey200),
-          const SizedBox(height: 9),
-          _AtsSection(
-            resume: r,
-            scanning: ref.watch(atsScanningProvider).contains(r.id),
-            onScan: () => _scanAts(),
+          const SizedBox(height: AppSpacing.s12),
+          const Padding(
+            padding: EdgeInsets.only(right: AppSpacing.s8),
+            child: Divider(height: 1),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s8),
+            child: _AtsSection(
+              resume: r,
+              scanning: ref.watch(atsScanningProvider).contains(r.id),
+              onScan: () => _scanAts(),
+            ),
           ),
           if (_confirmingDelete) ...[
-            const SizedBox(height: 10),
-            _DeleteConfirmCard(
-              filename: r.displayName,
-              onCancel: () => setState(() => _confirmingDelete = false),
-              onConfirm: _delete,
+            const SizedBox(height: AppSpacing.s12),
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.s8),
+              child: _DeleteConfirmCard(
+                filename: r.displayName,
+                onCancel: () => setState(() => _confirmingDelete = false),
+                onConfirm: _delete,
+              ),
             ),
           ],
         ],
@@ -512,42 +464,28 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
   }
 }
 
-// ── File icon ──────────────────────────────────────────────────────────────────
-
-class _FileIcon extends StatelessWidget {
-  final bool isPdf;
-  final String label;
-  const _FileIcon({required this.isPdf, required this.label});
+/// "Primary" — the selected resume (selected fill, never a coloured border).
+class _PrimaryChip extends StatelessWidget {
+  const _PrimaryChip();
 
   @override
   Widget build(BuildContext context) {
-    final bg = isPdf ? const Color(0xFFFEF2F2) : const Color(0xFFEFF6FF);
-    final border = isPdf ? const Color(0xFFFECACA) : const Color(0xFFBFDBFE);
-    final fg = isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB);
     return Container(
-      width: 40,
-      height: 46,
-      decoration: BoxDecoration(
-        color: bg,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: 2),
+      decoration: const BoxDecoration(
+        color: AppColors.brand50,
+        borderRadius: AppRadius.smAll,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            isPdf ? Icons.picture_as_pdf_rounded : Icons.description_rounded,
-            size: 20,
-            color: fg,
-          ),
-          const SizedBox(height: 1),
+          const Icon(Icons.star_rounded, size: 14, color: AppColors.brand950),
+          const SizedBox(width: AppSpacing.s4),
           Text(
-            label,
-            style: TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: fg,
+            'Primary',
+            style: AppText.caption.copyWith(
+              color: AppColors.brand950,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -556,7 +494,44 @@ class _FileIcon extends StatelessWidget {
   }
 }
 
-// ── Kebab menu ─────────────────────────────────────────────────────────────────
+// ── File icon ─────────────────────────────────────────────────────────────────
+
+/// File-type tile: `sunken` with the document icon and its extension.
+class _FileIcon extends StatelessWidget {
+  final bool isPdf;
+  final String label;
+  const _FileIcon({required this.isPdf, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 52,
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            isPdf ? Icons.picture_as_pdf_outlined : Icons.description_outlined,
+            size: 22,
+            color: AppColors.brand950,
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label,
+                style: AppText.micro.copyWith(color: AppColors.body)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Kebab menu ────────────────────────────────────────────────────────────────
 
 enum _MenuAction { setPrimary, editTitle, download, share, delete }
 
@@ -583,13 +558,12 @@ class _KebabMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<_MenuAction>(
       tooltip: 'Options',
-      offset: const Offset(0, 36),
+      offset: const Offset(0, 40),
       padding: EdgeInsets.zero,
-      color: Colors.white,
-      elevation: 8,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: _C.cardBorder),
+      icon: const Icon(Icons.more_vert_rounded, size: 22, color: AppColors.muted),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(40, 40),
+        maximumSize: const Size(40, 40),
       ),
       onSelected: (a) {
         switch (a) {
@@ -622,22 +596,11 @@ class _KebabMenu extends StatelessWidget {
         _menuRow(_MenuAction.download, Icons.download_rounded, 'Download'),
         _menuRow(_MenuAction.share, Icons.share_outlined,
             sharing ? 'Sharing…' : 'Share'),
-        const PopupMenuDivider(height: 6),
+        const PopupMenuDivider(height: AppSpacing.s8),
         _menuRow(_MenuAction.delete, Icons.delete_outline_rounded,
             'Delete resume',
             danger: true),
       ],
-      child: Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(
-          border: Border.all(color: _C.grey300),
-          borderRadius: BorderRadius.circular(8),
-          color: Colors.white,
-        ),
-        child: const Icon(Icons.more_vert_rounded,
-            size: 16, color: Color(0xFF757575)),
-      ),
     );
   }
 
@@ -649,35 +612,28 @@ class _KebabMenu extends StatelessWidget {
     bool disabled = false,
   }) {
     final color = disabled
-        ? _C.grey400
-        : (danger ? _C.errorDark : _C.textDark);
+        ? AppColors.subtle
+        : (danger ? AppColors.errorText : AppColors.title);
     final iconColor = disabled
-        ? _C.grey300
-        : (danger ? _C.error : _C.textMuted);
+        ? AppColors.subtle
+        : (danger ? AppColors.errorText : AppColors.muted);
     return PopupMenuItem<_MenuAction>(
       value: value,
       enabled: !disabled,
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: iconColor),
-          const SizedBox(width: 9),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: color,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+          Icon(icon, size: 20, color: iconColor),
+          const SizedBox(width: AppSpacing.s12),
+          Text(label, style: AppText.label.copyWith(color: color)),
         ],
       ),
     );
   }
 }
 
-// ── ATS match badge ────────────────────────────────────────────────────────────
+// ── ATS match badge ───────────────────────────────────────────────────────────
 
 class _AtsMatchBadge extends StatelessWidget {
   final int score;
@@ -685,26 +641,22 @@ class _AtsMatchBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, label) = _atsBadgeStyle(score);
+    final g = atsGrade(score.toDouble());
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: 2),
+      decoration: BoxDecoration(color: g.soft, borderRadius: AppRadius.smAll),
       child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
+        'ATS ${g.label.toLowerCase()}',
+        style: AppText.caption.copyWith(
+          color: g.color,
           fontWeight: FontWeight.w600,
-          color: fg,
         ),
       ),
     );
   }
 }
 
-// ── ATS section (scanning / unreadable / scored / not scored) ──────────────────
+// ── ATS section (scanning / unreadable / scored / not scored) ─────────────────
 
 class _AtsSection extends ConsumerWidget {
   final ResumeModel resume;
@@ -721,38 +673,48 @@ class _AtsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final r = resume;
     if (scanning) {
-      return const Row(
+      return Row(
         children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: _C.brand),
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+                strokeWidth: 2, color: AppColors.brand600),
           ),
-          SizedBox(width: 10),
-          Text(
-            'Checking ATS score… reading it like an ATS would',
-            style: TextStyle(fontSize: 11.5, color: _C.textMuted),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Text(
+              'Checking your ATS score… reading it the way an ATS would.',
+              style: AppText.caption,
+            ),
           ),
         ],
       );
     }
     if (r.atsUnreadable) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.warning_amber_rounded,
-              size: 16, color: _C.warningText),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              r.atsStatus == 'unsupported'
-                  ? 'File type not supported for ATS checks. Upload a PDF or DOCX.'
-                  : "We couldn't read this file — if we can't, an employer's "
-                      'ATS probably can\'t either. Try a text-based PDF.',
-              style: const TextStyle(fontSize: 11.5, color: _C.warningText),
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.s12),
+        decoration: const BoxDecoration(
+          color: AppColors.warningSoft,
+          borderRadius: AppRadius.smAll,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.warning_amber_rounded,
+                size: 18, color: AppColors.warningText),
+            const SizedBox(width: AppSpacing.s8),
+            Expanded(
+              child: Text(
+                r.atsStatus == 'unsupported'
+                    ? 'File type not supported for ATS checks. Upload a PDF or DOCX.'
+                    : "We couldn't read this file — if we can't, an employer's "
+                        'ATS probably can\'t either. Try a text-based PDF.',
+                style: AppText.caption.copyWith(color: AppColors.warningText),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     final score = r.atsScore;
@@ -761,12 +723,11 @@ class _AtsSection extends ConsumerWidget {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           onPressed: onScan,
-          icon: const Icon(Icons.radar_rounded, size: 16),
+          icon: const Icon(Icons.radar_rounded, size: 18),
           label: const Text('Check ATS score'),
           style: TextButton.styleFrom(
-            foregroundColor: _C.brand,
-            padding: EdgeInsets.zero,
-            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+            minimumSize: const Size(0, 40),
           ),
         ),
       );
@@ -787,11 +748,17 @@ class _AtsSection extends ConsumerWidget {
                     .scanAts(r.id, force: true),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: _C.brand,
-                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+                minimumSize: const Size(0, 40),
               ),
-              child: const Text('View full report →',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('View full report'),
+                  SizedBox(width: AppSpacing.s4),
+                  Icon(Icons.arrow_forward_rounded, size: 18),
+                ],
+              ),
             ),
           ),
       ],
@@ -799,7 +766,7 @@ class _AtsSection extends ConsumerWidget {
   }
 }
 
-// ── ATS bar ────────────────────────────────────────────────────────────────────
+// ── ATS bar ───────────────────────────────────────────────────────────────────
 
 class _AtsBar extends StatefulWidget {
   final int score;
@@ -822,68 +789,54 @@ class _AtsBarState extends State<_AtsBar> {
 
   @override
   Widget build(BuildContext context) {
-    final fill = _atsFillGradient(widget.score);
+    final grade = atsGrade(widget.score.toDouble());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(
-              child: Text(
-                'ATS match score',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: _C.textMuted,
-                ),
-              ),
-            ),
+            Expanded(child: Text('ATS match score', style: AppText.caption)),
             Text(
               '${widget.score}%',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _C.textDark,
+              style: AppText.label.copyWith(
+                color: AppColors.title,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.s4),
         Container(
           height: 6,
-          decoration: BoxDecoration(
-            color: _C.grey200,
-            borderRadius: BorderRadius.circular(10),
+          decoration: const BoxDecoration(
+            color: AppColors.sunken,
+            borderRadius: AppRadius.fullAll,
           ),
           clipBehavior: Clip.hardEdge,
-          child: Stack(
-            children: [
-              AnimatedFractionallySizedBox(
-                duration: const Duration(milliseconds: 500),
-                curve: Curves.easeOutCubic,
-                widthFactor: _animatedWidth.clamp(0.0, 1.0),
-                heightFactor: 1.0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: fill,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: AnimatedFractionallySizedBox(
+              duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.slow,
+              curve: AppMotion.enter,
+              widthFactor: _animatedWidth.clamp(0.0, 1.0),
+              heightFactor: 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: grade.color,
+                  borderRadius: AppRadius.fullAll,
                 ),
               ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          _atsDescription(widget.score),
-          style: const TextStyle(fontSize: 10, color: _C.textMuted),
-        ),
+        const SizedBox(height: AppSpacing.s4),
+        Text(_atsDescription(widget.score), style: AppText.caption),
       ],
     );
   }
 }
 
-// ── Delete confirmation card (inline) ──────────────────────────────────────────
+// ── Delete confirmation card (inline) ─────────────────────────────────────────
 
 class _DeleteConfirmCard extends StatelessWidget {
   final String filename;
@@ -899,24 +852,18 @@ class _DeleteConfirmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: _C.errorSurface,
-        border: Border.all(color: _C.errorBorder),
-        borderRadius: BorderRadius.circular(10),
+      decoration: const BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: AppRadius.mdAll,
       ),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+      padding: const EdgeInsets.all(AppSpacing.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.5,
-                color: _C.errorDark,
-              ),
+          Text.rich(
+            TextSpan(
               children: [
-                const TextSpan(text: 'Remove '),
+                const TextSpan(text: 'Delete '),
                 TextSpan(
                   text: filename,
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -924,51 +871,29 @@ class _DeleteConfirmCard extends StatelessWidget {
                 const TextSpan(text: '? This cannot be undone.'),
               ],
             ),
+            style: AppText.label.copyWith(color: AppColors.errorText),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: AppSpacing.s12),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: onCancel,
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _C.textDark,
-                    side: const BorderSide(color: _C.grey300),
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+                      minimumSize: const Size(0, 40)),
+                  child: const Text('Cancel'),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.s8),
               Expanded(
-                child: ElevatedButton(
+                child: FilledButton(
                   onPressed: onConfirm,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _C.error,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.error,
+                    foregroundColor: AppColors.surface,
+                    minimumSize: const Size(0, 40),
                   ),
-                  child: const Text(
-                    'Delete',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  child: const Text('Delete'),
                 ),
               ),
             ],
@@ -979,7 +904,7 @@ class _DeleteConfirmCard extends StatelessWidget {
   }
 }
 
-// ── Empty slot ─────────────────────────────────────────────────────────────────
+// ── Empty slot ────────────────────────────────────────────────────────────────
 
 class _EmptySlot extends StatelessWidget {
   final int slot;
@@ -989,60 +914,84 @@ class _EmptySlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onUpload,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 20, 14, 20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: _C.cardBorder,
-            width: 1.5,
-            style: BorderStyle.solid,
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadius.lgAll,
+        side: BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onUpload,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: AppSpacing.s24),
+          child: Column(
+            children: [
+              Text(
+                'SLOT $slot',
+                style: AppText.micro.copyWith(letterSpacing: 0.6),
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.sunken,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.upload_file_rounded,
+                    size: 22, color: AppColors.brand950),
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Text(
+                'Upload resume',
+                style: AppText.label.copyWith(
+                  color: AppColors.brand700,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text('PDF, DOC or DOCX · up to 5 MB', style: AppText.caption),
+            ],
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              'SLOT $slot',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                letterSpacing: 0.3,
-                color: _C.grey500,
+      ),
+    );
+  }
+}
+
+/// Skeleton shaped like a resume card (first load only).
+class _ResumeCardSkeleton extends StatelessWidget {
+  const _ResumeCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: _cardDecoration(),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SkeletonBox(width: 44, height: 52),
+              SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 170, height: 14),
+                    SizedBox(height: AppSpacing.s8),
+                    SkeletonBox(width: 110, height: 12),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: _C.bg,
-                shape: BoxShape.circle,
-                border: Border.all(color: _C.cardBorder, width: 1.5),
-              ),
-              child: const Icon(Icons.add_rounded,
-                  size: 18, color: _C.brand),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Add resume',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: _C.brand,
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'PDF, DOC, DOCX · Max 5 MB',
-              style: TextStyle(fontSize: 11, color: _C.textMuted),
-            ),
-          ],
-        ),
+            ],
+          ),
+          SizedBox(height: AppSpacing.s16),
+          SkeletonBox(height: 6),
+        ],
       ),
     );
   }
@@ -1065,60 +1014,60 @@ class _TitleEditRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const border = OutlineInputBorder(
+      borderRadius: AppRadius.smAll,
+      borderSide: BorderSide(color: AppColors.borderStrong),
+    );
     return Row(
       children: [
         Expanded(
-          child: SizedBox(
-            height: 30,
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => onSave(),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: _C.textDark,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: _C.grey300),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: _C.grey300),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: _C.brand, width: 1.5),
-                ),
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => onSave(),
+            style: AppText.label.copyWith(
+              color: AppColors.title,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: const InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: AppColors.surface,
+              contentPadding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s8, vertical: 10),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: AppRadius.smAll,
+                borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: AppSpacing.s4),
         saving
             ? const SizedBox(
-                width: 26,
-                height: 26,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: _C.brand),
+                width: 40,
+                height: 40,
+                child: Padding(
+                  padding: EdgeInsets.all(11),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: AppColors.brand600),
+                ),
               )
             : _iconBtn(
                 icon: Icons.check_rounded,
-                bg: _C.brand,
-                fg: Colors.white,
+                tooltip: 'Save title',
+                bg: AppColors.brand950,
+                fg: AppColors.surface,
                 onTap: onSave,
               ),
-        const SizedBox(width: 4),
         _iconBtn(
           icon: Icons.close_rounded,
-          bg: _C.grey200,
-          fg: _C.textMuted,
+          tooltip: 'Cancel',
+          bg: AppColors.sunken,
+          fg: AppColors.body,
           onTap: onCancel,
         ),
       ],
@@ -1127,38 +1076,35 @@ class _TitleEditRow extends StatelessWidget {
 
   static Widget _iconBtn({
     required IconData icon,
+    required String tooltip,
     required Color bg,
     required Color fg,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
+    // 32px visual square inside a 40px hit area.
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 20,
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: bg, borderRadius: AppRadius.smAll),
+              child: Icon(icon, size: 18, color: fg),
+            ),
+          ),
         ),
-        child: Icon(icon, size: 14, color: fg),
       ),
     );
   }
 }
 
-// ── ATS helpers ────────────────────────────────────────────────────────────────
-
-// Same grade bands as the backend scorer and the web (see atsGrade).
-(Color, Color, String) _atsBadgeStyle(int s) {
-  final g = atsGrade(s.toDouble());
-  return (g.soft, g.color, g.label);
-}
-
-LinearGradient _atsFillGradient(int s) {
-  final c = atsGrade(s.toDouble()).color;
-  return LinearGradient(colors: [c, c.withValues(alpha: 0.75)]);
-}
+// ── ATS helpers ───────────────────────────────────────────────────────────────
 
 String _atsDescription(int s) => switch (atsGrade(s.toDouble()).label) {
       'Excellent' => 'ATS will read this cleanly. Strong, measurable results.',
@@ -1167,7 +1113,7 @@ String _atsDescription(int s) => switch (atsGrade(s.toDouble()).label) {
       _ => 'Important info is hard for an ATS to find — see the fixes.',
     };
 
-// ── SnackBar helpers ───────────────────────────────────────────────────────────
+// ── SnackBar helpers ──────────────────────────────────────────────────────────
 
 // Thin wrappers over the app-wide helper (utils/snack_utils.dart).
 void _showSuccess(BuildContext context, String msg) =>
