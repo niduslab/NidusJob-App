@@ -5,7 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
@@ -197,13 +198,14 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     final unreadNotifs = ref.watch(notificationUnreadProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: AppHeader(
         title: 'Job Detail',
         actions: [
           IconButton(
-            icon: const Icon(Icons.share_outlined,
-                size: 22, color: AppColors.black87),
+            tooltip: 'Share',
+            icon: const Icon(Icons.ios_share_rounded,
+                size: 22, color: AppColors.title),
             onPressed: () {
               final job = _detailJob ?? widget.job;
               final slug = job.jobSlug ?? job.id;
@@ -219,7 +221,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                 clipBehavior: Clip.none,
                 children: [
                   const Icon(Icons.notifications_none_rounded,
-                      size: 22, color: AppColors.black87),
+                      size: 22, color: AppColors.title),
                   if (unreadNotifs > 0)
                     Positioned(
                       top: 0,
@@ -230,7 +232,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         decoration: BoxDecoration(
                           color: AppColors.error,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.5),
+                          border: Border.all(color: AppColors.surface, width: 1.5),
                         ),
                       ),
                     ),
@@ -239,16 +241,17 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             ),
           ),
           IconButton(
+            tooltip: isSaved ? 'Saved' : 'Save job',
             icon: Icon(
-              isSaved ? Icons.bookmark : Icons.bookmark_border,
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
               size: 22,
-              color: isSaved ? AppColors.primaryDark : AppColors.black87,
+              color: isSaved ? AppColors.brand950 : AppColors.title,
             ),
             onPressed: () => _onToggleSave(liveFromList.id),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert,
-                size: 22, color: AppColors.black87),
+            icon: const Icon(Icons.more_vert_rounded,
+                size: 22, color: AppColors.title),
             onSelected: (value) {
               if (value == 'report') _showReportSheet(context);
             },
@@ -257,10 +260,11 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                 value: 'report',
                 child: Row(
                   children: [
-                    Icon(Icons.flag_outlined, size: 18, color: Colors.red),
+                    Icon(Icons.flag_outlined,
+                        size: 18, color: AppColors.errorText),
                     SizedBox(width: 8),
-                    Text('Report Job',
-                        style: TextStyle(color: Colors.red)),
+                    Text('Report job',
+                        style: TextStyle(color: AppColors.errorText)),
                   ],
                 ),
               ),
@@ -277,11 +281,12 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                   LinearProgressIndicator(
                     minHeight: 2,
                     backgroundColor: Colors.transparent,
-                    color: AppColors.primary.withValues(alpha: 0.5),
+                    color: AppColors.brand600,
                   ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                    padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -289,12 +294,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         _CategoryChip(category: j.categoryName!),
                         const SizedBox(height: 12),
                       ],
-                      Text(j.title,
-                          style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w600,
-                              height: 1.2,
-                              color: AppColors.black87)),
+                      Text(j.title, style: AppText.headline),
                       const SizedBox(height: 16),
                       _buildCompanyRow(j, logoUrl),
                       const SizedBox(height: 16),
@@ -351,17 +351,13 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                       ),
                       if (j.skills.isNotEmpty) ...[
                         const SizedBox(height: 32),
-                        const Text('Required Skills',
-                            style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w600)),
+                        const Text('Required skills', style: AppText.title),
                         const SizedBox(height: 12),
                         _buildSkillsSection(j.skills),
                       ],
                       if (j.educationFields.isNotEmpty) ...[
                         const SizedBox(height: 24),
-                        const Text('Education Requirements',
-                            style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w600)),
+                        const Text('Education requirements', style: AppText.title),
                         const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
@@ -374,9 +370,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                       if (j.description.isNotEmpty ||
                           j.rawDescription != null) ...[
                         const SizedBox(height: 32),
-                        const Text('Job Description',
-                            style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w600)),
+                        const Text('Job description', style: AppText.title),
                         const SizedBox(height: 12),
                         _HtmlDescriptionWidget(
                           rawHtml: j.rawDescription,
@@ -391,10 +385,11 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           // Apply bar — full width, pinned under the content (was a floating
           // pill that covered cards).
           Container(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.grey200)),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
             ),
             child: _ApplyButton(
               isApplied: j.isApplied,
@@ -434,10 +429,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         ),
                         TextButton(
                           onPressed: () => Navigator.of(ctx).pop(true),
-                          child: Text(
-                            'Continue',
-                            style: TextStyle(color: AppColors.primaryDark),
-                          ),
+                          child: const Text('Continue'),
                         ),
                       ],
                     ),
@@ -526,11 +518,15 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       child: Row(
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-                color: AppColors.grey100, shape: BoxShape.circle),
-            child: ClipOval(
+              color: AppColors.sunken,
+              borderRadius: AppRadius.smAll,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ClipRRect(
+              borderRadius: AppRadius.smAll,
               child: logoUrl != null
                   ? Image.network(logoUrl,
                       fit: BoxFit.cover,
@@ -544,23 +540,18 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(j.company,
-                    style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5)),
+                    style: AppText.label.copyWith(
+                        color: AppColors.title, fontWeight: FontWeight.w600)),
                 if (j.location.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(j.location,
-                      style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.grey600,
-                          height: 1.25)),
+                  Text(j.location, style: AppText.caption),
                 ],
               ],
             ),
           ),
           if (canNavigate)
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.grey400),
+            const Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppColors.muted),
         ],
       ),
     );
@@ -569,9 +560,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
   Widget _logoFallback(String company) => Center(
         child: Text(
             company.isNotEmpty ? company[0].toUpperCase() : '?',
-            style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryDark)),
+            style: AppText.subtitle.copyWith(color: AppColors.brand950)),
       );
 
   Widget _buildMetaRow(JobModel j) {
@@ -584,14 +573,11 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       runSpacing: 4,
       children: parts
           .expand((p) => [
-                Text(p,
-                    style: TextStyle(
-                        fontSize: 14, color: AppColors.grey600)),
+                Text(p, style: AppText.body.copyWith(color: AppColors.muted)),
                 if (p != parts.last)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(Icons.circle,
-                        size: 4, color: AppColors.grey400),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+                    child: Icon(Icons.circle, size: 4, color: AppColors.subtle),
                   ),
               ])
           .toList(),
@@ -608,22 +594,18 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
         .difference(DateTime(now.year, now.month, now.day))
         .inDays;
     final (String label, Color fg, Color bg) = days < 0
-        ? ('Expired', Colors.red.shade700, Colors.red.shade50)
+        ? ('Expired', AppColors.errorText, AppColors.errorSoft)
         : days == 0
-            ? ('Last day', Colors.orange.shade800, Colors.orange.shade50)
-            : ('${days}d left', Colors.orange.shade800, Colors.orange.shade50);
+            ? ('Last day', AppColors.warningText, AppColors.warningSoft)
+            : ('${days}d left', AppColors.warningText, AppColors.warningSoft);
     return _InfoRow(
       icon: Icons.calendar_today_outlined,
       text: 'Deadline: $dateStr',
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(8),
-        ),
+        decoration: BoxDecoration(color: bg, borderRadius: AppRadius.smAll),
         child: Text(label,
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+            style: AppText.micro.copyWith(color: fg, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -650,7 +632,8 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           ),
         if (hasSalary) ...[
           if (hasCount) const SizedBox(height: 10),
-          Text(j.salaryDisplay, style: AppTextStyles.subtitle),
+          Text(j.salaryDisplay,
+              style: AppText.subtitle.copyWith(color: AppColors.brand950)),
         ],
       ],
     );
@@ -677,10 +660,8 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               _skillsExpanded
                   ? 'See less'
                   : 'See ${skills.length - _skillsMax} more',
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary),
+              style: AppText.label.copyWith(
+                  color: AppColors.brand700, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -718,12 +699,9 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: AppColors.grey500),
+        Icon(icon, size: 18, color: AppColors.muted),
         const SizedBox(width: 10),
-        Flexible(
-          child: Text(text,
-              style: TextStyle(fontSize: 14, color: AppColors.grey700)),
-        ),
+        Flexible(child: Text(text, style: AppText.body)),
         if (trailing != null) ...[const SizedBox(width: 8), trailing!],
       ],
     );
@@ -739,16 +717,14 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: const BoxDecoration(
+        color: AppColors.brand50,
+        borderRadius: AppRadius.smAll,
       ),
       child: Text(category,
-          style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary)),
+          style: AppText.label.copyWith(
+              color: AppColors.brand950, fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -762,17 +738,13 @@ class _EduChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.grey300),
+        color: AppColors.surface,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: AppColors.borderStrong),
       ),
-      child: Text(field,
-          style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppColors.grey700)),
+      child: Text(field, style: AppText.label),
     );
   }
 }
@@ -798,73 +770,55 @@ class _ApplyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
     final IconData icon;
     final String label;
 
     if (isApplied) {
-      bg = const Color(0xFFD0D5DD);
       icon = Icons.check_rounded;
       label = 'Applied';
     } else if (!isAccepting) {
-      bg = AppColors.grey400;
       icon = Icons.block_outlined;
       label = 'Closed';
     } else if (isExternal && isEmailApply) {
-      bg = AppColors.primaryDark;
       icon = Icons.mail_outline_rounded;
-      label = 'Apply via Email';
+      label = 'Apply via email';
     } else if (isExternal) {
-      bg = AppColors.primaryDark;
       icon = Icons.open_in_new_rounded;
-      label = 'Apply Externally';
+      label = 'Apply on company site';
     } else {
-      bg = AppColors.primaryDark;
       icon = Icons.arrow_forward_rounded;
-      label = 'Apply Now';
+      label = 'Apply now';
     }
 
     final disabled = isApplied || !isAccepting || loading;
 
-    return GestureDetector(
-      onTap: disabled ? null : onApply,
-      child: Container(
-        width: double.infinity,
-        height: 52,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        onPressed: disabled ? null : onApply,
+        style: FilledButton.styleFrom(
+          // "Applied" reads as a success state, not a greyed-out error.
+          disabledBackgroundColor:
+              isApplied ? AppColors.mint50 : AppColors.sunken,
+          disabledForegroundColor:
+              isApplied ? AppColors.successText : AppColors.muted,
         ),
         child: loading
             ? const SizedBox(
-                width: 72,
-                child: Center(
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  ),
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.surface,
                 ),
               )
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isApplied
-                              ? const Color(0xFF6B7280)
-                              : Colors.white,
-                          letterSpacing: 0.3)),
-                  const SizedBox(width: 8),
-                  Icon(icon,
-                      color: isApplied ? const Color(0xFF6B7280) : Colors.white,
-                      size: 20),
+                  Text(label),
+                  const SizedBox(width: AppSpacing.s8),
+                  Icon(icon, size: 20),
                 ],
               ),
       ),
@@ -1063,7 +1017,7 @@ class _KeyInsightsCard extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF16A34A))),
+                              color: AppColors.successText)),
                     ),
                   ],
                   const Spacer(),
@@ -1248,7 +1202,7 @@ class _KeyInsightsCard extends StatelessWidget {
           icon: Icons.visibility_outlined,
           label: 'Profile Viewed',
           trailing: yi.profileViewed
-              ? const _SmallBadge('Yes', Color(0xFF16A34A), AppColors.successLight)
+              ? const _SmallBadge('Yes', AppColors.successText, AppColors.mint50)
               : const _SmallBadge('Not yet', AppColors.grey600, AppColors.grey100),
         ),
         _InsightTile(
@@ -1361,12 +1315,12 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg, label) = switch (status.toLowerCase()) {
-      'shortlisted' => (AppColors.successLight, const Color(0xFF16A34A), 'Shortlisted'),
+      'shortlisted' => (AppColors.mint50, AppColors.successText, 'Shortlisted'),
       'rejected' => (AppColors.errorSurface, AppColors.errorDark, 'Rejected'),
-      'interview_scheduled' => (const Color(0xFFDBEAFE), const Color(0xFF2563EB), 'Interview Scheduled'),
-      'hired' => (const Color(0xFFEDE9FE), const Color(0xFF7C3AED), 'Hired'),
-      'under_review' => (const Color(0xFFDBEAFE), const Color(0xFF2563EB), 'Under Review'),
-      'withdrawn' => (const Color(0xFFFFF7ED), const Color(0xFFD97706), 'Withdrawn'),
+      'interview_scheduled' => (AppColors.brand50, AppColors.brand950, 'Interview scheduled'),
+      'hired' => (AppColors.mint50, AppColors.successText, 'Hired'),
+      'under_review' => (AppColors.sunken, AppColors.body, 'Under review'),
+      'withdrawn' => (AppColors.warningSoft, AppColors.warningText, 'Withdrawn'),
       _ => (AppColors.grey100, AppColors.grey600, 'Submitted'),
     };
     return _SmallBadge(label, fg, bg);
@@ -1447,7 +1401,7 @@ class _ComparisonBars extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: delta >= 0
-                          ? const Color(0xFF16A34A)
+                          ? AppColors.success
                           : AppColors.errorDark)),
             ),
           ],
@@ -1480,7 +1434,7 @@ class _ComparisonBars extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: r.isPrimary
                                 ? AppColors.primaryDark
-                                : const Color(0xFF9CA3AF),
+                                : AppColors.subtle,
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -1542,7 +1496,7 @@ class _ApplicantCountChart extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF374151))),
+                          color: AppColors.body)),
                 const SizedBox(height: 2),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1585,11 +1539,11 @@ class _CompetitionBadge extends StatelessWidget {
         label = 'High';
       case 'low':
         bg = AppColors.successLight;
-        fg = const Color(0xFF16A34A);
+        fg = AppColors.successText;
         label = 'Low';
       default:
-        bg = const Color(0xFFFFF7ED);
-        fg = const Color(0xFFD97706);
+        bg = AppColors.warningSoft;
+        fg = AppColors.warningText;
         label = 'Medium';
     }
     return Container(
@@ -1835,8 +1789,8 @@ class _MatchAnalysisCard extends StatelessWidget {
             runSpacing: 6,
             children: a.strengths
                 .map((s) => _AnalysisChip(
-                    text: s, color: const Color(0xFFDCFCE7),
-                    textColor: const Color(0xFF15803D)))
+                    text: s, color: AppColors.mint50,
+                    textColor: AppColors.successText))
                 .toList(),
           ),
         ],
@@ -1851,8 +1805,8 @@ class _MatchAnalysisCard extends StatelessWidget {
             runSpacing: 6,
             children: a.missingSkills
                 .map((s) => _AnalysisChip(
-                    text: s, color: const Color(0xFFFEE2E2),
-                    textColor: const Color(0xFFDC2626)))
+                    text: s, color: AppColors.errorSoft,
+                    textColor: AppColors.errorText))
                 .toList(),
           ),
         ],
@@ -1916,9 +1870,9 @@ class _MatchAnalysisCard extends StatelessWidget {
 
   static Color _matchLevelColor(String level) =>
       switch (level.toUpperCase()) {
-        'EXCELLENT' => const Color(0xFF16A34A),
+        'EXCELLENT' => AppColors.successText,
         'GOOD' => AppColors.primaryDark,
-        'PARTIAL' => const Color(0xFFD97706),
+        'PARTIAL' => AppColors.warningText,
         'LOW' => AppColors.error,
         _ => AppColors.grey600,
       };
@@ -2032,7 +1986,7 @@ class _HtmlDescriptionWidget extends StatelessWidget {
   static const _bodyStyle = TextStyle(
     fontSize: 15,
     height: 1.7,
-    color: Color(0xFF374151),
+    color: AppColors.body,
   );
 
   // These sections duplicate the skills chips / meta row — skip them.

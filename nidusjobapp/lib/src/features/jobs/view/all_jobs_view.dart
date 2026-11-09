@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/all_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
@@ -10,6 +12,7 @@ import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class AllJobsView extends ConsumerStatefulWidget {
@@ -24,6 +27,7 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
     with SearchDebounceMixin {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+  final _stagger = FirstLoadStagger();
 
   @override
   void initState() {
@@ -75,15 +79,19 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
     final state = ref.watch(allJobsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
+      backgroundColor: AppColors.canvas,
       extendBody: true,
       appBar: SearchAppHeader(
         title: 'All Jobs',
         hintText: 'Search jobs, companies…',
         controller: _searchController,
-        onChanged: _onSearchChanged,
+        onChanged: (v) {
+          _stagger.reset();
+          _onSearchChanged(v);
+        },
         onClear: () {
           _searchController.clear();
+          _stagger.reset();
           ref.read(allJobsProvider.notifier).setSearch('');
         },
       ),
@@ -93,53 +101,33 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
           children: [
             // ── Work-mode filter ───────────────────────────────────
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
               child: Row(
                 children: [
                   for (final (value, label, icon) in const [
                     (null, 'All jobs', Icons.work_outline_rounded),
                     ('remote', 'Remote only', Icons.public_rounded),
                   ]) ...[
-                    ChoiceChip(
-                      avatar: Icon(
-                        icon,
-                        size: 16,
-                        color: state.filter == value
-                            ? Colors.white
-                            : AppColors.grey600,
-                      ),
-                      label: Text(label),
+                    _FilterChip(
+                      label: label,
+                      icon: icon,
                       selected: state.filter == value,
-                      onSelected: (_) => ref
-                          .read(allJobsProvider.notifier)
-                          .setFilter(value),
-                      showCheckmark: false,
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: state.filter == value
-                            ? Colors.white
-                            : AppColors.grey600,
-                      ),
-                      selectedColor: AppColors.primaryDark,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: state.filter == value
-                            ? AppColors.primaryDark
-                            : AppColors.grey200,
-                      ),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20)),
+                      onTap: () {
+                        _stagger.reset();
+                        ref.read(allJobsProvider.notifier).setFilter(value);
+                      },
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.s8),
                   ],
                 ],
               ),
             ),
-            // ── Result count strip ─────────────────────────────────
+            // ── Result count ───────────────────────────────────────
             if (!state.isLoading && state.error == null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -147,7 +135,7 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
                         ? '${state.items.length}${state.hasMore ? '+' : ''} '
                             '${state.filter == 'remote' ? 'remote ' : ''}jobs available'
                         : '${state.items.length} result${state.items.length == 1 ? '' : 's'} for "${state.search}"',
-                    style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                    style: AppText.caption,
                   ),
                 ),
               ),
@@ -163,99 +151,105 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
   }
 
   Widget _buildBody(BackendPaginatedState<JobModel> state) {
-    if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+    if (state.isLoading) return const JobListSkeleton();
 
     if (state.error != null && state.items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
-              const SizedBox(height: 16),
-              Text(
-                state.error!,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: AppColors.grey500),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => ref.read(allJobsProvider.notifier).refresh(),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+      return AppErrorState(
+        message: state.error!,
+        onRetry: () => ref.read(allJobsProvider.notifier).refresh(),
       );
     }
 
     if (state.items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.search_off_rounded, size: 56, color: AppColors.grey300),
-              const SizedBox(height: 16),
-              Text(
-                state.search.isNotEmpty
-                    ? 'No results for "${state.search}"'
-                    : state.filter == 'remote'
-                        ? 'No remote jobs open right now'
-                        : 'No jobs found',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.grey600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                state.filter == 'remote' && state.search.isEmpty
-                    ? 'New roles are posted daily — check back soon, or '
-                        'browse all jobs.'
-                    : 'Try a different search term.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.grey400),
-              ),
-            ],
-          ),
-        ),
+      final remoteOnly = state.filter == 'remote' && state.search.isEmpty;
+      return AppEmptyState(
+        icon: state.search.isNotEmpty
+            ? Icons.search_off_rounded
+            : Icons.work_outline_rounded,
+        title: state.search.isNotEmpty
+            ? 'No results for "${state.search}"'
+            : state.filter == 'remote'
+                ? 'No remote jobs open right now'
+                : 'No jobs found',
+        message: remoteOnly
+            ? 'New roles are posted daily. Check back soon, or browse all jobs.'
+            : 'Try a different search term.',
+        actionLabel: remoteOnly ? 'Show all jobs' : null,
+        onAction: () => ref.read(allJobsProvider.notifier).setFilter(null),
       );
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: () => ref.read(allJobsProvider.notifier).refresh(),
+      color: AppColors.brand950,
+      onRefresh: () {
+        _stagger.reset();
+        return ref.read(allJobsProvider.notifier).refresh();
+      },
       child: ListView.builder(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+        padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+            AppSpacing.s16, 120 + MediaQuery.paddingOf(context).bottom),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
         itemBuilder: (ctx, i) {
-          if (i == state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.primary, strokeWidth: 2),
-              ),
-            );
-          }
+          if (i == state.items.length) return const JobCardSkeleton();
           final job = state.items[i];
-          return JobCard(
-            job: job,
-            onTap: () => context.push(JobDetailView.routePath, extra: job),
-            onSave: () => _onToggleSave(job.id),
-            showFollow: false,
+          return _stagger.wrap(
+            ctx,
+            job.id,
+            i,
+            JobCard(
+              job: job,
+              onTap: () => context.push(JobDetailView.routePath, extra: job),
+              onSave: () => _onToggleSave(job.id),
+            ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Work-mode filter chip (design system: Chip / filter).
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.brand950 : AppColors.body;
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.fullAll,
+        side: BorderSide(
+            color: selected ? AppColors.brand600 : AppColors.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(selected ? Icons.check_rounded : icon, size: 16, color: fg),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: AppText.label.copyWith(
+                      color: fg,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
+            ],
+          ),
+        ),
       ),
     );
   }

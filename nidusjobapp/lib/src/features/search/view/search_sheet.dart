@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
@@ -145,20 +147,14 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey300, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          color: AppColors.surface,
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(color: AppColors.borderStrong),
+          boxShadow: AppShadows.card,
         ),
         child: Row(
           children: [
-            Icon(Icons.search, color: AppColors.grey600, size: 24),
+            const Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: AnimatedSwitcher(
@@ -173,13 +169,13 @@ class _RotatingSearchBarState extends State<RotatingSearchBar> {
                 child: Text(
                   _placeholders[_index],
                   key: ValueKey(_index),
-                  style: TextStyle(color: AppColors.grey500, fontSize: 15),
+                  style: AppText.body.copyWith(color: AppColors.muted),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            Icon(Icons.tune_rounded, color: AppColors.grey500, size: 20),
+            const Icon(Icons.tune_rounded, color: AppColors.brand950, size: 20),
           ],
         ),
       ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 
 class SearchAppHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -23,53 +25,50 @@ class SearchAppHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       leading: Navigator.canPop(context)
           ? IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                  size: 20, color: AppColors.black87),
+                  size: 20, color: AppColors.title),
               onPressed: () => Navigator.pop(context),
             )
           : null,
-      titleSpacing: Navigator.canPop(context) ? 0 : 16,
+      titleSpacing: Navigator.canPop(context) ? 0 : AppSpacing.s16,
       title: Text(
         title,
-        style: const TextStyle(
-          color: AppColors.black87,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
+        style: AppText.title,
       ),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(52),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s16, 0, AppSpacing.s16, AppSpacing.s12),
           child: TextField(
             controller: controller,
             onChanged: onChanged,
             decoration: InputDecoration(
               hintText: hintText,
-              hintStyle: TextStyle(color: AppColors.grey400, fontSize: 14),
-              prefixIcon: Icon(Icons.search_rounded,
-                  color: AppColors.grey400, size: 20),
+              hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+              prefixIcon: const Icon(Icons.search_rounded,
+                  color: AppColors.muted, size: 20),
               suffixIcon: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
                 builder: (_, val, _) => val.text.isEmpty
                     ? const SizedBox.shrink()
                     : IconButton(
-                        icon: Icon(Icons.close_rounded,
-                            size: 18, color: AppColors.grey400),
+                        icon: const Icon(Icons.close_rounded,
+                            size: 18, color: AppColors.muted),
                         onPressed: onClear,
                       ),
               ),
               filled: true,
-              fillColor: const Color(0xFFF4F6F9),
+              fillColor: AppColors.sunken,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+              border: const OutlineInputBorder(
+                borderRadius: AppRadius.mdAll,
                 borderSide: BorderSide.none,
               ),
             ),

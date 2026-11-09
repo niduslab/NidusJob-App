@@ -74,6 +74,13 @@ class AppColors {
   /// Input and secondary-button outlines (web gray.300).
   static const Color borderStrong = Color(0xFFD1D5DC);
 
+  /// Hero backgrounds (Home). Brand teal at ~5% on white — same hue as
+  /// [brand950], so it reads as NidusJob teal, not a second "mint" green.
+  static const Color heroWash = Color(0xFFF2F6F6);
+
+  /// Shapes inside a hero (the circle behind the orbit): teal at ~10%.
+  static const Color heroWashDeep = Color(0xFFE6EFEE);
+
   /// Frosted bottom-bar fill, over a 20px blur.
   static const Color glass = Color(0xDBFFFFFF); // white @ 86%
 

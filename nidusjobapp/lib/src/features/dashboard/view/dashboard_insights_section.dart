@@ -18,7 +18,7 @@ import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 
-const _teal = Color(0xFF004744);
+const _teal = AppColors.brand950;
 
 /// Home "insights" (port of web dashboard 2026-10-31): application pipeline,
 /// weekly activity and next steps. Hidden while loading or on error so the
@@ -63,7 +63,7 @@ class _Card extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
+        border: Border.all(color: AppColors.border, width: 1.2),
       ),
       child: child,
     );
@@ -132,7 +132,7 @@ class _NextStepsCard extends ConsumerWidget {
             Row(
               children: [
                 const Icon(Icons.timer_outlined,
-                    size: 18, color: Color(0xFFC2410C)),
+                    size: 18, color: AppColors.warningText),
                 const SizedBox(width: 8),
                 Text(
                   'Closing soon (${insights.closingSoonCount})',
@@ -274,8 +274,8 @@ class _StepRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (IconData mark, Color color) = switch (step.state) {
-      _StepState.done => (Icons.check_circle_rounded, const Color(0xFF16A34A)),
-      _StepState.waiting => (Icons.hourglass_top_rounded, const Color(0xFFB7791F)),
+      _StepState.done => (Icons.check_circle_rounded, AppColors.success),
+      _StepState.waiting => (Icons.hourglass_top_rounded, AppColors.warningText),
       _StepState.todo => (Icons.radio_button_unchecked_rounded, AppColors.grey400),
     };
     return InkWell(
@@ -364,7 +364,7 @@ class _ClosingSoonRow extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: left.urgent
-                    ? const Color(0xFFFFEDD5)
+                    ? AppColors.warningSoft
                     : AppColors.grey100,
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -374,7 +374,7 @@ class _ClosingSoonRow extends ConsumerWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: left.urgent
-                      ? const Color(0xFFC2410C)
+                      ? AppColors.warningText
                       : AppColors.grey600,
                 ),
               ),
@@ -402,26 +402,26 @@ class _PipelineCard extends StatelessWidget {
     final rows = <({String label, IconData icon, Color color, int? value,
         bool optional, VoidCallback onTap})>[
       (label: 'Awaiting response', icon: Icons.schedule_rounded,
-          color: const Color(0xFF6A7282), value: s.awaiting,
+          color: AppColors.muted, value: s.awaiting,
           optional: false, onTap: applied),
       (label: 'Viewed by employer', icon: Icons.visibility_outlined,
           color: _teal, value: s.viewed, optional: false, onTap: applied),
       (label: 'Shortlisted', icon: Icons.star_outline_rounded,
-          color: const Color(0xFFB7791F), value: s.shortlisted,
+          color: AppColors.warningText, value: s.shortlisted,
           optional: false, onTap: applied),
       (label: 'Interview stage', icon: Icons.event_available_outlined,
           color: _teal, value: s.interview, optional: false,
           onTap: () => context.push(InterviewInvitationsView.routePath)),
       (label: 'Offers', icon: Icons.celebration_outlined,
-          color: const Color(0xFF008459), value: s.offer,
+          color: AppColors.successText, value: s.offer,
           optional: false, onTap: applied),
       (label: 'Kept for future roles', icon: Icons.archive_outlined,
           color: _teal, value: s.keptOnFile, optional: true, onTap: applied),
       (label: 'Not selected', icon: Icons.cancel_outlined,
-          color: const Color(0xFFC2410C), value: s.rejected,
+          color: AppColors.errorText, value: s.rejected,
           optional: false, onTap: applied),
       (label: 'Withdrawn', icon: Icons.undo_rounded,
-          color: const Color(0xFF6A7282), value: s.withdrawn,
+          color: AppColors.muted, value: s.withdrawn,
           optional: true, onTap: applied),
     ].where((r) => !r.optional || (r.value ?? 0) > 0).toList();
 
