@@ -9,6 +9,10 @@ import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 class CompaniesNotifier extends BackendPaginatedNotifier<CompanyModel> {
   late CompanyRepository _repo;
 
+  /// Server's `meta.total_count` for the current search (null until loaded).
+  /// Set just before the page lands in [state], so watchers see it.
+  int? total;
+
   @override
   void init() {
     _repo = CompanyRepository(dio: ref.read(dioProvider));
@@ -23,7 +27,10 @@ class CompaniesNotifier extends BackendPaginatedNotifier<CompanyModel> {
     final result = await _repo.getCompanies(search: search, page: page);
     return result.fold(
       (f) => throw f.message,
-      (r) => (items: r.companies, hasMore: r.hasMore),
+      (r) {
+        if (page == 1) total = r.total;
+        return (items: r.companies, hasMore: r.hasMore);
+      },
     );
   }
 

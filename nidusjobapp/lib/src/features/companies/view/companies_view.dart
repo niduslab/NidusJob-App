@@ -7,7 +7,11 @@ import 'package:nidusjob_mobile/src/features/companies/provider/company_provider
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
+import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
+
+const _kCanvas = Color(0xFFF4F6F5);
+const _kCardBorder = Color(0xFFE9EDEB);
 
 class CompaniesView extends ConsumerStatefulWidget {
   static const routePath = '/companies';
@@ -48,7 +52,30 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
   Future<void> _onToggleSave(int companyId) async {
     final err =
         await ref.read(companiesProvider.notifier).toggleSave(companyId);
-    if (err != null && mounted) context.showErrorSnackBar(err);
+    if (!mounted) return;
+    if (err != null) return context.showErrorSnackBar(err);
+    final saved = ref
+        .read(companiesProvider)
+        .items
+        .where((c) => c.id == companyId)
+        .firstOrNull
+        ?.isSaved;
+    if (saved == null) return;
+    context.showSaveToast(
+      thing: SavedThing.company,
+      saved: saved,
+      onUndo: () => _onToggleSave(companyId),
+    );
+  }
+
+  String _countLabel(BackendPaginatedState<CompanyModel> state) {
+    if (state.isLoading) return 'Loading companies…';
+    final total = ref.read(companiesProvider.notifier).total;
+    final n = total ?? state.items.length;
+    if (state.search.isNotEmpty) {
+      return n == 1 ? '1 result for "${state.search}"' : '$n results for "${state.search}"';
+    }
+    return n == 1 ? '1 company hiring on NidusJob' : '$n companies hiring on NidusJob';
   }
 
   @override
@@ -63,6 +90,8 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
     });
 
     final state = ref.watch(companiesProvider);
+    // Clear the floating nav bar + the system gesture bar.
+    final bottomPad = 120 + MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: AppColors.primaryDark,
@@ -88,9 +117,11 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    state.items.isNotEmpty ? 'Showing ${state.items.length}+ companies' : 'Loading companies...',
+                    _countLabel(state),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 13,
                     ),
                   ),
@@ -99,23 +130,24 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                           color: Colors.white.withValues(alpha: 0.15), width: 1),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.search,
+                        Icon(Icons.search_rounded,
                             color: Colors.white.withValues(alpha: 0.6),
                             size: 22),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
                             controller: _searchCtrl,
+                            textInputAction: TextInputAction.search,
                             style: const TextStyle(
                                 color: Colors.white, fontSize: 15),
                             decoration: InputDecoration(
-                              hintText: 'Search companies...',
+                              hintText: 'Search companies…',
                               hintStyle: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.4),
                                   fontSize: 15),
@@ -135,7 +167,7 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
                                   .read(companiesProvider.notifier)
                                   .setSearch('');
                             },
-                            child: Icon(Icons.close,
+                            child: Icon(Icons.close_rounded,
                                 color: Colors.white.withValues(alpha: 0.6),
                                 size: 18),
                           ),
@@ -149,7 +181,7 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
           Expanded(
             child: Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFF5F7F6),
+                color: _kCanvas,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(32),
                   topRight: Radius.circular(32),
@@ -172,35 +204,46 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
                                 ref.read(companiesProvider.notifier).refresh(),
                           )
                         : state.items.isEmpty
-                            ? const _EmptyView()
-                            : ListView.builder(
-                                controller: _scrollCtrl,
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 24, 20, 32),
-                                itemCount: state.items.length +
-                                    (state.isLoadingMore ? 1 : 0),
-                                itemBuilder: (context, index) {
-                                  if (index == state.items.length) {
-                                    return const Padding(
-                                      padding: EdgeInsets.symmetric(vertical: 16),
-                                      child: Center(
-                                        child: CircularProgressIndicator(
-                                            color: AppColors.primary),
-                                      ),
-                                    );
-                                  }
-                                  final company = state.items[index];
-                                  return _CompanyListTile(
-                                    company: company,
-                                    onTap: () => context.push(
-                                      CompanyDetailView.routePath,
-                                      extra: company,
-                                    ),
-                                    onToggleSave: () {
-                                      _onToggleSave(company.id);
-                                    },
-                                  );
+                            ? _EmptyView(searching: state.search.isNotEmpty)
+                            : RefreshIndicator(
+                                color: AppColors.primary,
+                                onRefresh: () {
+                                  _searchCtrl.clear();
+                                  return ref
+                                      .read(companiesProvider.notifier)
+                                      .refresh();
                                 },
+                                child: ListView.builder(
+                                  controller: _scrollCtrl,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: EdgeInsets.fromLTRB(
+                                      16, 20, 16, bottomPad),
+                                  itemCount: state.items.length +
+                                      (state.isLoadingMore ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (index == state.items.length) {
+                                      return const Padding(
+                                        padding:
+                                            EdgeInsets.symmetric(vertical: 16),
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                              color: AppColors.primary),
+                                        ),
+                                      );
+                                    }
+                                    final company = state.items[index];
+                                    return CompanyCard(
+                                      company: company,
+                                      onTap: () => context.push(
+                                        CompanyDetailView.routePath,
+                                        extra: company,
+                                      ),
+                                      onToggleSave: () =>
+                                          _onToggleSave(company.id),
+                                    );
+                                  },
+                                ),
                               ),
               ),
             ),
@@ -211,12 +254,15 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
   }
 }
 
-class _CompanyListTile extends StatelessWidget {
+/// Company row card: logo, name + verified seal, industry, location,
+/// team size + open-jobs chips, save toggle.
+class CompanyCard extends StatelessWidget {
   final CompanyModel company;
   final VoidCallback onTap;
   final VoidCallback onToggleSave;
 
-  const _CompanyListTile({
+  const CompanyCard({
+    super.key,
     required this.company,
     required this.onTap,
     required this.onToggleSave,
@@ -225,162 +271,175 @@ class _CompanyListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasJobs = company.openPositions > 0;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    final location = _shortLocation(company.location);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: _kCardBorder),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _CompanyLogo(logoUrl: company.logoUrl, name: company.name),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        company.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _CompanyLogo(logoUrl: company.logoUrl, name: company.name),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (company.industry != null) ...[
-                            Text(
-                              _formatIndustry(company.industry!),
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.grey.shade500,
-                                fontWeight: FontWeight.w500,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  company.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textDark,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              if (company.isVerified) ...[
+                                const SizedBox(width: 4),
+                                const VerifiedBadge(
+                                  size: 16,
+                                  tooltip: 'Verified Company',
+                                ),
+                              ],
+                            ],
+                          ),
                           if (company.industry != null &&
-                              company.location != null) ...[
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
-                              child: Icon(Icons.circle,
-                                  size: 3, color: Colors.grey.shade400),
+                              company.industry!.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              _titleCase(company.industry!),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ],
-                          if (company.location != null) ...[
-                            Icon(Icons.location_on_outlined,
-                                size: 13, color: Colors.grey.shade400),
-                            const SizedBox(width: 2),
-                            Flexible(
-                              child: Text(
-                                company.location!,
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade500),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                          if (location != null) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on_outlined,
+                                    size: 14, color: AppColors.textMuted),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    location,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ],
                       ),
+                    ),
+                    _SaveButton(saved: company.isSaved, onTap: onToggleSave),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Row(
+                    children: [
+                      // Wrap, not Row: with large system text the chips
+                      // move to a second line instead of overflowing.
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            if (company.size != null &&
+                                company.size!.isNotEmpty)
+                              _InfoChip(
+                                icon: Icons.groups_2_outlined,
+                                label: company.size!,
+                              ),
+                            _InfoChip(
+                              icon: Icons.work_outline_rounded,
+                              label: hasJobs
+                                  ? '${company.openPositions} open '
+                                      '${company.openPositions == 1 ? 'job' : 'jobs'}'
+                                  : 'No open jobs',
+                              highlight: hasJobs,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'View',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded,
+                          size: 20, color: AppColors.primaryDark),
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: onToggleSave,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: company.isSaved
-                          ? AppColors.primary.withValues(alpha: 0.12)
-                          : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      company.isSaved
-                          ? Icons.bookmark
-                          : Icons.bookmark_border,
-                      color: company.isSaved
-                          ? AppColors.primaryDark
-                          : Colors.grey.shade400,
-                      size: 18,
-                    ),
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (company.size != null)
-                  _InfoChip(
-                    icon: Icons.people_outline,
-                    label: company.size!,
-                  ),
-                if (company.size != null) const SizedBox(width: 8),
-                _InfoChip(
-                  icon: Icons.work_outline,
-                  label: hasJobs
-                      ? '${company.openPositions} Open'
-                      : 'No Jobs',
-                  color: hasJobs ? AppColors.primaryDark : null,
-                ),
-                const Spacer(),
-                if (company.websiteUrl != null)
-                  GestureDetector(
-                    onTap: () async {
-                      final uri = Uri.tryParse(company.websiteUrl!);
-                      if (uri != null && await canLaunchUrl(uri)) {
-                        await launchUrl(uri,
-                            mode: LaunchMode.externalApplication);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryDark,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.open_in_new,
-                              size: 12, color: Colors.white),
-                          SizedBox(width: 4),
-                          Text(
-                            'Visit',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SaveButton extends StatelessWidget {
+  final bool saved;
+  final VoidCallback onTap;
+
+  const _SaveButton({required this.saved, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: saved ? 'Saved' : 'Save company',
+      child: Material(
+        color: saved ? AppColors.accentLight : const Color(0xFFF4F6F5),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              size: 19,
+              color: saved ? AppColors.primaryDark : AppColors.textMuted,
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -399,18 +458,22 @@ class _CompanyLogo extends StatelessWidget {
       width: 56,
       height: 56,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _kCardBorder),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: logoUrl != null
-            ? Image.network(
-                logoUrl!,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stack) => _fallback,
-              )
-            : _fallback,
+        borderRadius: BorderRadius.circular(13),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: logoUrl != null
+              ? Image.network(
+                  logoUrl!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stack) => _fallback,
+                )
+              : _fallback,
+        ),
       ),
     );
   }
@@ -419,9 +482,9 @@ class _CompanyLogo extends StatelessWidget {
         child: Text(
           name.isNotEmpty ? name[0].toUpperCase() : 'C',
           style: const TextStyle(
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             fontSize: 22,
-            color: AppColors.primaryDark,
+            color: AppColors.primary,
           ),
         ),
       );
@@ -430,28 +493,36 @@ class _CompanyLogo extends StatelessWidget {
 class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color? color;
+  final bool highlight;
 
-  const _InfoChip({required this.icon, required this.label, this.color});
+  const _InfoChip({
+    required this.icon,
+    required this.label,
+    this.highlight = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Colors.grey.shade600;
+    final fg = highlight ? AppColors.primaryDark : const Color(0xFF5B6472);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.08),
+        color: highlight ? AppColors.accentLight : const Color(0xFFF2F4F3),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: c),
-          const SizedBox(width: 4),
+          Icon(icon, size: 13, color: highlight ? AppColors.primary : fg),
+          const SizedBox(width: 5),
           Text(
             label,
+            maxLines: 1,
             style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w600, color: c),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
           ),
         ],
       ),
@@ -497,22 +568,45 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _EmptyView extends StatelessWidget {
-  const _EmptyView();
+  final bool searching;
+
+  const _EmptyView({required this.searching});
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.business_outlined, color: Colors.grey, size: 48),
-            SizedBox(height: 16),
-            Text(
-              'No companies found',
-              style: TextStyle(fontSize: 16, color: Colors.black54),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                color: AppColors.accentLight,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.business_rounded,
+                  size: 32, color: AppColors.primary),
             ),
+            const SizedBox(height: 16),
+            const Text(
+              'No companies found',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+            ),
+            if (searching) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Try a different name or a shorter search.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: AppColors.textMuted),
+              ),
+            ],
           ],
         ),
       ),
@@ -520,10 +614,27 @@ class _EmptyView extends StatelessWidget {
   }
 }
 
-String _formatIndustry(String industry) {
-  return industry
-      .replaceAll('_', ' ')
-      .split(' ')
-      .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
-      .join(' ');
+/// "Dhaka, Dhaka Division, 1212, Bangladesh" → "Dhaka, Bangladesh".
+String? _shortLocation(String? location) {
+  if (location == null) return null;
+  final parts = location
+      .split(',')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty && int.tryParse(s) == null)
+      .toList();
+  if (parts.isEmpty) return null;
+  if (parts.length == 1 || parts.first == parts.last) return parts.first;
+  return '${parts.first}, ${parts.last}';
 }
+
+/// "it_software" → "IT Software".
+String _titleCase(String s) => s
+    .replaceAll('_', ' ')
+    .split(' ')
+    .map((w) => const {'it', 'ai', 'hr', 'ui', 'ux', 'ngo', 'rmg'}
+            .contains(w.toLowerCase())
+        ? w.toUpperCase()
+        : w.isEmpty
+            ? ''
+            : '${w[0].toUpperCase()}${w.substring(1)}')
+    .join(' ');

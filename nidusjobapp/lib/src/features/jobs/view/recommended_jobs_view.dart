@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class RecommendedJobsView extends ConsumerStatefulWidget {
@@ -53,9 +54,21 @@ class _RecommendedJobsViewState extends ConsumerState<RecommendedJobsView>
   }
 
   Future<void> _onSave(String jobId) async {
-    final err =
-        await ref.read(recommendedJobsProvider.notifier).toggleSave(jobId);
-    if (err != null && mounted) context.showErrorSnackBar(err);
+    final err = await ref.read(recommendedJobsProvider.notifier).toggleSave(jobId);
+    if (!mounted) return;
+    if (err != null) return context.showErrorSnackBar(err);
+    final saved = ref
+        .read(recommendedJobsProvider)
+        .items
+        .where((j) => j.id == jobId)
+        .firstOrNull
+        ?.isSaved;
+    if (saved == null) return;
+    context.showSaveToast(
+      thing: SavedThing.job,
+      saved: saved,
+      onUndo: () => _onSave(jobId),
+    );
   }
 
   @override

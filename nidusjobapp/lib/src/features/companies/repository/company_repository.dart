@@ -12,7 +12,9 @@ class CompanyRepository {
 
   const CompanyRepository({required Dio dio}) : _dio = dio;
 
-  Future<Either<Failure, ({List<CompanyModel> companies, bool hasMore})>>
+  Future<
+          Either<Failure,
+              ({List<CompanyModel> companies, bool hasMore, int? total})>>
       getCompanies({String? search, int page = 1}) async {
     try {
       final params = <String, dynamic>{'page': page};
@@ -25,7 +27,8 @@ class CompanyRepository {
           .toList();
       final meta = body['meta'] as Map<String, dynamic>?;
       final hasMore = meta?['has_next'] as bool? ?? false;
-      return right((companies: data, hasMore: hasMore));
+      final total = (meta?['total_count'] as num?)?.toInt();
+      return right((companies: data, hasMore: hasMore, total: total));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

@@ -8,6 +8,9 @@ import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
+import 'package:nidusjob_mobile/src/features/companies/repository/company_repository.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class SavedCompaniesView extends ConsumerStatefulWidget {
@@ -54,7 +57,24 @@ class _SavedCompaniesViewState extends ConsumerState<SavedCompaniesView>
   Future<void> _onUnsave(CompanyModel company) async {
     final err =
         await ref.read(savedCompaniesProvider.notifier).unsave(company.id);
-    if (err != null && mounted) context.showErrorSnackBar(err);
+    if (!mounted) return;
+    if (err != null) return context.showErrorSnackBar(err);
+    context.showSaveToast(
+      thing: SavedThing.company,
+      saved: false,
+      onUndo: () => _undoUnsave(company),
+    );
+  }
+
+  /// Undo = save it again (same toggle endpoint), then reload the list.
+  Future<void> _undoUnsave(CompanyModel company) async {
+    final result = await CompanyRepository(dio: ref.read(dioProvider))
+        .toggleSaveCompany(company.id);
+    if (!mounted) return;
+    result.fold(
+      (f) => context.showErrorSnackBar(f.message),
+      (_) => ref.read(savedCompaniesProvider.notifier).refresh(),
+    );
   }
 
   @override

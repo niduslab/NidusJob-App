@@ -8,6 +8,7 @@ class CompanyModel {
   final String? location;
   final String? websiteUrl;
   final int openPositions;
+  final bool isVerified;
   bool isSaved;
 
   CompanyModel({
@@ -20,6 +21,7 @@ class CompanyModel {
     this.location,
     this.websiteUrl,
     this.openPositions = 0,
+    this.isVerified = false,
     this.isSaved = false,
   });
 
@@ -34,6 +36,7 @@ class CompanyModel {
       location: json['location'] as String?,
       websiteUrl: json['company_url'] as String?,
       openPositions: json['open_positions'] as int? ?? 0,
+      isVerified: json['is_verified'] as bool? ?? false,
       isSaved: json['is_saved'] as bool? ?? false,
     );
   }
@@ -70,6 +73,7 @@ class CompanyProfile extends CompanyModel {
     super.location,
     super.websiteUrl,
     super.openPositions,
+    super.isVerified,
     super.isSaved,
     this.coverImageUrl,
     this.description,
@@ -129,6 +133,7 @@ class CompanyProfile extends CompanyModel {
       location: json['location'] as String?,
       websiteUrl: json['company_url'] as String?,
       openPositions: json['open_positions'] as int? ?? 0,
+      isVerified: json['is_verified'] as bool? ?? false,
       isSaved: json['is_saved'] as bool? ?? false,
       coverImageUrl: json['company_cover_image'] as String?,
       description: json['company_description'] as String?,
