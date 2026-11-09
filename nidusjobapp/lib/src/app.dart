@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
 // ignore: unused_import
@@ -13,6 +12,7 @@ import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/floating_chat_button.dart';
 import 'package:talker_flutter/talker_flutter.dart';
+import 'package:nidusjob_mobile/src/const/app_theme.dart';
 
 // Routes where the global chat FAB must NOT appear:
 // - auth / onboarding / legal pages (not logged in or irrelevant)
@@ -92,14 +92,9 @@ class _ApplicationsState extends ConsumerState<Applications> {
       localizationsDelegates: const [
         quill.FlutterQuillLocalizations.delegate,
       ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2CB977)),
-        useMaterial3: true,
-        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
-        snackBarTheme: const SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-        ),
-      ),
+      // Design-system theme: tokens, bundled Satoshi + Inter (no runtime
+      // font download). See lib/src/const/app_theme.dart.
+      theme: buildAppTheme(),
       // Global chat bubble — shown only on authenticated content pages.
       // Hidden on: auth/splash/legal pages, messaging pages, and the 4 main
       // shell tabs (which have their own chat FAB inside FloatingNavBar).
