@@ -29,7 +29,8 @@ import 'package:nidusjob_mobile/src/features/companies/provider/following_compan
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/utils/cv_text_check.dart';
 import 'package:nidusjob_mobile/src/utils/quill_html.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
@@ -38,11 +39,7 @@ import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
-
-const _primary = Color(0xFF2CB977);
-const _primaryDark = Color(0xFF184840);
-const _primaryDarkest = Color(0xFF112823);
-const _background = Color(0xFFE8F7EE);
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class ProfileView extends ConsumerWidget {
   const ProfileView({super.key});
@@ -63,10 +60,11 @@ class ProfileView extends ConsumerWidget {
     final followingState = ref.watch(followingCompaniesProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       extendBody: true,
-      appBar: const AppHeader(title: 'My Profile', showBackButton: false),
+      appBar: const AppHeader(title: 'My profile', showBackButton: false),
       body: RefreshIndicator(
+        color: AppColors.brand950,
         onRefresh: () async {
           ref.invalidate(profileProvider);
           ref.invalidate(workExperienceProvider);
@@ -81,212 +79,74 @@ class ProfileView extends ConsumerWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          // Bottom room clears the floating nav bar.
+          padding: const EdgeInsets.only(top: AppSpacing.s16, bottom: 120),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── User Info Card ──
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+              // ── Who you are ──
+              _Card(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
+                    AppSpacing.s16, AppSpacing.s4, AppSpacing.s16),
                 child: profile.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, s) => const Text('Failed to load profile'),
-                  data: (p) => Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: Colors.orange.shade100,
-                          shape: BoxShape.circle,
-                        ),
-                        child: ClipOval(
-                          child: p?.profileImage != null
-                              ? Image.network(
-                                  p!.profileImage!,
-                                  fit: BoxFit.cover,
-                                )
-                              : Center(
-                                  child: Text(
-                                    () {
-                                      final n = p?.fullName ?? user?.name ?? '';
-                                      return n.isNotEmpty
-                                          ? n[0].toUpperCase()
-                                          : 'U';
-                                    }(),
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.deepOrange.shade700,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    p?.fullName ?? user?.name ?? '',
-                                    style: AppTextStyles.heading2,
-                                  ),
-                                ),
-                                if (p?.isVerified == true) ...[
-                                  const SizedBox(width: 6),
-                                  const VerifiedBadge(size: 20),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.mail_outline,
-                                  size: 16,
-                                  color: AppColors.grey500,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    p?.email ?? '',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.blue.shade700,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (p?.professionalHeadline != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                p!.professionalHeadline!,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.grey600,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                _EditPersonalInfoPage(profile: p, user: user),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.grey400,
-                        ),
-                      ),
-                    ],
+                  loading: () => const _HeaderSkeleton(),
+                  error: (e, s) => _HeaderError(
+                    onRetry: () => ref.invalidate(profileProvider),
                   ),
+                  data: (p) => _ProfileHeader(profile: p, user: user),
                 ),
               ),
+              const SizedBox(height: AppSpacing.s12),
 
-              const SizedBox(height: 12),
-
-              // ── Profile Completion Card ──
+              // ── Profile completion ──
               _ProfileCompletionCard(profile: profile.asData?.value),
+              const SizedBox(height: AppSpacing.s24),
 
-              const SizedBox(height: 12),
-
-              // ── Upgrade Banner (free/expired plan only) ──
-              _UpgradeBannerSection(),
-
-              const SizedBox(height: 12),
-
-              // ── AI Resume Banner ──
+              // ── Plans (free/expired plan only) + One Click Resume ──
+              const _UpgradeBannerSection(),
               _AIResumeBannerSection(
                 alreadyUsed:
                     profile.asData?.value?.oneClickProfileCreationDone ?? false,
               ),
+              const SizedBox(height: AppSpacing.s24),
 
-              const SizedBox(height: 12),
-
-
-              // const SizedBox(height: 8),
-
-              // ── About Section ──
+              // ── Profile sections ──
               _AboutSection(
                 summary: profile.asData?.value?.professionalSummary,
               ),
-
-              const SizedBox(height: 8),
-
-              // ── Work Experience Section ──
+              const SizedBox(height: AppSpacing.s12),
               _WorkExperienceSection(
                 items: experiences.asData?.value ?? [],
                 isLoading: experiences.isLoading,
               ),
-
-              const SizedBox(height: 8),
-
-              // ── Education Section ──
+              const SizedBox(height: AppSpacing.s12),
               _EducationSection(
                 items: educations.asData?.value ?? [],
                 isLoading: educations.isLoading,
               ),
-
-              const SizedBox(height: 8),
-
-              // ── Skills Section ──
+              const SizedBox(height: AppSpacing.s12),
               _SkillsSection(
                 items: skills.asData?.value ?? [],
                 isLoading: skills.isLoading,
               ),
-
-              const SizedBox(height: 8),
-
-              // ── Projects Section ──
+              const SizedBox(height: AppSpacing.s12),
               _ProjectsSection(
                 items: projects.asData?.value ?? [],
                 isLoading: projects.isLoading,
               ),
-
-              const SizedBox(height: 8),
-
-              // ── Certifications Section ──
+              const SizedBox(height: AppSpacing.s12),
               _CertificationsSection(
                 items: certifications.asData?.value ?? [],
                 isLoading: certifications.isLoading,
               ),
+              const SizedBox(height: AppSpacing.s24),
 
-              const SizedBox(height: 8),
-
-              // ── Resumes Section ──
+              // ── Resumes + activity ──
               _ResumesTile(
                 count: resumes.asData?.value.length ?? 0,
                 onTap: () => context.push(ResumeView.routePath),
               ),
-
-              const SizedBox(height: 8),
-
-              // ── My Activity Section ──
+              const SizedBox(height: AppSpacing.s12),
               _MyActivitySection(
                 savedCount: savedJobsState.isLoading
                     ? null
@@ -306,12 +166,216 @@ class ProfileView extends ConsumerWidget {
                 onSavedCompaniesTap: () =>
                     context.push(SavedCompaniesView.routePath),
               ),
-
-              const SizedBox(height: 120),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── Profile header ────────────────────────────────────────────────────────────
+
+/// Photo, name (+ verified seal), headline, email and the edit button.
+class _ProfileHeader extends StatelessWidget {
+  final ProfileModel? profile;
+  final UserModel? user;
+
+  const _ProfileHeader({required this.profile, required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    final name = p?.fullName ?? user?.name ?? '';
+    final headline = p?.professionalHeadline;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Avatar(size: 64, name: name, imageUrl: p?.profileImage),
+        const SizedBox(width: AppSpacing.s16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The seal follows the last word, even when the name wraps.
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: name),
+                    if (p?.isVerified == true) ...const [
+                      TextSpan(text: ' '),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: VerifiedBadge(size: 20),
+                      ),
+                    ],
+                  ],
+                ),
+                style: AppText.headline,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (headline != null && headline.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  headline,
+                  style: AppText.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.s4),
+              Row(
+                children: [
+                  const Icon(Icons.mail_outline_rounded,
+                      size: 16, color: AppColors.muted),
+                  const SizedBox(width: AppSpacing.s4),
+                  Flexible(
+                    child: Text(
+                      p?.email ?? '',
+                      style: AppText.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Edit personal info',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => _EditPersonalInfoPage(profile: p, user: user),
+            ),
+          ),
+          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.edit_outlined,
+              size: 20, color: AppColors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// Round photo on `sunken` with a hairline edge; first letter in `brand950`
+/// when there is no photo. [filePath] (a just-picked photo) wins over
+/// [imageUrl].
+class _Avatar extends StatelessWidget {
+  final double size;
+  final String name;
+  final String? imageUrl;
+  final String? filePath;
+
+  const _Avatar({
+    required this.size,
+    required this.name,
+    this.imageUrl,
+    this.filePath,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = name.trim();
+    final initial = Center(
+      child: Text(
+        trimmed.isNotEmpty ? trimmed[0].toUpperCase() : 'U',
+        style: (size >= 80 ? AppText.display : AppText.headline)
+            .copyWith(color: AppColors.brand950),
+      ),
+    );
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.sunken,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: ClipOval(
+        child: filePath != null
+            ? Image.file(File(filePath!), fit: BoxFit.cover)
+            : imageUrl != null
+                ? Image.network(
+                    imageUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => initial,
+                  )
+                : initial,
+      ),
+    );
+  }
+}
+
+class _HeaderSkeleton extends StatelessWidget {
+  const _HeaderSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SkeletonBox(width: 64, height: 64, radius: AppRadius.fullAll),
+        SizedBox(width: AppSpacing.s16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: AppSpacing.s4),
+              SkeletonBox(width: 160, height: 20),
+              SizedBox(height: AppSpacing.s8),
+              SkeletonBox(width: 200, height: 14),
+              SizedBox(height: AppSpacing.s8),
+              SkeletonBox(width: 140, height: 12),
+            ],
+          ),
+        ),
+        SizedBox(width: AppSpacing.s12),
+      ],
+    );
+  }
+}
+
+class _HeaderError extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _HeaderError({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            color: AppColors.errorSoft,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.wifi_off_rounded,
+              size: 20, color: AppColors.errorText),
+        ),
+        const SizedBox(width: AppSpacing.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Couldn't load your profile",
+                style: AppText.label.copyWith(
+                    color: AppColors.title, fontWeight: FontWeight.w600),
+              ),
+              const Text('Check your connection and try again.',
+                  style: AppText.caption),
+            ],
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
     );
   }
 }
@@ -326,20 +390,14 @@ class _AboutSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
       title: 'About',
+      addLabel: 'Add bio',
       count: summary != null && summary!.isNotEmpty ? 1 : 0,
       onAdd: () => _showAboutPage(context, existing: summary),
       children: summary != null && summary!.isNotEmpty
           ? [
               _ItemRow(
-                icon: Icons.person_outline,
-                content: _QuillHtmlPreview(
-                  summary!,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.grey700,
-                    height: 1.5,
-                  ),
-                ),
+                icon: Icons.person_outline_rounded,
+                content: _QuillHtmlPreview(summary!, style: AppText.body),
                 // No delete: About is a required profile field (server
                 // rejects empty), and the web only offers edit too.
                 onEdit: () => _showAboutPage(context, existing: summary),
@@ -426,55 +484,31 @@ class _WorkExperienceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
-      title: 'Work Experience',
+      title: 'Work experience',
+      addLabel: 'Add work experience',
       count: items.length,
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
           .map(
             (e) => _ItemRow(
-              icon: Icons.work_outline,
+              icon: Icons.work_outline_rounded,
+              name: e.jobTitle,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Text(e.jobTitle, style: AppText.subtitle),
                   Text(
-                    e.jobTitle,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.black87,
-                    ),
+                    '${e.companyName} · ${WorkExperienceModel.labelFor(e.employmentType)}',
+                    style: _metaStyle,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${e.companyName} • ${WorkExperienceModel.labelFor(e.employmentType)}',
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
-                  ),
-                  const SizedBox(height: 2),
                   Text(
                     _dateRange(e.startDate, e.endDate, e.isCurrent),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppText.caption,
                   ),
                   if (e.description != null && e.description!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      e.description!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey700,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (e.description != null && e.description!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      _QuillHtmlPreview(e.description!,
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
-                    ],
+                    const SizedBox(height: AppSpacing.s4),
+                    _QuillHtmlPreview(e.description!, style: _descStyle),
                   ],
                 ],
               ),
@@ -637,8 +671,8 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
     final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null
-          ? 'Edit Work Experience'
-          : 'Add Work Experience',
+          ? 'Edit work experience'
+          : 'Add work experience',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -646,16 +680,16 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
         children: [
           TextField(
             controller: _titleCtrl,
-            decoration: _inputDec('Job Title *'),
+            decoration: _inputDec('Job title *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _companyCtrl,
-            decoration: _inputDec('Company Name *'),
+            decoration: _inputDec('Company name *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DropdownField(
-            label: 'Employment Type *',
+            label: 'Employment type *',
             value: _employmentType != null
                 ? WorkExperienceModel.labelFor(_employmentType!)
                 : null,
@@ -675,38 +709,30 @@ class _WorkExperiencePageState extends ConsumerState<_WorkExperiencePage> {
               });
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DateField(
-            label: 'Start Date *',
+            label: 'Start date *',
             date: _startDate,
             onTap: () => _pickDate(true),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Checkbox(
-                value: _isCurrent,
-                activeColor: _primary,
-                onChanged: (v) => setState(() {
-                  _isCurrent = v ?? false;
-                  if (_isCurrent) _endDate = null;
-                }),
-              ),
-              const Text(
-                'I currently work here',
-                style: TextStyle(fontSize: 14),
-              ),
-            ],
+          const SizedBox(height: AppSpacing.s12),
+          _CheckRow(
+            value: _isCurrent,
+            label: 'I currently work here',
+            onChanged: (v) => setState(() {
+              _isCurrent = v;
+              if (_isCurrent) _endDate = null;
+            }),
           ),
           if (!_isCurrent) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             _DateField(
               // Required unless "currently here" — validated in _save.
-              label: 'End Date *',
+              label: 'End date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
           ],
           _QuillField(
             controller: _descCtrl,
@@ -729,66 +755,41 @@ class _EducationSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
       title: 'Education',
+      addLabel: 'Add education',
       count: items.length,
       isLoading: isLoading,
       onAdd: () => _showPage(context),
-      children: items
-          .map(
-            (e) => _ItemRow(
-              icon: Icons.school_outlined,
-              content: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${EducationModel.labelFor(e.degree)} in ${e.major}',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    e.institutionName +
-                        (e.grade != null && e.grade!.isNotEmpty
-                            ? ' • Grade: ${e.grade}'
-                            : ''),
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _dateRange(e.startDate, e.endDate, e.isCurrent),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  if (e.description != null && e.description!.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      e.description!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.grey700,
-                        height: 1.4,
-                      ),
-                    ),
-                    if (e.description != null && e.description!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      _QuillHtmlPreview(e.description!,
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.grey700, height: 1.4)),
-                    ],
-                  ],
-                ],
+      children: items.map((e) {
+        final title = '${EducationModel.labelFor(e.degree)} in ${e.major}';
+        return _ItemRow(
+          icon: Icons.school_outlined,
+          name: title,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AppText.subtitle),
+              Text(
+                e.institutionName +
+                    (e.grade != null && e.grade!.isNotEmpty
+                        ? ' · Grade: ${e.grade}'
+                        : ''),
+                style: _metaStyle,
               ),
-              onEdit: () => _showPage(context, existing: e),
-              onDelete: () =>
-                  ref.read(educationProvider.notifier).delete(e.educationId),
-            ),
-          )
-          .toList(),
+              Text(
+                _dateRange(e.startDate, e.endDate, e.isCurrent),
+                style: AppText.caption,
+              ),
+              if (e.description != null && e.description!.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.s4),
+                _QuillHtmlPreview(e.description!, style: _descStyle),
+              ],
+            ],
+          ),
+          onEdit: () => _showPage(context, existing: e),
+          onDelete: () =>
+              ref.read(educationProvider.notifier).delete(e.educationId),
+        );
+      }).toList(),
     );
   }
 
@@ -939,7 +940,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
   Widget build(BuildContext context) {
     final rules = _watchRules(ref);
     return _FormPage(
-      title: widget.existing != null ? 'Edit Education' : 'Add Education',
+      title: widget.existing != null ? 'Edit education' : 'Add education',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -947,9 +948,9 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
         children: [
           TextField(
             controller: _schoolCtrl,
-            decoration: _inputDec('Institution Name *'),
+            decoration: _inputDec('Institution name *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DropdownField(
             label: 'Degree *',
             value: _degree != null ? EducationModel.labelFor(_degree!) : null,
@@ -971,7 +972,7 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
               });
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           IgnorePointer(
             ignoring: _degree == null,
             child: Opacity(
@@ -992,45 +993,37 @@ class _EducationPageState extends ConsumerState<_EducationPage> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _gradeCtrl,
             decoration: _inputDec(rules.isRequired('education.grade')
                 ? 'Grade *'
                 : 'Grade (optional)'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DateField(
-            label: 'Start Date *',
+            label: 'Start date *',
             date: _startDate,
             onTap: () => _pickDate(true),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Checkbox(
-                value: _isCurrent,
-                activeColor: _primary,
-                onChanged: (v) => setState(() {
-                  _isCurrent = v ?? false;
-                  if (_isCurrent) _endDate = null;
-                }),
-              ),
-              const Text(
-                'Currently studying here',
-                style: TextStyle(fontSize: 14),
-              ),
-            ],
+          const SizedBox(height: AppSpacing.s12),
+          _CheckRow(
+            value: _isCurrent,
+            label: 'Currently studying here',
+            onChanged: (v) => setState(() {
+              _isCurrent = v;
+              if (_isCurrent) _endDate = null;
+            }),
           ),
           if (!_isCurrent) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             _DateField(
               // Required unless "currently studying" — validated in _save.
-              label: 'End Date *',
+              label: 'End date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
           ],
           _QuillField(
             controller: _descCtrl,
@@ -1068,8 +1061,8 @@ Widget _labelText(String label, {TextStyle? style}) {
           TextSpan(
             text: ' *',
             style: TextStyle(
-              color: Colors.red.shade600,
-              fontWeight: FontWeight.w800,
+              color: AppColors.errorText,
+              fontWeight: FontWeight.w700,
               fontSize: base + 4,
               height: 1,
             ),
@@ -1089,8 +1082,101 @@ String _requiredMsg(List<String> missing) =>
 
 // ── Shared Widgets ────────────────────────────────────────────────────────────
 
+/// Item rows: meta line (company · type) and description text.
+final _metaStyle = AppText.label.copyWith(color: AppColors.muted);
+final _descStyle = AppText.label.copyWith(fontWeight: FontWeight.w400);
+
+/// Left edge of row text (gutter + 40px icon tile + gap): where row
+/// dividers start.
+const double _rowIndent = AppSpacing.s16 + 40 + AppSpacing.s12;
+
+/// Profile card: `surface` + 1px `border` + `shadow-card`, `radius-lg`, inset
+/// by the screen gutter. Taps inside ripple and stay clipped to the card.
+class _Card extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+
+  const _Card({required this.child, this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: AppSpacing.screen,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: AppRadius.lgAll,
+          boxShadow: AppShadows.card,
+        ),
+        child: Material(
+          color: AppColors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.lgAll,
+            side: BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: padding == null
+              ? child
+              : Padding(padding: padding!, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// 40×40 `sunken` tile with a `brand950` icon: the leading mark of rows.
+class _IconTile extends StatelessWidget {
+  final IconData icon;
+
+  const _IconTile(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
+      ),
+      child: Icon(icon, size: 20, color: AppColors.brand950),
+    );
+  }
+}
+
+/// Confirm before a destructive action. True only when [action] is tapped.
+Future<bool> _confirmDestructive(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          style: TextButton.styleFrom(foregroundColor: AppColors.title),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// A profile section (About, Work experience…): title + count, collapsed by
+/// default; opens to its rows and an "Add …" button.
 class _ExpandableCard extends StatefulWidget {
   final String title;
+  final String addLabel;
   final int count;
   final bool isLoading;
   final VoidCallback onAdd;
@@ -1098,6 +1184,7 @@ class _ExpandableCard extends StatefulWidget {
 
   const _ExpandableCard({
     required this.title,
+    required this.addLabel,
     required this.count,
     this.isLoading = false,
     required this.onAdd,
@@ -1114,135 +1201,117 @@ class _ExpandableCardState extends State<_ExpandableCard> {
   @override
   Widget build(BuildContext context) {
     final hasItems = widget.count > 0;
-    final hideAdd = widget.title == 'About' && hasItems;
+    final isAbout = widget.title == 'About';
+    final hideAdd = isAbout && hasItems;
+    final motion = AppMotion.reduced(context) ? Duration.zero : AppMotion.base;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return _Card(
       child: Column(
         children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => setState(() => _expanded = !_expanded),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
+                  AppSpacing.s16, AppSpacing.s12, AppSpacing.s16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: hasItems ? _primary : AppColors.grey300,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          widget.title,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black87,
-                          ),
-                        ),
-                        if (hasItems && widget.title != 'About') ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '${widget.count}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _primary,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.title,
+                                style: AppText.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          ),
-                        ],
+                            if (hasItems && !isAbout) ...[
+                              const SizedBox(width: AppSpacing.s8),
+                              _CountBadge(widget.count),
+                            ],
+                          ],
+                        ),
+                        if (!hasItems && !widget.isLoading)
+                          const Text('Not added yet', style: AppText.caption),
                       ],
                     ),
-                    Icon(
-                      _expanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.grey400,
-                    ),
-                  ],
-                ),
+                  ),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: motion,
+                    curve: AppMotion.enter,
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.muted),
+                  ),
+                ],
               ),
             ),
           ),
-          if (_expanded) ...[
-            Divider(color: AppColors.grey100, height: 1, thickness: 1),
-            if (widget.isLoading)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: CircularProgressIndicator(),
-              )
-            else ...[
-              ...widget.children,
-              if (!hideAdd)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: GestureDetector(
-                    onTap: widget.onAdd,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: _primary.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: _primary.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          widget.title == 'About'
-                              ? '+ Add Bio'
-                              : '+ Add ${widget.title}',
-                          style: const TextStyle(
-                            color: _primaryDark,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
+          AnimatedSize(
+            duration: motion,
+            curve: AppMotion.enter,
+            alignment: Alignment.topCenter,
+            child: !_expanded
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    children: [
+                      const Divider(height: 1),
+                      if (widget.isLoading)
+                        ...const [_ItemRowSkeleton(), _ItemRowSkeleton()]
+                      else ...[
+                        for (var i = 0; i < widget.children.length; i++) ...[
+                          if (i > 0)
+                            const Divider(height: 1, indent: _rowIndent),
+                          widget.children[i],
+                        ],
+                        if (!hideAdd)
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.s16),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: widget.onAdd,
+                                icon: const Icon(Icons.add_rounded, size: 20),
+                                label: Text(widget.addLabel),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
+                      ],
+                    ],
                   ),
-                ),
-            ],
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
+/// Small count pill next to a section title.
+class _CountBadge extends StatelessWidget {
+  final int count;
+
+  const _CountBadge(this.count);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding:
+          const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: 2),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.fullAll,
+      ),
+      child: Text('$count', style: AppText.micro.copyWith(color: AppColors.body)),
+    );
+  }
+}
+
+/// One entry in a section. The whole row opens the editor; the trailing
+/// buttons edit or delete (delete asks first).
 class _ItemRow extends StatelessWidget {
   final IconData icon;
   final Widget content;
@@ -1250,75 +1319,89 @@ class _ItemRow extends StatelessWidget {
   // Null hides the delete button (e.g. required fields like About).
   final Future<String?> Function()? onDelete;
 
+  /// Named in the delete confirmation: Delete "Flutter"?
+  final String? name;
+
   const _ItemRow({
     required this.icon,
     required this.content,
     required this.onEdit,
     this.onDelete,
+    this.name,
   });
+
+  Future<void> _delete(BuildContext context) async {
+    final ok = await _confirmDestructive(
+      context,
+      title: name == null ? 'Delete this item?' : 'Delete "$name"?',
+      message: 'It will be removed from your profile.',
+      action: 'Delete',
+    );
+    if (!ok || !context.mounted) return;
+    final err = await onDelete!();
+    if (err != null && context.mounted) context.showErrorSnackBar(err);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.grey100, width: 1)),
+    return InkWell(
+      onTap: onEdit,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s12, AppSpacing.s4, AppSpacing.s12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _IconTile(icon),
+            const SizedBox(width: AppSpacing.s12),
+            Expanded(child: content),
+            IconButton(
+              tooltip: 'Edit',
+              onPressed: onEdit,
+              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.edit_outlined,
+                  size: 20, color: AppColors.muted),
+            ),
+            if (onDelete != null)
+              IconButton(
+                tooltip: 'Delete',
+                onPressed: () => _delete(context),
+                constraints:
+                    const BoxConstraints.tightFor(width: 44, height: 44),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    size: 20, color: AppColors.muted),
+              ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _ItemRowSkeleton extends StatelessWidget {
+  const _ItemRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: _background,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, color: _primary, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: content),
-          Row(
-            children: [
-              GestureDetector(
-                onTap: onEdit,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.grey100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    size: 20,
-                    color: AppColors.grey500,
-                  ),
-                ),
-              ),
-              if (onDelete != null) ...[
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () async {
-                    final err = await onDelete!();
-                    if (err != null && context.mounted) context.showErrorSnackBar(err);
-                  },
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      Icons.delete_outline,
-                      size: 20,
-                      color: Colors.red.shade400,
-                    ),
-                  ),
-                ),
+          SkeletonBox(width: 40, height: 40),
+          SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: 160, height: 14),
+                SizedBox(height: AppSpacing.s8),
+                SkeletonBox(width: 110, height: 12),
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -1326,6 +1409,7 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
+/// Full-screen editor: close (×), title, "Save"; an error strip on top.
 class _FormPage extends StatelessWidget {
   final String title;
   final bool loading;
@@ -1346,44 +1430,30 @@ class _FormPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 1,
         leading: IconButton(
-          icon: const Icon(Icons.close, color: AppColors.black87),
+          tooltip: 'Close',
+          icon: const Icon(Icons.close_rounded, color: AppColors.title),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-            color: AppColors.black87,
-          ),
-        ),
+        titleSpacing: 0,
+        title: Text(title),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: AppSpacing.s8),
             child: TextButton(
               onPressed: loading ? null : onSave,
               child: loading
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: _primary,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text(
+                  : Text(
                       'Save',
-                      style: TextStyle(
-                        color: _primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
+                      style: AppText.subtitle
+                          .copyWith(color: AppColors.brand700),
                     ),
             ),
           ),
@@ -1394,23 +1464,24 @@ class _FormPage extends StatelessWidget {
           if (error != null)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              color: Colors.red.shade50,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s16,
+                vertical: AppSpacing.s12,
+              ),
+              color: AppColors.errorSoft,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 16,
-                    color: Colors.red.shade700,
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(Icons.error_outline_rounded,
+                        size: 18, color: AppColors.errorText),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.s8),
                   Expanded(
                     child: Text(
                       error!,
-                      style: TextStyle(
-                        color: Colors.red.shade700,
-                        fontSize: 13,
-                      ),
+                      style: AppText.label.copyWith(color: AppColors.errorText),
                     ),
                   ),
                 ],
@@ -1419,10 +1490,14 @@ class _FormPage extends StatelessWidget {
           Expanded(
             child: scrollable
                 ? SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
+                        AppSpacing.s24, AppSpacing.s16, AppSpacing.s32),
                     child: child,
                   )
-                : Padding(padding: const EdgeInsets.all(20), child: child),
+                : Padding(
+                    padding: const EdgeInsets.all(AppSpacing.s16),
+                    child: child,
+                  ),
           ),
         ],
       ),
@@ -1430,6 +1505,8 @@ class _FormPage extends StatelessWidget {
   }
 }
 
+/// Select field: looks like the other fields (floating label, brand edge
+/// while open); its options open underneath in a floating menu card.
 class _DropdownField extends StatelessWidget {
   final String label;
   final String? value;
@@ -1449,121 +1526,99 @@ class _DropdownField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final motion = AppMotion.reduced(context) ? Duration.zero : AppMotion.base;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _labelText(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.grey600,
+        GestureDetector(
+          onTap: onToggle,
+          behavior: HitTestBehavior.opaque,
+          child: InputDecorator(
+            isEmpty: value == null,
+            isFocused: isExpanded,
+            decoration: _inputDec(label).copyWith(
+              suffixIcon: AnimatedRotation(
+                turns: isExpanded ? 0.5 : 0,
+                duration: motion,
+                curve: AppMotion.enter,
+                child: const Icon(Icons.keyboard_arrow_down_rounded,
+                    color: AppColors.muted),
+              ),
+            ),
+            child: value == null
+                ? const SizedBox.shrink()
+                : Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body.copyWith(color: AppColors.title),
+                  ),
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.grey300),
-          ),
-          child: Column(
-            children: [
-              GestureDetector(
-                onTap: onToggle,
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        value ?? 'Select $label',
-                        style: TextStyle(
-                          color: value == null
-                              ? AppColors.grey400
-                              : AppColors.black87,
-                          fontSize: 14,
-                        ),
+        AnimatedSize(
+          duration: motion,
+          curve: AppMotion.enter,
+          alignment: Alignment.topCenter,
+          child: !isExpanded
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  // Bottom room keeps the shadow inside AnimatedSize's clip.
+                  padding: const EdgeInsets.only(
+                      top: AppSpacing.s4, bottom: AppSpacing.s4),
+                  child: Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.mdAll,
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: AppShadows.card,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Column(
+                        children: [for (final opt in options) _option(opt)],
                       ),
-                      AnimatedRotation(
-                        turns: isExpanded ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.keyboard_arrow_down,
-                          color: AppColors.grey400,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                child: isExpanded
-                    ? Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: AppColors.grey100),
-                          ),
-                        ),
-                        child: Column(
-                          children: options.map((opt) {
-                            final isSelected = opt == value;
-                            return InkWell(
-                              onTap: () => onSelect(opt),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                color: isSelected
-                                    ? _primary.withValues(alpha: 0.05)
-                                    : Colors.transparent,
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      opt,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w600
-                                            : FontWeight.normal,
-                                        color: isSelected
-                                            ? _primaryDark
-                                            : AppColors.black87,
-                                      ),
-                                    ),
-                                    if (isSelected)
-                                      const Icon(
-                                        Icons.check,
-                                        size: 16,
-                                        color: _primaryDark,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
         ),
       ],
     );
   }
+
+  Widget _option(String opt) {
+    final selected = opt == value;
+    return InkWell(
+      onTap: () => onSelect(opt),
+      child: Container(
+        width: double.infinity,
+        color: selected ? AppColors.brand50 : null,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16,
+          vertical: AppSpacing.s12,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                opt,
+                style: AppText.body.copyWith(
+                  color: selected ? AppColors.brand950 : AppColors.title,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+            if (selected)
+              const Icon(Icons.check_rounded,
+                  size: 18, color: AppColors.brand950),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
+/// Month + year field that opens the date picker.
 class _DateField extends StatelessWidget {
   final String label;
   final DateTime? date;
@@ -1578,34 +1633,14 @@ class _DateField extends StatelessWidget {
       onTap: onTap,
       child: InputDecorator(
         isEmpty: !hasDate,
-        decoration: InputDecoration(
-          label: _labelText(label),
-          labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
-          floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 16,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.grey300),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: AppColors.grey300),
-          ),
-          suffixIcon: Icon(
-            Icons.calendar_today_outlined,
-            size: 18,
-            color: AppColors.grey400,
-          ),
+        decoration: _inputDec(label).copyWith(
+          suffixIcon: const Icon(Icons.calendar_today_outlined,
+              size: 20, color: AppColors.muted),
         ),
         child: hasDate
             ? Text(
                 DateFormat('MMM yyyy').format(date!),
-                style: const TextStyle(fontSize: 14, color: AppColors.black87),
+                style: AppText.body.copyWith(color: AppColors.title),
               )
             : const SizedBox.shrink(),
       ),
@@ -1613,26 +1648,133 @@ class _DateField extends StatelessWidget {
   }
 }
 
+OutlineInputBorder _fieldBorder(Color color, [double width = 1]) =>
+    OutlineInputBorder(
+      borderRadius: AppRadius.mdAll,
+      borderSide: BorderSide(color: color, width: width),
+    );
+
+/// Outlined text field: floating label, `surface` fill, `border-strong`
+/// edge that turns `brand-600` on focus.
 InputDecoration _inputDec(String label) => InputDecoration(
-  label: _labelText(label),
-  labelStyle: TextStyle(color: AppColors.grey500, fontSize: 14),
-  floatingLabelStyle: const TextStyle(color: _primary, fontSize: 13),
-  filled: true,
-  fillColor: Colors.white,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: BorderSide(color: AppColors.grey300),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: BorderSide(color: AppColors.grey300),
-  ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: const BorderSide(color: _primary, width: 1.5),
-  ),
-);
+      label: _labelText(label),
+      labelStyle: AppText.body.copyWith(color: AppColors.muted),
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => AppText.label.copyWith(
+          color: states.contains(WidgetState.focused)
+              ? AppColors.brand700
+              : AppColors.muted,
+        ),
+      ),
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: const EdgeInsets.all(AppSpacing.s16),
+      border: _fieldBorder(AppColors.borderStrong),
+      enabledBorder: _fieldBorder(AppColors.borderStrong),
+      focusedBorder: _fieldBorder(AppColors.brand600, 1.5),
+    );
+
+/// Checkbox whose label is tappable too ("I currently work here").
+class _CheckRow extends StatelessWidget {
+  final bool value;
+  final String label;
+  final ValueChanged<bool> onChanged;
+
+  const _CheckRow({
+    required this.value,
+    required this.label,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: AppRadius.smAll,
+      child: Row(
+        children: [
+          Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+          Flexible(
+            child: Text(
+              label,
+              style: AppText.body.copyWith(color: AppColors.title),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Removable tag (a technology, a preferred location): neutral chip.
+class _TagChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+
+  const _TagChip({required this.label, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      label: Text(label, style: AppText.label),
+      deleteIcon: const Icon(Icons.close_rounded, size: 16),
+      deleteIconColor: AppColors.muted,
+      deleteButtonTooltipMessage: 'Remove',
+      onDeleted: onRemove,
+      backgroundColor: AppColors.sunken,
+      side: BorderSide.none,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+    );
+  }
+}
+
+/// Text field + square "Add" button that turns the text into a tag. The
+/// button stretches to the field's height, so they line up at any text size.
+class _AddTagRow extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final ValueChanged<String> onAdd;
+
+  const _AddTagRow({
+    required this.controller,
+    required this.label,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              decoration: _inputDec(label),
+              onSubmitted: onAdd,
+              textInputAction: TextInputAction.done,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          SizedBox(
+            width: 54,
+            child: IconButton.filled(
+              tooltip: 'Add',
+              onPressed: () => onAdd(controller.text),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.brand950,
+                foregroundColor: AppColors.surface,
+                shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.mdAll),
+              ),
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 // ── Skills Section ────────────────────────────────────────────────────────────
 
@@ -1645,41 +1787,32 @@ class _SkillsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
       title: 'Skills',
+      addLabel: 'Add skill',
       count: items.length,
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
           .map(
             (e) => _ItemRow(
-              icon: Icons.code_outlined,
+              icon: Icons.code_rounded,
+              name: e.skillName,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    e.skillName,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.black87,
-                    ),
-                  ),
+                  Text(e.skillName, style: AppText.subtitle),
                   if (e.proficiencyLevel != null || e.skillsCategory != null)
                     Text(
                       [
                         if (e.proficiencyLevel != null)
                           _capitalize(e.proficiencyLevel!),
                         SkillModel.categoryLabelFromValue(e.skillsCategory),
-                      ].whereType<String>().join(' • '),
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                      ].whereType<String>().join(' · '),
+                      style: _metaStyle,
                     ),
                   if (e.yearsOfExperience != null)
                     Text(
                       '${e.yearsOfExperience} yr${e.yearsOfExperience! > 1 ? 's' : ''} experience',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: _primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppText.caption,
                     ),
                 ],
               ),
@@ -1810,7 +1943,7 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
   Widget build(BuildContext context) {
     final rules = _watchRules(ref);
     return _FormPage(
-      title: widget.existing != null ? 'Edit Skill' : 'Add Skill',
+      title: widget.existing != null ? 'Edit skill' : 'Add skill',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -1818,11 +1951,11 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
         children: [
           TextField(
             controller: _nameCtrl,
-            decoration: _inputDec('Skill Name *'),
+            decoration: _inputDec('Skill name *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DropdownField(
-            label: rules.label('skills.proficiency_level', 'Proficiency Level'),
+            label: rules.label('skills.proficiency_level', 'Proficiency level'),
             value: _proficiency,
             isExpanded: _proficiencyExpanded,
             options: SkillModel.proficiencyOptions,
@@ -1833,9 +1966,9 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
               _proficiencyExpanded = false;
             }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DropdownField(
-            label: rules.label('skills.skills_category', 'Skill Category'),
+            label: rules.label('skills.skills_category', 'Skill category'),
             value: _selectedCategoryLabel,
             isExpanded: _categoryExpanded,
             options: SkillModel.categoryLabels,
@@ -1846,12 +1979,12 @@ class _SkillPageState extends ConsumerState<_SkillPage> {
               _categoryExpanded = false;
             }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _yearsCtrl,
             keyboardType: TextInputType.number,
             decoration: _inputDec(rules.label(
-                'skills.years_of_experience', 'Years of Experience')),
+                'skills.years_of_experience', 'Years of experience')),
           ),
         ],
       ),
@@ -1870,6 +2003,7 @@ class _ProjectsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
       title: 'Projects',
+      addLabel: 'Add project',
       count: items.length,
       isLoading: isLoading,
       onAdd: () => _showPage(context),
@@ -1877,41 +2011,21 @@ class _ProjectsSection extends ConsumerWidget {
           .map(
             (e) => _ItemRow(
               icon: Icons.rocket_launch_outlined,
+              name: e.projectName,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    e.projectName,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
+                  Text(e.projectName, style: AppText.subtitle),
                   Text(
                     _dateRange(e.startDate, e.endDate, e.isOngoing),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppText.caption,
                   ),
-                  if (e.technologiesUsed.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    _QuillHtmlPreview(e.projectDescription,
-                        style: TextStyle(
-                            fontSize: 12, color: AppColors.grey700, height: 1.4)),
+                  if (e.technologiesUsed.isNotEmpty)
+                    Text(e.technologiesUsed.join(' · '), style: _metaStyle),
+                  if (e.projectDescription.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.s4),
+                    _QuillHtmlPreview(e.projectDescription, style: _descStyle),
                   ],
-                  const SizedBox(height: 4),
-                  Text(
-                    e.projectDescription,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.grey700,
-                      height: 1.4,
-                    ),
-                  ),
                 ],
               ),
               onEdit: () => _showPage(context, existing: e),
@@ -2096,7 +2210,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
   Widget build(BuildContext context) {
     final rules = _watchRules(ref);
     return _FormPage(
-      title: widget.existing != null ? 'Edit Project' : 'Add Project',
+      title: widget.existing != null ? 'Edit project' : 'Add project',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -2105,101 +2219,64 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
         children: [
           TextField(
             controller: _nameCtrl,
-            decoration: _inputDec('Project Name *'),
+            decoration: _inputDec('Project name *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _QuillField(controller: _descCtrl, label: 'Description *'),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           // Tech tag input
-          Text(
-            'Technologies Used *',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.grey600,
-            ),
-          ),
-          const SizedBox(height: 6),
+          _labelText('Technologies used *', style: AppText.label),
+          const SizedBox(height: AppSpacing.s8),
           if (_tags.isNotEmpty) ...[
             Wrap(
-              spacing: 6,
-              runSpacing: 4,
+              spacing: AppSpacing.s8,
               children: _tags
                   .map(
-                    (t) => Chip(
-                      label: Text(t, style: const TextStyle(fontSize: 12)),
-                      deleteIcon: const Icon(Icons.close, size: 14),
-                      onDeleted: () => setState(() => _tags.remove(t)),
-                      backgroundColor: _primary.withValues(alpha: 0.1),
-                      side: BorderSide(color: _primary.withValues(alpha: 0.3)),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    (t) => _TagChip(
+                      label: t,
+                      onRemove: () => setState(() => _tags.remove(t)),
                     ),
                   )
                   .toList(),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.s8),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _techInputCtrl,
-                  decoration: _inputDec('Add technology, press Enter'),
-                  onSubmitted: _addTag,
-                  textInputAction: TextInputAction.done,
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => _addTag(_techInputCtrl.text),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: _primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 20),
-                ),
-              ),
-            ],
+          _AddTagRow(
+            controller: _techInputCtrl,
+            label: 'Add technology, press Enter',
+            onAdd: _addTag,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DateField(
-            label: 'Start Date *',
+            label: 'Start date *',
             date: _startDate,
             onTap: () => _pickDate(true),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Checkbox(
-                value: _isOngoing,
-                activeColor: _primary,
-                onChanged: (v) => setState(() {
-                  _isOngoing = v ?? false;
-                  if (_isOngoing) _endDate = null;
-                }),
-              ),
-              const Text('Ongoing project', style: TextStyle(fontSize: 14)),
-            ],
+          const SizedBox(height: AppSpacing.s12),
+          _CheckRow(
+            value: _isOngoing,
+            label: 'Ongoing project',
+            onChanged: (v) => setState(() {
+              _isOngoing = v;
+              if (_isOngoing) _endDate = null;
+            }),
           ),
           if (!_isOngoing) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             _DateField(
               // Required unless ongoing — validated in _save.
-              label: 'End Date *',
+              label: 'End date *',
               date: _endDate,
               onTap: () => _pickDate(false),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
           ],
           TextField(
             controller: _urlCtrl,
             decoration: _inputDec(
                 _optLabel(rules, 'projects.project_url', 'Project URL')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _githubCtrl,
             decoration: _inputDec(
@@ -2222,39 +2299,25 @@ class _CertificationsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return _ExpandableCard(
       title: 'Certifications',
+      addLabel: 'Add certification',
       count: items.length,
       isLoading: isLoading,
       onAdd: () => _showPage(context),
       children: items
           .map(
             (e) => _ItemRow(
-              icon: Icons.verified_outlined,
+              icon: Icons.card_membership_outlined,
+              name: e.certificationName,
               content: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    e.certificationName,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    e.issuingOrganization,
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
-                  ),
-                  const SizedBox(height: 2),
+                  Text(e.certificationName, style: AppText.subtitle),
+                  Text(e.issuingOrganization, style: _metaStyle),
                   Text(
                     e.doesNotExpire
-                        ? 'Issued ${_fmtDate(e.issueDate)} • No expiration'
-                        : 'Issued ${_fmtDate(e.issueDate)}${e.expirationDate != null ? ' • Expires ${_fmtDate(e.expirationDate!)}' : ''}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: _primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                        ? 'Issued ${_fmtDate(e.issueDate)} · No expiration'
+                        : 'Issued ${_fmtDate(e.issueDate)}${e.expirationDate != null ? ' · Expires ${_fmtDate(e.expirationDate!)}' : ''}',
+                    style: AppText.caption,
                   ),
                 ],
               ),
@@ -2438,8 +2501,8 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
     final rules = _watchRules(ref);
     return _FormPage(
       title: widget.existing != null
-          ? 'Edit Certification'
-          : 'Add Certification',
+          ? 'Edit certification'
+          : 'Add certification',
       loading: _loading,
       error: _error,
       onSave: _save,
@@ -2447,49 +2510,44 @@ class _CertificationPageState extends ConsumerState<_CertificationPage> {
         children: [
           TextField(
             controller: _nameCtrl,
-            decoration: _inputDec('Certification Name *'),
+            decoration: _inputDec('Certification name *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _orgCtrl,
-            decoration: _inputDec('Issuing Organization *'),
+            decoration: _inputDec('Issuing organization *'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DateField(
-            label: 'Issue Date *',
+            label: 'Issue date *',
             date: _issueDate,
             onTap: () => _pickDate(true),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Checkbox(
-                value: _doesNotExpire,
-                activeColor: _primary,
-                onChanged: (v) => setState(() {
-                  _doesNotExpire = v ?? false;
-                  if (_doesNotExpire) _expirationDate = null;
-                }),
-              ),
-              const Text('Does not expire', style: TextStyle(fontSize: 14)),
-            ],
+          const SizedBox(height: AppSpacing.s12),
+          _CheckRow(
+            value: _doesNotExpire,
+            label: 'Does not expire',
+            onChanged: (v) => setState(() {
+              _doesNotExpire = v;
+              if (_doesNotExpire) _expirationDate = null;
+            }),
           ),
           if (!_doesNotExpire) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             _DateField(
               // Required unless "Does not expire" — validated in _save.
-              label: 'Expiration Date *',
+              label: 'Expiration date *',
               date: _expirationDate,
               onTap: () => _pickDate(false),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
           ],
           TextField(
             controller: _credIdCtrl,
             decoration: _inputDec(_optLabel(
                 rules, 'certifications.credential_id', 'Credential ID')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _credUrlCtrl,
             decoration: _inputDec(_optLabel(
@@ -2551,36 +2609,26 @@ class _QuillField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final editorDecoration = BoxDecoration(
-      border: Border.all(color: AppColors.grey300),
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-      color: Colors.white,
+    final editor = Padding(
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      child: quill.QuillEditor.basic(
+        controller: controller,
+        config: const quill.QuillEditorConfig(padding: EdgeInsets.zero),
+      ),
     );
 
-    final editorChild = quill.QuillEditor.basic(
-      controller: controller,
-      config: const quill.QuillEditorConfig(padding: EdgeInsets.zero),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _labelText(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.grey600,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.grey300),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-            color: Colors.white,
-          ),
-          child: quill.QuillSimpleToolbar(
+    // Toolbar and editor share one 12px-radius box, split by a hairline.
+    final box = Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.borderStrong),
+      ),
+      child: Column(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          quill.QuillSimpleToolbar(
             controller: controller,
             config: const quill.QuillSimpleToolbarConfig(
               showFontFamily: false,
@@ -2597,22 +2645,21 @@ class _QuillField extends StatelessWidget {
               showListCheck: false,
             ),
           ),
-        ),
-        if (expand)
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: editorDecoration,
-              child: editorChild,
-            ),
-          )
-        else
-          Container(
-            height: 120,
-            padding: const EdgeInsets.all(12),
-            decoration: editorDecoration,
-            child: editorChild,
-          ),
+          const Divider(height: 1),
+          if (expand)
+            Expanded(child: editor)
+          else
+            SizedBox(height: 120, child: editor),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _labelText(label, style: AppText.label),
+        const SizedBox(height: AppSpacing.s8),
+        if (expand) Expanded(child: box) else box,
       ],
     );
   }
@@ -2632,34 +2679,13 @@ String _dateRange(String start, String? end, bool isCurrent) {
 
 // ── Upgrade Banner ────────────────────────────────────────────────────────────
 
-class _UpgradeBannerSection extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_UpgradeBannerSection> createState() =>
-      _UpgradeBannerSectionState();
-}
-
-class _UpgradeBannerSectionState extends ConsumerState<_UpgradeBannerSection>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _pulse;
+/// Free or expired plan only: a quiet card that leads to Plans. The page's
+/// one dark banner is One Click Resume below, so this one stays light.
+class _UpgradeBannerSection extends ConsumerWidget {
+  const _UpgradeBannerSection();
 
   @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1800))
-      ..repeat(reverse: true);
-    _pulse = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final sub = ref.watch(subscriptionProvider);
     final currentSub = sub.asData?.value?.subscription;
 
@@ -2669,132 +2695,47 @@ class _UpgradeBannerSectionState extends ConsumerState<_UpgradeBannerSection>
         !currentSub.isActive;
     if (!isFreeOrExpired) return const SizedBox.shrink();
 
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context2, _) => GestureDetector(
-        onTap: () => context.push(PlansView.routePath),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary
-                    .withValues(alpha: 0.22 + _pulse.value * 0.28),
-                blurRadius: 10 + _pulse.value * 14,
-                spreadRadius: _pulse.value * 2,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      AppColors.primaryDarkest,
-                      AppColors.primaryDark,
-                      Color(0xFF1E7A52)
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+      child: _Card(
+        child: InkWell(
+          onTap: () => context.push(PlansView.routePath),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s16),
+            child: Row(
+              children: [
+                const _IconTile(Icons.workspace_premium_outlined),
+                const SizedBox(width: AppSpacing.s12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Plans & credits', style: AppText.subtitle),
+                      Text(
+                        'Unlock AI search and unlimited applications',
+                        style: AppText.caption,
+                      ),
                     ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(
-                        alpha: 0.25 + _pulse.value * 0.35),
-                    width: 1.2,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(
-                            alpha: 0.10 + _pulse.value * 0.06),
-                        border: Border.all(
-                          color: const Color(0xFFFFD700)
-                              .withValues(alpha: 0.4 + _pulse.value * 0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: const Icon(Icons.workspace_premium_rounded,
-                          color: Color(0xFFFFD700), size: 24),
+                const SizedBox(width: AppSpacing.s8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s12, vertical: 6),
+                  decoration: const BoxDecoration(
+                    color: AppColors.brand950,
+                    borderRadius: AppRadius.fullAll,
+                  ),
+                  child: Text(
+                    'Upgrade',
+                    style: AppText.label.copyWith(
+                      color: AppColors.surface,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Plans & Credits',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                                letterSpacing: 0.2),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Unlock AI search & unlimited applications',
-                            style: TextStyle(
-                                color: Colors.white60, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedBuilder(
-                      animation: _pulse,
-                      builder: (ctx2, _) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 13, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(
-                                  alpha: 0.4 + _pulse.value * 0.3),
-                              blurRadius: 6 + _pulse.value * 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Text(
-                          'Upgrade',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Positioned(
-                top: 9,
-                right: 88,
-                child: Icon(Icons.auto_awesome,
-                    size: 11,
-                    color: Colors.white
-                        .withValues(alpha: 0.25 + _pulse.value * 0.55)),
-              ),
-              Positioned(
-                bottom: 10,
-                right: 100,
-                child: Icon(Icons.auto_awesome,
-                    size: 7,
-                    color: Colors.white
-                        .withValues(alpha: 0.15 + _pulse.value * 0.45)),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2891,143 +2832,143 @@ class _AIResumeBannerSectionState
   @override
   Widget build(BuildContext context) {
     if (widget.alreadyUsed) return _buildAlreadyUsedBanner();
-    return Column(
-      children: [
-        GestureDetector(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_primaryDarkest, _primaryDark, _primary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: _expanded
-                  ? const BorderRadius.only(
-                      topLeft: Radius.circular(12),
-                      topRight: Radius.circular(12),
-                    )
-                  : BorderRadius.circular(12),
-              boxShadow: _expanded
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: _primary.withValues(alpha: 0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'One Click Resume',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Get 3x more interviews. AI analyzes & rewrites your resume to match top employer criteria.',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 12,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _expanded ? 'Hide Details' : 'Generate Now',
-                              style: const TextStyle(
-                                color: _primaryDark,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
+    final motion = AppMotion.reduced(context) ? Duration.zero : AppMotion.slow;
+
+    // Same flat brand-950 banner as the one on Home.
+    return Padding(
+      padding: AppSpacing.screen,
+      child: Column(
+        children: [
+          Material(
+            color: AppColors.brand950,
+            borderRadius: _expanded
+                ? const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.lg))
+                : AppRadius.lgAll,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.s16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'One Click Resume',
+                            style:
+                                AppText.title.copyWith(color: AppColors.surface),
+                          ),
+                          const SizedBox(height: AppSpacing.s4),
+                          Text.rich(
+                            const TextSpan(
+                              children: [
+                                TextSpan(text: 'Get '),
+                                TextSpan(
+                                  text: '3x',
+                                  style: TextStyle(
+                                    color: AppColors.mint200,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' more interviews. AI analyzes & '
+                                      'rewrites your resume to match top '
+                                      'employer criteria.',
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 4),
-                            AnimatedRotation(
-                              turns: _expanded ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 250),
-                              child: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                color: _primaryDark,
-                                size: 18,
-                              ),
+                            style: AppText.label.copyWith(
+                              color: AppColors.surface.withValues(alpha: 0.8),
+                              fontWeight: FontWeight.w400,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(height: AppSpacing.s12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.s12, vertical: 6),
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: AppRadius.fullAll,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _expanded ? 'Hide details' : 'Generate now',
+                                  style: AppText.label.copyWith(
+                                    color: AppColors.brand950,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.s4),
+                                AnimatedRotation(
+                                  turns: _expanded ? 0.5 : 0,
+                                  duration: motion,
+                                  curve: AppMotion.enter,
+                                  child: const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    color: AppColors.brand950,
+                                    size: 18,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppSpacing.s12),
+                    const Icon(
+                      Icons.description_outlined,
+                      color: AppColors.mint200,
+                      size: 44,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                const _BlinkingAIIcon(size: 80),
-              ],
+              ),
             ),
           ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          child: _expanded ? _buildExpandedContent() : const SizedBox.shrink(),
-        ),
-      ],
+          AnimatedSize(
+            duration: motion,
+            curve: AppMotion.enter,
+            alignment: Alignment.topCenter,
+            child: _expanded
+                ? _buildExpandedContent()
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildAlreadyUsedBanner() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return _Card(
+      padding: const EdgeInsets.all(AppSpacing.s16),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.check_circle_outline,
-            color: Colors.green.shade600,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
+          const Icon(Icons.check_circle_rounded,
+              color: AppColors.success, size: 20),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'One Click Resume Used ✓',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.black87,
+                  'One Click Resume used',
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(
-                  'Your profile was already created via AI. Edit sections manually to update.',
-                  style: TextStyle(fontSize: 12, color: AppColors.black54),
+                const SizedBox(height: 2),
+                const Text(
+                  'Your profile was already created with AI. Edit the '
+                  'sections below to update it.',
+                  style: AppText.caption,
                 ),
               ],
             ),
@@ -3038,16 +2979,16 @@ class _AIResumeBannerSectionState
   }
 
   Widget _buildExpandedContent() {
+    final hasFile = _selectedFilePath != null;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(12),
-          bottomRight: Radius.circular(12),
-        ),
-        border: Border.all(color: _primary.withValues(alpha: 0.2)),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius:
+            BorderRadius.vertical(bottom: Radius.circular(AppRadius.lg)),
+        border: Border.fromBorderSide(BorderSide(color: AppColors.border)),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3072,110 +3013,101 @@ class _AIResumeBannerSectionState
             'How it works',
             'Tap below to select your CV. AI extracts your experience, skills, and education automatically.',
           ),
-          const SizedBox(height: 20),
-          GestureDetector(
-            onTap: (_parsing || _checkingFile) ? null : _pickFile,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-              decoration: BoxDecoration(
-                color: _selectedFilePath != null
-                    ? _primary.withValues(alpha: 0.04)
-                    : AppColors.grey50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _selectedFilePath != null
-                      ? _primary.withValues(alpha: 0.4)
-                      : AppColors.grey300,
-                  width: 1.5,
+          const SizedBox(height: AppSpacing.s4),
+          // ── Drop zone ──
+          Material(
+            color: hasFile ? AppColors.brand50 : AppColors.sunken,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.mdAll,
+              side: BorderSide(
+                color: hasFile ? AppColors.brand600 : AppColors.borderStrong,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: (_parsing || _checkingFile) ? null : _pickFile,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.s24,
+                  horizontal: AppSpacing.s16,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: _checkingFile
+                      ? Column(
+                          children: [
+                            const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(height: AppSpacing.s8),
+                            Text(
+                              'Checking file…',
+                              style: AppText.label
+                                  .copyWith(color: AppColors.title),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          children: [
+                            Icon(
+                              hasFile
+                                  ? Icons.description_outlined
+                                  : Icons.upload_file_outlined,
+                              size: 32,
+                              color: hasFile
+                                  ? AppColors.brand950
+                                  : AppColors.muted,
+                            ),
+                            const SizedBox(height: AppSpacing.s8),
+                            Text(
+                              hasFile
+                                  ? _selectedFileName!
+                                  : 'Tap to select your English CV',
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.label.copyWith(
+                                color: hasFile
+                                    ? AppColors.brand950
+                                    : AppColors.title,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.s4),
+                            const Text(
+                              'Supports PDF, DOC, DOCX',
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
                 ),
               ),
-              child: _checkingFile
-                  ? const Column(
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Checking file…',
-                          style: TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        Icon(
-                          _selectedFilePath != null
-                              ? Icons.description_outlined
-                              : Icons.cloud_upload_outlined,
-                          size: 34,
-                          color: _selectedFilePath != null
-                              ? _primaryDark
-                              : AppColors.grey400,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _selectedFilePath != null
-                              ? _selectedFileName!
-                              : 'Tap to select your English CV',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _selectedFilePath != null
-                                ? _primaryDark
-                                : AppColors.black87,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Supports PDF, DOC, DOCX',
-                          style: AppTextStyles.captionSmall,
-                        ),
-                      ],
-                    ),
             ),
           ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            onTap: _parsing ? null : _parseCV,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: double.infinity,
-              height: 48,
-              decoration: BoxDecoration(
-                color: (_selectedFilePath == null || _parsing)
-                    ? AppColors.grey300
-                    : _primaryDark,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: _parsing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        _selectedFilePath != null
-                            ? 'Parse with AI'
-                            : 'Select File First',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: _selectedFilePath == null
-                              ? Colors.black38
-                              : Colors.white,
-                          fontSize: 14,
-                        ),
+          const SizedBox(height: AppSpacing.s16),
+          // Without a file it still opens the picker, but looks inactive.
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _parsing ? null : _parseCV,
+              style: hasFile
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor: AppColors.sunken,
+                      foregroundColor: AppColors.muted,
+                    ),
+              child: _parsing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.muted,
                       ),
-              ),
+                    )
+                  : Text(hasFile ? 'Parse with AI' : 'Select a file first'),
             ),
           ),
         ],
@@ -3185,41 +3117,24 @@ class _AIResumeBannerSectionState
 
   Widget _buildInstruction(IconData icon, String title, String description) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: _primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 17, color: _primaryDark),
-          ),
-          const SizedBox(width: 12),
+          _IconTile(icon),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.black87,
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.grey600,
-                    height: 1.4,
-                  ),
-                ),
+                Text(description, style: AppText.caption),
               ],
             ),
           ),
@@ -3245,12 +3160,12 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
   late final Animation<double> _anim;
 
   static const _sectionIcons = <String, IconData>{
-    'basic_info': Icons.person_outline,
+    'basic_info': Icons.person_outline_rounded,
     'personal_details': Icons.badge_outlined,
-    'professional_profile': Icons.work_outline,
+    'professional_profile': Icons.work_outline_rounded,
     'work_experience': Icons.business_center_outlined,
     'education': Icons.school_outlined,
-    'skills': Icons.code_outlined,
+    'skills': Icons.code_rounded,
   };
 
   @override
@@ -3288,239 +3203,210 @@ class _ProfileCompletionCardState extends State<_ProfileCompletionCard>
     final pct = widget.profile?.profileCompleted ?? 0;
     final breakdown = widget.profile?.completionBreakdown;
     final isComplete = pct >= 100;
-    final ringColor = isComplete ? _primary : const Color(0xFFFFB84D);
+    // Marks use brand-600 / warning; the number uses the readable text shade.
+    final ringColor = isComplete ? AppColors.brand600 : AppColors.warning;
+    final pctColor = isComplete ? AppColors.brand950 : AppColors.warningText;
     final hasBreakdown = breakdown != null && breakdown.sections.isNotEmpty;
 
-    return GestureDetector(
-      onTap: (!isComplete && hasBreakdown) ? _toggle : null,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: AnimatedBuilder(
-          animation: _anim,
-          builder: (context, child) {
-            final collapsed = _anim.value == 0.0;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Header: title + chevron + circular ring ──
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Profile Completion',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            isComplete
-                                ? 'Your profile is complete!'
-                                : 'Complete your profile to get noticed',
-                            style: AppTextStyles.captionSmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (hasBreakdown && !isComplete)
-                      Transform.rotate(
-                        angle: _anim.value * 3.14159,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 20,
-                          color: AppColors.grey400,
-                        ),
-                      ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 52,
-                      height: 52,
-                      child: CustomPaint(
-                        painter: _CompletionRingPainter(
-                          progress: pct / 100.0,
-                          ringColor: ringColor,
-                        ),
-                        child: Center(
-                          child: Text(
-                            '$pct%',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: ringColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                // ── Overall progress bar ──
-                const SizedBox(height: 12),
-                Stack(
-                  children: [
-                    Container(
-                      height: 7,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: AppColors.grey200,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
-                    _AnimatedProgressFill(progress: pct / 100.0),
-                  ],
-                ),
-                // ── Tap hint (collapsed + not complete + has breakdown) ──
-                if (hasBreakdown && !isComplete && collapsed) ...[
-                  const SizedBox(height: 8),
+    return _Card(
+      child: InkWell(
+        onTap: (!isComplete && hasBreakdown) ? _toggle : null,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          child: AnimatedBuilder(
+            animation: _anim,
+            builder: (context, child) {
+              final collapsed = _anim.value == 0.0;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Header: title + chevron + circular ring ──
                   Row(
                     children: [
-                      Icon(
-                        Icons.touch_app_outlined,
-                        size: 13,
-                        color: AppColors.grey400,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Profile completion',
+                                style: AppText.subtitle),
+                            Text(
+                              isComplete
+                                  ? 'Your profile is complete'
+                                  : 'Complete your profile to get noticed',
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Tap to see what\'s left',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.grey400,
+                      if (hasBreakdown && !isComplete) ...[
+                        const SizedBox(width: AppSpacing.s8),
+                        Transform.rotate(
+                          angle: _anim.value * math.pi,
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: AppSpacing.s8),
+                      SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: CustomPaint(
+                          painter: _CompletionRingPainter(
+                            progress: pct / 100.0,
+                            ringColor: ringColor,
+                          ),
+                          child: Center(
+                            child: Text(
+                              '$pct%',
+                              style: AppText.caption.copyWith(
+                                color: pctColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                ],
-                // ── Expandable section rows ──
-                if (hasBreakdown)
-                  ClipRect(
-                    child: Align(heightFactor: _anim.value, child: child),
+                  // ── Overall progress bar ──
+                  const SizedBox(height: AppSpacing.s12),
+                  Stack(
+                    children: [
+                      Container(
+                        height: 6,
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: AppColors.sunken,
+                          borderRadius: AppRadius.fullAll,
+                        ),
+                      ),
+                      _AnimatedProgressFill(progress: pct / 100.0),
+                    ],
                   ),
-              ],
-            );
-          },
-          // Static subtree — only clipped by the animation
-          child: breakdown != null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 12),
-                    ...breakdown.sections.map((s) {
-                      final icon =
-                          _sectionIcons[s.key] ?? Icons.circle_outlined;
-                      final sectionColor = s.isComplete
-                          ? _primary
-                          : s.percentage > 0
-                          ? const Color(0xFFFFB84D)
-                          : AppColors.grey400;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: s.isComplete
-                                    ? _primary.withValues(alpha: 0.1)
-                                    : AppColors.grey100,
-                                borderRadius: BorderRadius.circular(8),
+                  // ── Tap hint (collapsed + not complete + has breakdown) ──
+                  if (hasBreakdown && !isComplete && collapsed) ...[
+                    const SizedBox(height: AppSpacing.s8),
+                    const Row(
+                      children: [
+                        Icon(Icons.touch_app_outlined,
+                            size: 14, color: AppColors.muted),
+                        SizedBox(width: AppSpacing.s4),
+                        Text("Tap to see what's left", style: AppText.caption),
+                      ],
+                    ),
+                  ],
+                  // ── Expandable section rows ──
+                  if (hasBreakdown)
+                    ClipRect(
+                      child: Align(heightFactor: _anim.value, child: child),
+                    ),
+                ],
+              );
+            },
+            // Static subtree — only clipped by the animation
+            child: breakdown != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSpacing.s16),
+                      const Divider(height: 1),
+                      const SizedBox(height: AppSpacing.s12),
+                      ...breakdown.sections.map((s) {
+                        final icon =
+                            _sectionIcons[s.key] ?? Icons.circle_outlined;
+                        final barColor = s.isComplete
+                            ? AppColors.brand600
+                            : s.percentage > 0
+                                ? AppColors.warning
+                                : AppColors.subtle;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.sunken,
+                                  borderRadius: AppRadius.smAll,
+                                ),
+                                child: Icon(
+                                  icon,
+                                  size: 16,
+                                  color: s.isComplete
+                                      ? AppColors.brand950
+                                      : AppColors.muted,
+                                ),
                               ),
-                              child: Icon(icon, size: 15, color: sectionColor),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          s.label,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: AppColors.black87,
-                                          ),
-                                        ),
-                                      ),
-                                      if (s.isComplete)
-                                        const Icon(
-                                          Icons.check_circle,
-                                          size: 14,
-                                          color: _primary,
-                                        )
-                                      else
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: s.percentage > 0
-                                                ? const Color(0xFFFFF3E0)
-                                                : AppColors.grey100,
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
-                                          ),
+                              const SizedBox(width: AppSpacing.s12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
                                           child: Text(
-                                            '${s.percentage}%',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: s.percentage > 0
-                                                  ? const Color(0xFFE65100)
-                                                  : AppColors.grey500,
-                                            ),
+                                            s.label,
+                                            style: AppText.label.copyWith(
+                                                color: AppColors.title),
                                           ),
                                         ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 5),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: LinearProgressIndicator(
-                                      value: s.percentage / 100.0,
-                                      minHeight: 4,
-                                      backgroundColor: AppColors.grey100,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        sectionColor,
+                                        if (s.isComplete)
+                                          const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 16,
+                                            color: AppColors.success,
+                                          )
+                                        else
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.s8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: s.percentage > 0
+                                                  ? AppColors.warningSoft
+                                                  : AppColors.sunken,
+                                              borderRadius: AppRadius.fullAll,
+                                            ),
+                                            child: Text(
+                                              '${s.percentage}%',
+                                              style: AppText.micro.copyWith(
+                                                color: s.percentage > 0
+                                                    ? AppColors.warningText
+                                                    : AppColors.muted,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.s4),
+                                    ClipRRect(
+                                      borderRadius: AppRadius.fullAll,
+                                      child: LinearProgressIndicator(
+                                        value: s.percentage / 100.0,
+                                        minHeight: 4,
+                                        backgroundColor: AppColors.sunken,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                          barColor,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                )
-              : const SizedBox.shrink(),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     );
@@ -3545,7 +3431,7 @@ class _AnimatedProgressFillState extends State<_AnimatedProgressFill>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 400),
     );
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic);
     _ctrl.forward();
@@ -3568,17 +3454,10 @@ class _AnimatedProgressFillState extends State<_AnimatedProgressFill>
           alignment: Alignment.centerLeft,
           widthFactor: w,
           child: Container(
-            height: 7,
-            decoration: BoxDecoration(
-              color: _primary,
-              borderRadius: BorderRadius.circular(7),
-              boxShadow: [
-                BoxShadow(
-                  color: _primary.withValues(alpha: 0.4),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+            height: 6,
+            decoration: const BoxDecoration(
+              color: AppColors.brand600,
+              borderRadius: AppRadius.fullAll,
             ),
           ),
         );
@@ -3603,7 +3482,7 @@ class _CompletionRingPainter extends CustomPainter {
       center,
       radius,
       Paint()
-        ..color = const Color(0xFFEEEEEE)
+        ..color = AppColors.sunken
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeW,
     );
@@ -3770,6 +3649,13 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
       setState(() => _imagePath = null);
       return;
     }
+    final ok = await _confirmDestructive(
+      context,
+      title: 'Remove your photo?',
+      message: 'Your profile will show your initial instead.',
+      action: 'Remove',
+    );
+    if (!ok || !mounted) return;
     final err = await ref.read(profileProvider.notifier).deleteAvatar();
     if (!mounted) return;
     if (err != null) {
@@ -3887,111 +3773,90 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   @override
   Widget build(BuildContext context) {
     final rules = _watchRules(ref);
+    final typedName = _fullNameCtrl.text.trim();
+    final name =
+        typedName.isNotEmpty ? typedName : (widget.user?.name ?? '');
+    final hasPhoto =
+        _imagePath != null || widget.profile?.profileImage != null;
+
     return _FormPage(
-      title: 'Personal Info',
+      title: 'Personal info',
       loading: _loading,
       error: _error,
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Profile picture
+          // Profile photo
           Center(
-            child: GestureDetector(
-              onTap: _pickImage,
-              child: Stack(
-                children: [
-                  Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade100,
-                      shape: BoxShape.circle,
+            child: Semantics(
+              button: true,
+              label: 'Change profile photo',
+              child: GestureDetector(
+                onTap: _pickImage,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _Avatar(
+                      size: 88,
+                      name: name,
+                      imageUrl: widget.profile?.profileImage,
+                      filePath: _imagePath,
                     ),
-                    child: ClipOval(
-                      child: _imagePath != null
-                          ? Image.file(File(_imagePath!), fit: BoxFit.cover)
-                          : widget.profile?.profileImage != null
-                          ? Image.network(
-                              widget.profile!.profileImage!,
-                              fit: BoxFit.cover,
-                            )
-                          : Center(
-                              child: Text(
-                                () {
-                                  final n = _fullNameCtrl.text.trim().isNotEmpty
-                                      ? _fullNameCtrl.text.trim()
-                                      : (widget.user?.name ?? '');
-                                  return n.isNotEmpty
-                                      ? n[0].toUpperCase()
-                                      : 'U';
-                                }(),
-                                style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.deepOrange.shade700,
-                                ),
-                              ),
-                            ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: _primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt,
-                        size: 14,
-                        color: Colors.white,
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: AppColors.brand950,
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: AppColors.surface, width: 2),
+                        ),
+                        child: const Icon(
+                          Icons.photo_camera_outlined,
+                          size: 16,
+                          color: AppColors.surface,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: Text(
-              'Tap to change photo',
-              style: AppTextStyles.captionSmall,
-            ),
-          ),
-          if (_imagePath != null || widget.profile?.profileImage != null)
-            Center(
-              child: TextButton(
-                onPressed: _removePhoto,
-                child: Text(
-                  'Remove Photo',
-                  style: TextStyle(
-                    color: Colors.red.shade400,
-                    fontSize: 12,
-                  ),
+                  ],
                 ),
               ),
             ),
-          const SizedBox(height: 20),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          const Center(
+            child: Text('Tap to change photo', style: AppText.caption),
+          ),
+          if (hasPhoto)
+            Center(
+              child: TextButton(
+                onPressed: _removePhoto,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.errorText,
+                ),
+                child: const Text('Remove photo'),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.s24),
 
-          // Basic Information
-          _sectionLabel('Basic Information'),
-          const SizedBox(height: 12),
+          // Basic information
+          _sectionLabel('Basic information'),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _fullNameCtrl,
-            decoration: _inputDec(rules.label('full_name', 'Full Name')),
+            decoration: _inputDec(rules.label('full_name', 'Full name')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _phoneCtrl,
             keyboardType: TextInputType.phone,
-            decoration: _inputDec(rules.label('phone_number', 'Phone Number')),
+            decoration: _inputDec(rules.label('phone_number', 'Phone number')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DropdownField(
             label: rules.label('gender', 'Gender'),
             value: _gender,
@@ -4003,117 +3868,124 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
               _genderExpanded = false;
             }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _DateField(
-            label: rules.label('date_of_birth', 'Date of Birth'),
+            label: rules.label('date_of_birth', 'Date of birth'),
             date: _dateOfBirth,
             onTap: _pickDob,
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s32),
 
-          // Professional Details
-          _sectionLabel('Professional Details'),
-          const SizedBox(height: 12),
+          // Professional details
+          _sectionLabel('Professional details'),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _headlineCtrl,
-            decoration: _inputDec(rules.label('professional_headline', 'Professional Headline')),
+            decoration: _inputDec(
+                rules.label('professional_headline', 'Professional headline')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _jobTitleCtrl,
-            decoration: _inputDec(rules.label('current_job_title', 'Current Job Title')),
+            decoration: _inputDec(
+                rules.label('current_job_title', 'Current job title')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _companyCtrl,
-            decoration: _inputDec(rules.label('current_company', 'Current Company')),
+            decoration:
+                _inputDec(rules.label('current_company', 'Current company')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _yearsCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec(rules.label('years_of_experience', 'Years of Experience')),
+            decoration: _inputDec(
+                rules.label('years_of_experience', 'Years of experience')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _currentSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec(rules.label('current_salary', 'Current Salary (Monthly)')),
+            decoration: _inputDec(
+                rules.label('current_salary', 'Current salary (monthly)')),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _expectedSalaryCtrl,
             keyboardType: TextInputType.number,
-            decoration: _inputDec(rules.label('expected_salary', 'Expected Salary (Monthly)')),
+            decoration: _inputDec(
+                rules.label('expected_salary', 'Expected salary (monthly)')),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s32),
 
           // Location
           _sectionLabel('Location'),
-          const SizedBox(height: 12),
-          TextField(controller: _addressCtrl, decoration: _inputDec(rules.label('address', 'Address'))),
-          const SizedBox(height: 12),
-          TextField(controller: _cityCtrl, decoration: _inputDec(rules.label('city', 'City'))),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
+          TextField(
+            controller: _addressCtrl,
+            decoration: _inputDec(rules.label('address', 'Address')),
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          TextField(
+            controller: _cityCtrl,
+            decoration: _inputDec(rules.label('city', 'City')),
+          ),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _stateCtrl,
-            decoration: _inputDec(rules.label('state', 'State / Province')),
+            decoration: _inputDec(rules.label('state', 'State / province')),
           ),
-          const SizedBox(height: 12),
-          TextField(controller: _zipCtrl, decoration: _inputDec(rules.label('zip_code', 'ZIP Code'))),
+          const SizedBox(height: AppSpacing.s12),
+          TextField(
+            controller: _zipCtrl,
+            decoration: _inputDec(rules.label('zip_code', 'ZIP code')),
+          ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s32),
 
-          // Social Links
-          _sectionLabel(rules.label('profile_urls', 'Social Links')),
-          const SizedBox(height: 12),
+          // Social links
+          _sectionLabel(rules.label('profile_urls', 'Social links')),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _linkedinCtrl,
             keyboardType: TextInputType.url,
             decoration: _inputDec('LinkedIn URL'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _githubCtrl,
             keyboardType: TextInputType.url,
             decoration: _inputDec('GitHub URL'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           TextField(
             controller: _portfolioCtrl,
             keyboardType: TextInputType.url,
             decoration: _inputDec('Portfolio URL'),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s32),
 
           // Preferences
           _sectionLabel('Preferences'),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _labelText(
-            rules.label('preferred_job_types', 'Preferred Job Types'),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.grey600,
-            ),
+            rules.label('preferred_job_types', 'Preferred job types'),
+            style: AppText.label,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s4),
           Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: AppSpacing.s8,
             children: _jobTypeOptions.map((label) {
               final value = _jobTypeLabelToValue[label]!;
               final selected = _preferredJobTypes.contains(value);
               return FilterChip(
-                label: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: selected ? _primaryDark : AppColors.black87,
-                  ),
+                label: Text(label),
+                labelStyle: AppText.label.copyWith(
+                  color: selected ? AppColors.brand950 : AppColors.body,
                 ),
                 selected: selected,
                 onSelected: (v) => setState(() {
@@ -4123,73 +3995,41 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
                     _preferredJobTypes.remove(value);
                   }
                 }),
-                selectedColor: _primary.withValues(alpha: 0.15),
-                checkmarkColor: _primaryDark,
-                backgroundColor: AppColors.grey100,
+                selectedColor: AppColors.brand50,
+                checkmarkColor: AppColors.brand950,
+                backgroundColor: AppColors.surface,
                 side: BorderSide(
-                  color: selected
-                      ? _primary.withValues(alpha: 0.5)
-                      : AppColors.grey300,
+                  color: selected ? AppColors.brand600 : AppColors.borderStrong,
                 ),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               );
             }).toList(),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s16),
           _labelText(
-            rules.label('preferred_locations', 'Preferred Locations'),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.grey600,
-            ),
+            rules.label('preferred_locations', 'Preferred locations'),
+            style: AppText.label,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s4),
           if (_preferredLocations.isNotEmpty) ...[
             Wrap(
-              spacing: 6,
-              runSpacing: 4,
+              spacing: AppSpacing.s8,
               children: _preferredLocations
                   .map(
-                    (loc) => Chip(
-                      label: Text(loc, style: const TextStyle(fontSize: 12)),
-                      deleteIcon: const Icon(Icons.close, size: 14),
-                      onDeleted: () =>
+                    (loc) => _TagChip(
+                      label: loc,
+                      onRemove: () =>
                           setState(() => _preferredLocations.remove(loc)),
-                      backgroundColor: _primary.withValues(alpha: 0.1),
-                      side: BorderSide(color: _primary.withValues(alpha: 0.3)),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
                   )
                   .toList(),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s8),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _locationInputCtrl,
-                  decoration: _inputDec('Add location, press Enter'),
-                  onSubmitted: _addLocation,
-                  textInputAction: TextInputAction.done,
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => _addLocation(_locationInputCtrl.text),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: _primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 20),
-                ),
-              ),
-            ],
+          _AddTagRow(
+            controller: _locationInputCtrl,
+            label: 'Add location, press Enter',
+            onAdd: _addLocation,
           ),
         ],
       ),
@@ -4197,88 +4037,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
   }
 }
 
-Widget _sectionLabel(String text) => _labelText(
-  text,
-  style: const TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w700,
-    color: _primaryDark,
-  ),
-);
-
-// ── Blinking AI Icon ─────────────────────────────────────────────────────────
-
-class _BlinkingAIIcon extends StatefulWidget {
-  final double size;
-  const _BlinkingAIIcon({this.size = 80});
-
-  @override
-  State<_BlinkingAIIcon> createState() => _BlinkingAIIconState();
-}
-
-class _BlinkingAIIconState extends State<_BlinkingAIIcon>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _glow;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
-    _glow = Tween<double>(
-      begin: 0.4,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _glow,
-      builder: (context, child) {
-        final g = _glow.value;
-        return Container(
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                const Color(0xFF00E5A0).withValues(alpha: 0.15 + g * 0.25),
-                const Color(0xFF00C98B).withValues(alpha: 0.10 + g * 0.20),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(
-                  0xFF00E5A0,
-                ).withValues(alpha: 0.15 + g * 0.40),
-                blurRadius: 8 + g * 16,
-                spreadRadius: g * 3,
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.psychology_rounded,
-            color: const Color(0xFF00E5A0).withValues(alpha: 0.5 + g * 0.5),
-            size: widget.size * 0.52,
-          ),
-        );
-      },
-    );
-  }
-}
+Widget _sectionLabel(String text) => _labelText(text, style: AppText.title);
 
 // ── My Activity Section ───────────────────────────────────────────────────────
 
@@ -4303,80 +4062,54 @@ class _MyActivitySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    const divider = Divider(height: 1, indent: _rowIndent);
+    return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Text(
-              'My Activity',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey500,
-                letterSpacing: 0.4,
-              ),
-            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s4),
+            child: Text('My activity', style: AppText.subtitle),
           ),
           _ActivityRow(
-            icon: Icons.send_rounded,
-            iconColor: const Color(0xFF6366F1),
-            label: 'Applied Jobs',
+            icon: Icons.send_outlined,
+            label: 'Applied jobs',
             subtitle: appliedCount == null
-                ? 'Loading...'
+                ? null
                 : appliedCount == 0
                     ? 'No applications yet'
                     : '$appliedCount application${appliedCount == 1 ? '' : 's'}',
             onTap: onAppliedTap,
-            isFirst: true,
           ),
-          const Divider(height: 1, indent: 56, endIndent: 16),
+          divider,
           _ActivityRow(
-            icon: Icons.bookmark_rounded,
-            iconColor: _primary,
-            label: 'Saved Jobs',
+            icon: Icons.bookmark_border_rounded,
+            label: 'Saved jobs',
             subtitle: savedCount == null
-                ? 'Loading...'
+                ? null
                 : savedCount == 0
                     ? 'No saved jobs yet'
                     : '$savedCount job${savedCount == 1 ? '' : 's'} saved',
             onTap: onSavedTap,
-            isFirst: false,
           ),
-          const Divider(height: 1, indent: 56, endIndent: 16),
+          divider,
           _ActivityRow(
-            icon: Icons.business_rounded,
-            iconColor: const Color(0xFF0EA5E9),
+            icon: Icons.business_outlined,
             label: 'Following',
             subtitle: followingCount == null
-                ? 'Loading...'
+                ? null
                 : followingCount == 0
                     ? 'Not following any companies'
                     : 'Following $followingCount ${followingCount == 1 ? 'company' : 'companies'}',
             onTap: onFollowingTap,
-            isFirst: false,
           ),
-          const Divider(height: 1, indent: 56, endIndent: 16),
+          divider,
           _ActivityRow(
-            icon: Icons.bookmark_border_rounded,
-            iconColor: const Color(0xFF8B5CF6),
-            label: 'Saved Companies',
+            icon: Icons.bookmarks_outlined,
+            label: 'Saved companies',
             subtitle: 'View companies you saved',
             onTap: onSavedCompaniesTap,
-            isFirst: false,
           ),
         ],
       ),
@@ -4384,60 +4117,62 @@ class _MyActivitySection extends StatelessWidget {
   }
 }
 
+/// Navigation row: icon tile, title, one line of detail, chevron.
 class _ActivityRow extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
   final String label;
-  final String subtitle;
+
+  /// Null while the count is loading (a skeleton line shows instead).
+  final String? subtitle;
   final VoidCallback onTap;
-  final bool isFirst;
 
   const _ActivityRow({
     required this.icon,
-    required this.iconColor,
     required this.label,
     required this.subtitle,
     required this.onTap,
-    required this.isFirst,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, isFirst ? 4 : 12, 16, 14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16,
+          vertical: AppSpacing.s12,
+        ),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: iconColor, size: 20),
-            ),
-            const SizedBox(width: 14),
+            _IconTile(icon),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.black87,
-                    ),
+                    style: AppText.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: AppTextStyles.captionSmall),
+                  if (subtitle == null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.s4, bottom: 3),
+                      child: SkeletonBox(width: 96, height: 12),
+                    )
+                  else
+                    Text(
+                      subtitle!,
+                      style: AppText.caption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: AppColors.grey400, size: 20),
+            const Icon(Icons.chevron_right_rounded,
+                color: AppColors.muted, size: 20),
           ],
         ),
       ),
@@ -4455,67 +4190,14 @@ class _ResumesTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.description_rounded,
-                color: _primaryDark,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Resumes',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    count == 0
-                        ? 'No resumes uploaded yet'
-                        : '$count resume${count == 1 ? '' : 's'} uploaded',
-                    style: AppTextStyles.captionSmall,
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.grey400,
-              size: 20,
-            ),
-          ],
-        ),
+    return _Card(
+      child: _ActivityRow(
+        icon: Icons.description_outlined,
+        label: 'Resumes',
+        subtitle: count == 0
+            ? 'No resumes uploaded yet'
+            : '$count resume${count == 1 ? '' : 's'} uploaded',
+        onTap: onTap,
       ),
     );
   }

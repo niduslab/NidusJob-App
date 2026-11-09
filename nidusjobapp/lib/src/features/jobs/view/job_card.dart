@@ -3,6 +3,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
+import 'package:nidusjob_mobile/src/widgets/save_icon_button.dart';
 
 /// The job row used in every list (design system: JobCard).
 ///
@@ -84,7 +85,8 @@ class JobCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      _SaveButton(saved: job.isSaved, onTap: onSave),
+                      SaveIconButton(
+                          saved: job.isSaved, onTap: onSave, thing: 'job'),
                     ],
                   ),
 
@@ -180,36 +182,6 @@ class JobCard extends StatelessWidget {
   }
 }
 
-/// Save toggle, 40×40 hit area: outlined `muted` → filled `brand950`.
-class _SaveButton extends StatelessWidget {
-  final bool saved;
-  final VoidCallback onTap;
-
-  const _SaveButton({required this.saved, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onTap,
-      tooltip: saved ? 'Saved' : 'Save job',
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      padding: EdgeInsets.zero,
-      icon: AnimatedSwitcher(
-        duration: AppMotion.fast,
-        transitionBuilder: (child, a) =>
-            ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(a), child: child),
-        child: Icon(
-          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-          key: ValueKey(saved),
-          size: 22,
-          color: saved ? AppColors.brand950 : AppColors.muted,
-        ),
-      ),
-    );
-  }
-}
-
 /// Small label under the company name. "Boosted" keeps its gold treatment
 /// (the paid premium marker); any other badge is a neutral chip.
 class _Badge extends StatelessWidget {
@@ -246,40 +218,56 @@ class _Badge extends StatelessWidget {
 
 // ── Company logo ──────────────────────────────────────────────────────────────
 
-/// 48×48 logo tile on `sunken`; first letter in `brand950` when missing.
+/// Company logo tile used on every card and header (design system: logo
+/// tile). `surface` + border with the logo contained, so wide wordmarks are
+/// never cropped; the first letter on `sunken` when there is no logo.
 class JobCompanyLogo extends StatelessWidget {
   final String? url;
   final String name;
+  final double size;
 
-  const JobCompanyLogo({super.key, required this.url, required this.name});
+  const JobCompanyLogo({
+    super.key,
+    required this.url,
+    required this.name,
+    this.size = 48,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final radius = size >= 64 ? AppRadius.mdAll : AppRadius.smAll;
     return Container(
-      width: 48,
-      height: 48,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
-        color: AppColors.sunken,
-        borderRadius: AppRadius.smAll,
+        color: AppColors.surface,
+        borderRadius: radius,
         border: Border.all(color: AppColors.border),
       ),
       child: ClipRRect(
-        borderRadius: AppRadius.smAll,
-        child: url != null
-            ? Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => _initial(),
+        borderRadius: radius,
+        child: url != null && url!.isNotEmpty
+            ? Padding(
+                padding: EdgeInsets.all(size / 12),
+                child: Image.network(
+                  url!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (ctx, err, stack) => _initial(),
+                ),
               )
             : _initial(),
       ),
     );
   }
 
-  Widget _initial() => Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: AppText.title.copyWith(color: AppColors.brand950),
+  Widget _initial() => ColoredBox(
+        color: AppColors.sunken,
+        child: Center(
+          child: Text(
+            name.isNotEmpty ? name[0].toUpperCase() : '?',
+            style: (size >= 64 ? AppText.headline : AppText.title)
+                .copyWith(color: AppColors.brand950),
+          ),
         ),
       );
 }
