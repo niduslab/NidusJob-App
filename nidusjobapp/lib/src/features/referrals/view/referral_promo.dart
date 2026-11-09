@@ -7,8 +7,8 @@ import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provide
 import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _teal = Color(0xFF004744);
-const _green = Color(0xFF16A34A);
+const _teal = AppColors.brand950;
+const _green = AppColors.success;
 
 // ── Home banner ──────────────────────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ class ReferEarnBanner extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 24),
       child: Material(
-        color: const Color(0xFFECFDF3),
+        color: AppColors.mint50,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -38,7 +38,7 @@ class ReferEarnBanner extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFBBF7D0)),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
@@ -46,7 +46,7 @@ class ReferEarnBanner extends ConsumerWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
+                    color: AppColors.mint50,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
@@ -171,7 +171,7 @@ class _ReferEarnPromoDialog extends StatelessWidget {
       (
         Icons.person_add_alt_1_outlined,
         _green,
-        const Color(0xFFDCFCE7),
+        AppColors.mint50,
         'Sign up',
         'Complete your job seeker profile.',
       ),
@@ -253,7 +253,7 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFBBF7D0)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
@@ -315,7 +315,7 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                       width: 76,
                       height: 76,
                       decoration: const BoxDecoration(
-                        color: Color(0xFFDCFCE7),
+                        color: AppColors.mint50,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -332,9 +332,9 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: AppColors.mint50,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       children: [
@@ -439,7 +439,7 @@ class _ReferEarnPromoDialog extends StatelessWidget {
             top: 10,
             right: 10,
             child: Material(
-              color: const Color(0xFFF3F4F6),
+              color: AppColors.sunken,
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),

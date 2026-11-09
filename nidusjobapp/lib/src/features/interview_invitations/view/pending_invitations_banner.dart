@@ -21,9 +21,9 @@ class PendingInvitationsBanner extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFBEB),
+            color: AppColors.warningSoft,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFFDE68A), width: 1.5),
+            border: Border.all(color: AppColors.border, width: 1.5),
           ),
           child: Row(
             children: [
@@ -31,11 +31,11 @@ class PendingInvitationsBanner extends ConsumerWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.event_available_rounded,
-                    color: Color(0xFFB45309)),
+                    color: AppColors.warningText),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -55,12 +55,12 @@ class PendingInvitationsBanner extends ConsumerWidget {
                     const SizedBox(height: 2),
                     const Text(
                       'Pick a time before the invitation expires.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                      style: TextStyle(fontSize: 12, color: AppColors.warningText),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Color(0xFFB45309)),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.warningText),
             ],
           ),
         ),

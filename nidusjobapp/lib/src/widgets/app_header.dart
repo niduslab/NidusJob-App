@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 
@@ -35,15 +36,15 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(notificationUnreadProvider);
     return AppBar(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
       leading: leading ??
           (showBackButton
               ? IconButton(
                   icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                      size: 20, color: AppColors.black87),
+                      size: 20, color: AppColors.title),
                   onPressed: onBack ??
                       () {
                         if (context.canPop()) {
@@ -57,11 +58,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       titleSpacing: showBackButton || leading != null ? 0 : 16,
       title: Text(
         title,
-        style: const TextStyle(
-          color: AppColors.black87,
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
+        style: AppText.title,
       ),
       actions: [
         ...actions,
@@ -73,7 +70,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
               clipBehavior: Clip.none,
               children: [
                 const Icon(Icons.notifications_none_rounded,
-                    size: 26, color: AppColors.black87),
+                    size: 26, color: AppColors.title),
                 if (unread > 0)
                   Positioned(
                     top: 0,
@@ -85,7 +82,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                         color: AppColors.error,
                         shape: BoxShape.circle,
                         border:
-                            Border.all(color: Colors.white, width: 1.5),
+                            Border.all(color: AppColors.surface, width: 1.5),
                       ),
                     ),
                   ),

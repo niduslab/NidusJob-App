@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 
-class JobCard extends StatefulWidget {
+/// The job row used in every list (design system: JobCard).
+///
+/// Logo · title (2 lines) · company · save button; then fact chips; then
+/// location + posted time; optional skills; footer with match % and
+/// applicant count. The whole card is the tap target.
+class JobCard extends StatelessWidget {
   final JobModel job;
   final VoidCallback onTap;
   final VoidCallback onSave;
-  final bool showFollow;
   final bool showExternalBadge;
 
   const JobCard({
@@ -14,251 +20,233 @@ class JobCard extends StatefulWidget {
     required this.job,
     required this.onTap,
     required this.onSave,
-    this.showFollow = true,
     this.showExternalBadge = true,
   });
 
   @override
-  State<JobCard> createState() => _JobCardState();
-}
-
-class _JobCardState extends State<JobCard> {
-  bool _isFollowed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final isBoosted = widget.job.badgeText?.toLowerCase() == 'boosted';
-    final badgeBg = isBoosted ? null : const Color(0xFFF3F4F6);
-    final badgeFg = isBoosted ? AppColors.boostedText : AppColors.grey600;
+    final isBoosted = job.badgeText?.toLowerCase() == 'boosted';
+    final hasFooter = job.matchPercent != null ||
+        (job.applicantCount != null && job.applicantCount! > 0);
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFEBEFF5)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: AppRadius.lgAll,
+          boxShadow: AppShadows.card,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Row 1: Logo + Title + Badge + Actions ───────────────
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                JobCompanyLogo(url: widget.job.companyLogoUrl, name: widget.job.company),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+        child: Material(
+          color: AppColors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.lgAll,
+            side: BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16, AppSpacing.s16, AppSpacing.s8, AppSpacing.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── Logo · title · company · badge · save ──
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.job.title,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textDark,
-                          height: 1.3,
+                      JobCompanyLogo(url: job.companyLogoUrl, name: job.company),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              job.title,
+                              style: AppText.subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              job.company,
+                              style: AppText.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (job.badgeText != null) ...[
+                              const SizedBox(height: AppSpacing.s4),
+                              _Badge(
+                                label: job.badgeText!,
+                                boosted: isBoosted,
+                              ),
+                            ],
+                          ],
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        widget.job.company,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      _SaveButton(saved: job.isSaved, onTap: onSave),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (widget.job.badgeText != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: badgeBg,
-                          gradient: isBoosted
-                              ? const LinearGradient(
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                  colors: [
-                                    AppColors.boostedGold1,
-                                    AppColors.boostedGold2,
-                                    AppColors.boostedGold3,
-                                    AppColors.boostedGold4,
-                                  ],
-                                )
-                              : null,
-                          borderRadius: BorderRadius.circular(20),
-                          border: isBoosted
-                              ? Border.all(color: AppColors.boostedGold3)
-                              : null,
-                          boxShadow: isBoosted
-                              ? [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.12),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 1),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Text(
-                          widget.job.badgeText!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: badgeFg,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+
+                  // ── Fact chips ──
+                  const SizedBox(height: AppSpacing.s12),
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.s8),
+                    child: Wrap(
+                      spacing: AppSpacing.s8,
+                      runSpacing: AppSpacing.s8,
                       children: [
-                        if (widget.showFollow) ...[
-                          GestureDetector(
-                            onTap: () => setState(() => _isFollowed = !_isFollowed),
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: _isFollowed
-                                    ? const Color(0xFFE8F7EE)
-                                    : const Color(0xFFF5F7FA),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                _isFollowed
-                                    ? Icons.notifications_rounded
-                                    : Icons.notifications_none_rounded,
-                                size: 18,
-                                color: _isFollowed ? AppColors.primaryDark : AppColors.grey400,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        GestureDetector(
-                          onTap: widget.onSave,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: widget.job.isSaved
-                                  ? AppColors.accentLight
-                                  : const Color(0xFFF5F7FA),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              widget.job.isSaved ? Icons.bookmark : Icons.bookmark_border,
-                              size: 18,
-                              color: widget.job.isSaved ? AppColors.primaryDark : AppColors.grey400,
-                            ),
-                          ),
-                        ),
+                        if (job.workType != null)
+                          JobTypeChip.workType(job.workType!),
+                        JobTypeChip.jobType(job.jobType),
+                        if (job.experienceLevel != null)
+                          JobTypeChip.neutral(job.experienceLevel!),
+                        if (showExternalBadge && job.isExternalApplication)
+                          const ExternalJobChip(),
                       ],
                     ),
+                  ),
+
+                  // ── Location · posted ──
+                  const SizedBox(height: AppSpacing.s12),
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.s8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.location_on_outlined,
+                            size: 15, color: AppColors.muted),
+                        const SizedBox(width: AppSpacing.s4),
+                        Expanded(
+                          child: Text(
+                            job.location,
+                            style: AppText.caption,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.s12),
+                        const Icon(Icons.schedule_rounded,
+                            size: 14, color: AppColors.muted),
+                        const SizedBox(width: AppSpacing.s4),
+                        Text(job.postedTimeAgo, style: AppText.caption),
+                      ],
+                    ),
+                  ),
+
+                  // ── Skills ──
+                  if (job.skills.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.s12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: job.skills
+                            .map((s) => JobSkillChip(label: s))
+                            .toList(),
+                      ),
+                    ),
                   ],
-                ),
-              ],
-            ),
 
-            // ── Row 2: Type chips ────────────────────────────────────
-            const SizedBox(height: 11),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                if (widget.job.workType != null) JobTypeChip.workType(widget.job.workType!),
-                JobTypeChip.jobType(widget.job.jobType),
-                if (widget.job.experienceLevel != null)
-                  JobTypeChip.neutral(widget.job.experienceLevel!),
-                if (widget.showExternalBadge && widget.job.isExternalApplication)
-                  const ExternalJobChip(),
-              ],
-            ),
-
-            // ── Row 3: Location + Posted time ────────────────────────
-            const SizedBox(height: 11),
-            Row(
-              children: [
-                Icon(Icons.location_on_outlined, size: 14, color: AppColors.grey400),
-                const SizedBox(width: 3),
-                Expanded(
-                  child: Text(
-                    widget.job.location,
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Icon(Icons.access_time_rounded, size: 13, color: AppColors.grey400),
-                const SizedBox(width: 3),
-                Text(
-                  widget.job.postedTimeAgo,
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
-                ),
-              ],
-            ),
-
-            // ── Row 4: Skills ────────────────────────────────────────
-            if (widget.job.skills.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: widget.job.skills.map((s) => JobSkillChip(label: s)).toList(),
-                ),
-              ),
-            ],
-
-            // ── Row 5: Footer ────────────────────────────────────────
-            const SizedBox(height: 12),
-            Container(height: 1, color: const Color(0xFFF0F3F8)),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (widget.job.matchPercent != null)
-                  JobMatchBadge(percent: widget.job.matchPercent!),
-                const Spacer(),
-                if (widget.job.applicantCount != null && widget.job.applicantCount! > 0) ...[
-                  Icon(Icons.people_outline_rounded, size: 14, color: AppColors.grey400),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${widget.job.applicantCount} applied',
-                    style: TextStyle(fontSize: 12, color: AppColors.grey500),
-                  ),
+                  // ── Footer: match · applicants ──
+                  if (hasFooter) ...[
+                    const SizedBox(height: AppSpacing.s12),
+                    const Divider(height: 1),
+                    const SizedBox(height: AppSpacing.s12),
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.s8),
+                      child: Row(
+                        children: [
+                          if (job.matchPercent != null)
+                            JobMatchBadge(percent: job.matchPercent!),
+                          const Spacer(),
+                          if (job.applicantCount != null &&
+                              job.applicantCount! > 0) ...[
+                            const Icon(Icons.people_outline_rounded,
+                                size: 15, color: AppColors.muted),
+                            const SizedBox(width: AppSpacing.s4),
+                            Text('${job.applicantCount} applied',
+                                style: AppText.caption),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ── Company Logo ───────────────────────────────────────────────────────────────
+/// Save toggle, 40×40 hit area: outlined `muted` → filled `brand950`.
+class _SaveButton extends StatelessWidget {
+  final bool saved;
+  final VoidCallback onTap;
 
+  const _SaveButton({required this.saved, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: saved ? 'Saved' : 'Save job',
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      padding: EdgeInsets.zero,
+      icon: AnimatedSwitcher(
+        duration: AppMotion.fast,
+        transitionBuilder: (child, a) =>
+            ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(a), child: child),
+        child: Icon(
+          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          key: ValueKey(saved),
+          size: 22,
+          color: saved ? AppColors.brand950 : AppColors.muted,
+        ),
+      ),
+    );
+  }
+}
+
+/// Small label under the company name. "Boosted" keeps its gold treatment
+/// (the paid premium marker); any other badge is a neutral chip.
+class _Badge extends StatelessWidget {
+  final String label;
+  final bool boosted;
+
+  const _Badge({required this.label, required this.boosted});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: 2),
+      decoration: BoxDecoration(
+        color: boosted ? null : AppColors.sunken,
+        gradient: boosted
+            ? const LinearGradient(colors: [
+                AppColors.boostedGold1,
+                AppColors.boostedGold2,
+                AppColors.boostedGold3,
+                AppColors.boostedGold4,
+              ])
+            : null,
+        borderRadius: AppRadius.smAll,
+      ),
+      child: Text(
+        label,
+        style: AppText.micro.copyWith(
+          color: boosted ? AppColors.boostedText : AppColors.body,
+        ),
+      ),
+    );
+  }
+}
+
+// ── Company logo ──────────────────────────────────────────────────────────────
+
+/// 48×48 logo tile on `sunken`; first letter in `brand950` when missing.
 class JobCompanyLogo extends StatelessWidget {
   final String? url;
   final String name;
@@ -268,79 +256,60 @@ class JobCompanyLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F7FA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.smAll,
         child: url != null
             ? Image.network(
                 url!,
                 fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => _initials(),
+                errorBuilder: (ctx, err, stack) => _initial(),
               )
-            : _initials(),
+            : _initial(),
       ),
     );
   }
 
-  Widget _initials() => Center(
+  Widget _initial() => Center(
         child: Text(
           name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.primary,
-            fontSize: 20,
-          ),
+          style: AppText.title.copyWith(color: AppColors.brand950),
         ),
       );
 }
 
-// ── Type Chip ──────────────────────────────────────────────────────────────────
+// ── Chips ─────────────────────────────────────────────────────────────────────
 
+/// Neutral fact chip: `sunken` fill, `body` text.
 class JobTypeChip extends StatelessWidget {
   final String label;
-  final Color bg;
-  final Color fg;
 
-  const JobTypeChip._({required this.label, required this.bg, required this.fg});
+  const JobTypeChip._({required this.label});
 
-  factory JobTypeChip.workType(String type) {
-    return JobTypeChip.neutral(type);
-  }
-
-  factory JobTypeChip.jobType(String type) {
-    return JobTypeChip.neutral(type);
-  }
-
-  factory JobTypeChip.neutral(String label) => JobTypeChip._(
-        label: label,
-        bg: const Color(0xFFF3F4F6),
-        fg: const Color(0xFF4B5563),
-      );
+  factory JobTypeChip.workType(String type) => JobTypeChip._(label: type);
+  factory JobTypeChip.jobType(String type) => JobTypeChip._(label: type);
+  factory JobTypeChip.neutral(String label) => JobTypeChip._(label: label);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
-      ),
+      child: Text(label, style: AppText.label),
     );
   }
 }
 
-// ── Skill Chip ─────────────────────────────────────────────────────────────────
-
+/// Skill tag: outlined so it reads as secondary to the fact chips.
 class JobSkillChip extends StatelessWidget {
   final String label;
   final bool isOverflow;
@@ -350,92 +319,73 @@ class JobSkillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      margin: const EdgeInsets.only(right: AppSpacing.s8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: isOverflow ? const Color(0xFFF3F4F6) : const Color(0xFFF0F8F4),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isOverflow
-              ? const Color(0xFFE5E7EB)
-              : AppColors.primary.withValues(alpha: 0.2),
-        ),
+        color: AppColors.surface,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
+        style: AppText.caption.copyWith(
+          color: isOverflow ? AppColors.muted : AppColors.body,
           fontWeight: FontWeight.w500,
-          color: isOverflow ? AppColors.grey500 : AppColors.primaryDark,
         ),
       ),
     );
   }
 }
 
-// ── External Job Chip ──────────────────────────────────────────────────────────
-
+/// "External" — the job is applied for on another site.
 class ExternalJobChip extends StatelessWidget {
   const ExternalJobChip({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F4FF),
-        borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.open_in_new_rounded, size: 10, color: Color(0xFF3B5BDB)),
-          SizedBox(width: 3),
-          Text(
-            'External',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF3B5BDB),
-            ),
-          ),
+          const Icon(Icons.open_in_new_rounded,
+              size: 13, color: AppColors.brand700),
+          const SizedBox(width: AppSpacing.s4),
+          Text('External', style: AppText.label.copyWith(color: AppColors.brand700)),
         ],
       ),
     );
   }
 }
 
-// ── Match Badge ────────────────────────────────────────────────────────────────
-
+/// Match score: strong (85+) brand, fair (65+) warning, else neutral —
+/// always with the bolt icon and the number, never colour alone.
 class JobMatchBadge extends StatelessWidget {
   final int percent;
   const JobMatchBadge({super.key, required this.percent});
 
-  Color get _bg {
-    if (percent >= 85) return const Color(0xFFE8F7EE);
-    if (percent >= 65) return const Color(0xFFFFF8E8);
-    return const Color(0xFFF3F4F6);
-  }
-
-  Color get _fg {
-    if (percent >= 85) return AppColors.primaryDark;
-    if (percent >= 65) return const Color(0xFF92600A);
-    return const Color(0xFF4B5563);
-  }
-
   @override
   Widget build(BuildContext context) {
+    final (Color bg, Color fg) = percent >= 85
+        ? (AppColors.brand50, AppColors.brand950)
+        : percent >= 65
+            ? (AppColors.warningSoft, AppColors.warningText)
+            : (AppColors.sunken, AppColors.body);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(20)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.smAll),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.bolt_rounded, size: 13, color: _fg),
-          const SizedBox(width: 3),
+          Icon(Icons.bolt_rounded, size: 14, color: fg),
+          const SizedBox(width: 2),
           Text(
-            '$percent% Match',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _fg),
+            '$percent% match',
+            style: AppText.label.copyWith(color: fg, fontWeight: FontWeight.w600),
           ),
         ],
       ),

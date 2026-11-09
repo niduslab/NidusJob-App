@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
@@ -52,18 +54,19 @@ const kNavBarItems = <NavBarItem>[
   ),
 ];
 
-// ── Palette: neutral glass + ONE accent (brand green) ────────────────────────
-const _kActive = Color(0xFF1E9E63); // brand green, one step deeper for text
-const _kInactive = Color(0xFF6B7280);
-final _kPill = AppColors.primary.withValues(alpha: 0.14);
-const _kGlassBlur = 18.0;
-// Gentle overshoot so the pill "lands" instead of stopping dead.
-const _kSlide = Cubic(0.34, 1.25, 0.64, 1);
-const _kSlideTime = Duration(milliseconds: 420);
+const _kBarHeight = 64.0;
+const _kChatSize = 56.0;
+const _kPillW = 56.0;
+const _kPillH = 30.0;
+const _kInset = 6.0;
+const _kGlassBlur = 20.0;
 
-/// Frosted-glass floating bottom nav: blurred white bar, every tab shows icon +
-/// label, a soft green pill slides to the selected tab, matching glass chat
-/// button on the right.
+/// Frosted-glass floating bottom bar (design system: BottomNav).
+///
+/// Every tab shows icon + label. The active tab gets a small `brand50` pill
+/// behind its ICON only (labels like "Companies" never crowd it), a filled
+/// icon and a `brand950` label. Beside the bar: a `brand950` chat button with
+/// a `mint200` icon and an unread badge.
 ///
 /// When [onTap] is provided (from the shell), taps go through it — including
 /// a tap on the current tab, which the shell uses to jump back to that tab's
@@ -92,45 +95,65 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
 
   @override
   Widget build(BuildContext context) {
+    final reduced = AppMotion.reduced(context);
     return LayoutBuilder(builder: (context, constraints) {
-      // Two tiers so the bar always fits at 320dp.
-      final compact = constraints.maxWidth < 360;
-      final hMargin = compact ? 10.0 : 16.0;
-      final barHeight = compact ? 62.0 : 66.0;
-      final iconSize = compact ? 21.0 : 23.0;
-      final labelSize = compact ? 10.0 : 11.0;
-      const inset = 6.0;
+      // Phones under 400dp (most Android) get tighter margins so all four
+      // labels have room; labels also scale down instead of being clipped.
+      final compact = constraints.maxWidth < 400;
+      final hMargin = compact ? AppSpacing.s12 : AppSpacing.s16;
 
-      // RepaintBoundary: scrolling content repaints without re-running the
-      // bar's layout; only the blur samples what's behind it.
+      // RepaintBoundary: content scrolling underneath doesn't re-lay-out the bar.
       return RepaintBoundary(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(hMargin, 0, hMargin, 14),
+        child: Stack(
+          children: [
+            // Breathing room: content fades out over the 24px above the bar
+            // so it never looks jammed against the bar's top edge. Kept light
+            // behind the bar so the glass still shows a hint of what's below.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.3, 1],
+                      colors: [
+                        AppColors.canvas.withValues(alpha: 0),
+                        AppColors.canvas.withValues(alpha: 0.75),
+                        AppColors.canvas.withValues(alpha: 0.75),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+          // 24px fade above; small gap above the system navigation (the
+          // SafeArea in the shell already clears the gesture bar).
+          padding: EdgeInsets.fromLTRB(hMargin, 24, hMargin, 6),
           child: Row(
             children: [
               Expanded(
                 child: _Glass(
-                  height: barHeight,
-                  radius: barHeight / 2,
                   child: Padding(
-                    padding: const EdgeInsets.all(inset),
+                    padding: const EdgeInsets.all(_kInset),
                     child: LayoutBuilder(builder: (context, c) {
                       final itemW = c.maxWidth / _items.length;
                       return Stack(
                         children: [
-                          // Sliding pill behind the selected tab.
+                          // Pill behind the active tab's icon.
                           AnimatedPositioned(
-                            duration: _kSlideTime,
-                            curve: _kSlide,
-                            left: itemW * widget.currentIndex,
-                            top: 0,
-                            bottom: 0,
-                            width: itemW,
-                            child: DecoratedBox(
+                            duration: reduced ? Duration.zero : AppMotion.base,
+                            curve: AppMotion.enter,
+                            left: itemW * widget.currentIndex +
+                                (itemW - _kPillW) / 2,
+                            top: 2,
+                            width: _kPillW,
+                            height: _kPillH,
+                            child: const DecoratedBox(
                               decoration: BoxDecoration(
-                                color: _kPill,
-                                borderRadius: BorderRadius.circular(
-                                    (barHeight - inset * 2) / 2),
+                                color: AppColors.brand50,
+                                borderRadius: AppRadius.fullAll,
                               ),
                             ),
                           ),
@@ -141,8 +164,6 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
                                   child: _NavItem(
                                     item: _items[i],
                                     selected: i == widget.currentIndex,
-                                    iconSize: iconSize,
-                                    labelSize: labelSize,
                                     onTap: () => _handleTap(i),
                                   ),
                                 ),
@@ -154,76 +175,41 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
                   ),
                 ),
               ),
-              SizedBox(width: compact ? 8 : 10),
-              _ChatButton(size: barHeight),
+              const SizedBox(width: AppSpacing.s8),
+              const _ChatButton(),
             ],
           ),
+        ),
+          ],
         ),
       );
     });
   }
 }
 
-/// Frosted white glass: soft shadow, blur, translucent fill, bright rim.
+/// Frosted white glass pill: blur, `glass` fill, bright rim, float shadow.
 class _Glass extends StatelessWidget {
-  final double height;
-  final double radius;
-  final bool circle;
   final Widget child;
 
-  const _Glass({
-    required this.height,
-    required this.radius,
-    required this.child,
-  }) : circle = false;
-
-  const _Glass.circle({required double size, required this.child})
-      : height = size,
-        radius = size / 2,
-        circle = true;
+  const _Glass({required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final borderRadius = BorderRadius.circular(radius);
     return Container(
-      height: height,
-      width: circle ? height : null,
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.10),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
+      height: _kBarHeight,
+      decoration: const BoxDecoration(
+        borderRadius: AppRadius.fullAll,
+        boxShadow: AppShadows.float,
       ),
       child: ClipRRect(
-        borderRadius: borderRadius,
+        borderRadius: AppRadius.fullAll,
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: _kGlassBlur, sigmaY: _kGlassBlur),
           child: Container(
-            alignment: circle ? Alignment.center : null,
             decoration: BoxDecoration(
-              // Slightly brighter at the top = light catching the glass.
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.82),
-                  Colors.white.withValues(alpha: 0.68),
-                ],
-              ),
-              borderRadius: borderRadius,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.9),
-                width: 1,
-              ),
+              color: AppColors.glass,
+              borderRadius: AppRadius.fullAll,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
             ),
             child: child,
           ),
@@ -236,21 +222,17 @@ class _Glass extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   final NavBarItem item;
   final bool selected;
-  final double iconSize;
-  final double labelSize;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.item,
     required this.selected,
-    required this.iconSize,
-    required this.labelSize,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? _kActive : _kInactive;
+    final color = selected ? AppColors.brand950 : AppColors.muted;
     return Semantics(
       button: true,
       selected: selected,
@@ -259,40 +241,48 @@ class _NavItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: color),
-              duration: const Duration(milliseconds: 220),
-              builder: (_, c, _) => Icon(
-                selected ? item.activeIcon : item.icon,
-                color: c,
-                size: iconSize,
+        child: Padding(
+          // 2 + 30 icon + 2 + 16 label = 50 = bar 64 − 2×6 inset − 2 rim.
+          padding: const EdgeInsets.only(top: 2),
+          child: Column(
+            children: [
+              SizedBox(
+                height: _kPillH,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.fast,
+                    child: Icon(
+                      selected ? item.activeIcon : item.icon,
+                      key: ValueKey(selected),
+                      color: color,
+                      size: 24,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 220),
-              // Start from the theme so the app font (Plus Jakarta Sans) is
-              // kept — a bare TextStyle here would drop the font family.
-              style: (Theme.of(context).textTheme.labelSmall ??
-                      const TextStyle())
-                  .copyWith(
-                color: color,
-                fontSize: labelSize,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                letterSpacing: 0.1,
-                height: 1.1,
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: AppMotion.fast,
+                style: AppText.micro.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                ),
+                // Fixed 16px slot: on narrow phones or with large system
+                // text the label scales down to fit (width AND height)
+                // instead of being cut off or overflowing the bar.
+                child: SizedBox(
+                  height: 16,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(item.label, maxLines: 1, softWrap: false),
+                    ),
+                  ),
+                ),
               ),
-              child: Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -300,9 +290,7 @@ class _NavItem extends StatelessWidget {
 }
 
 class _ChatButton extends ConsumerWidget {
-  final double size;
-
-  const _ChatButton({required this.size});
+  const _ChatButton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -319,12 +307,18 @@ class _ChatButton extends ConsumerWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            _Glass.circle(
-              size: size,
-              child: Icon(
+            Container(
+              width: _kChatSize,
+              height: _kChatSize,
+              decoration: const BoxDecoration(
+                color: AppColors.brand950,
+                shape: BoxShape.circle,
+                boxShadow: AppShadows.float,
+              ),
+              child: const Icon(
                 Icons.chat_bubble_rounded,
-                color: _kActive,
-                size: size * 0.38,
+                color: AppColors.mint200,
+                size: 24,
               ),
             ),
             if (unread > 0)
@@ -338,13 +332,13 @@ class _ChatButton extends ConsumerWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: AppColors.error,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white, width: 2),
+                    borderRadius: AppRadius.fullAll,
+                    border: Border.all(color: AppColors.surface, width: 2),
                   ),
                   child: Text(
                     unread > 9 ? '9+' : '$unread',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: AppText.micro.copyWith(
+                      color: AppColors.surface,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       height: 1,
