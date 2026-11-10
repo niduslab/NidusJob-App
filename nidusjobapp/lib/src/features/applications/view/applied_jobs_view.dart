@@ -428,66 +428,6 @@ class _FilterTabs extends StatelessWidget {
   }
 }
 
-/// Filter chip with a count (design system: Chip / filter). Unselected
-/// `surface` + `border-strong`; selected `brand-50` + `brand-600` border +
-/// `brand-950` text — the same pill as the Jobs tab.
-class FilterPill extends StatelessWidget {
-  final String label;
-  final int? count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const FilterPill({
-    super.key,
-    required this.label,
-    this.count,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? AppColors.brand950 : AppColors.body;
-    return Material(
-      color: selected ? AppColors.brand50 : AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.fullAll,
-        side: BorderSide(
-            color: selected ? AppColors.brand600 : AppColors.borderStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: AppText.label.copyWith(
-                  color: fg,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 6),
-                Text(
-                  '$count',
-                  style: AppText.label.copyWith(
-                    color: selected ? AppColors.brand950 : AppColors.muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ── Application card ──────────────────────────────────────────────────────────
 
 class _AppCard extends StatelessWidget {
@@ -886,62 +826,13 @@ class _InterviewCard extends StatelessWidget {
 
 // ── Interview detail sheet ────────────────────────────────────────────────────
 
-/// Sheet shell: `surface`, top corners `radius-lg`, a drag handle.
-class _SheetShell extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  const _SheetShell({
-    required this.child,
-    this.padding = const EdgeInsets.fromLTRB(
-        AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, AppSpacing.s32),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-      ),
-      padding: padding,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: _Handle()),
-            const SizedBox(height: AppSpacing.s16),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Handle extends StatelessWidget {
-  const _Handle();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 40,
-        height: 4,
-        decoration: const BoxDecoration(
-          color: AppColors.borderStrong,
-          borderRadius: AppRadius.fullAll,
-        ),
-      );
-}
-
 class _InterviewDetailSheet extends StatelessWidget {
   final Map<String, dynamic> data;
   const _InterviewDetailSheet({required this.data});
 
   @override
   Widget build(BuildContext context) {
-    return _SheetShell(
+    return AppSheet(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1165,7 +1056,7 @@ class _BoostConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SheetShell(
+    return AppSheet(
       padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s12,
           AppSpacing.s24, MediaQuery.of(context).viewInsets.bottom + AppSpacing.s24),
       child: Column(
@@ -1230,7 +1121,7 @@ class _WithdrawConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SheetShell(
+    return AppSheet(
       padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s12,
           AppSpacing.s24, MediaQuery.of(context).viewInsets.bottom + AppSpacing.s24),
       child: Column(
@@ -1385,7 +1276,7 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
           AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, 0),
       child: Column(
         children: [
-          const Center(child: _Handle()),
+          const Center(child: AppSheetHandle()),
           const SizedBox(height: AppSpacing.s16),
           Row(
             children: [

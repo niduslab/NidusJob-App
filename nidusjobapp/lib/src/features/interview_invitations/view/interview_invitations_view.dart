@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
-import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/model/interview_invitation_model.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 
 /// A "slide to confirm" bar. The user must drag the thumb to the end to
 /// confirm — a deliberate gesture that's hard to trigger by accident, used to
@@ -35,21 +37,21 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
     if (widget.confirmed) {
       return Container(
         height: _height,
-        decoration: BoxDecoration(
-          color: AppColors.successLight,
-          borderRadius: BorderRadius.circular(_height / 2),
-          border: Border.all(color: AppColors.success),
+        decoration: const BoxDecoration(
+          color: AppColors.mint50,
+          borderRadius: AppRadius.fullAll,
         ),
-        child: const Center(
+        child: Center(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.check_circle, color: AppColors.success, size: 20),
-              SizedBox(width: 8),
+              const Icon(Icons.check_circle_rounded,
+                  color: AppColors.success, size: 20),
+              const SizedBox(width: AppSpacing.s8),
               Text(
                 'Confirmed',
-                style: TextStyle(
-                  color: AppColors.success,
+                style: AppText.label.copyWith(
+                  color: AppColors.successText,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -67,9 +69,9 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
         return Container(
           height: _height,
           decoration: BoxDecoration(
-            color: disabled ? AppColors.grey200 : AppColors.grey100,
-            borderRadius: BorderRadius.circular(_height / 2),
-            border: Border.all(color: AppColors.cardBorder),
+            color: AppColors.sunken,
+            borderRadius: AppRadius.fullAll,
+            border: Border.all(color: AppColors.border),
           ),
           child: Stack(
             alignment: Alignment.centerLeft,
@@ -77,9 +79,8 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
               Center(
                 child: Text(
                   disabled ? 'Fix the field above first' : widget.label,
-                  style: TextStyle(
-                    color: disabled ? AppColors.grey500 : AppColors.textMuted,
-                    fontWeight: FontWeight.w500,
+                  style: AppText.label.copyWith(
+                    color: disabled ? AppColors.subtle : AppColors.muted,
                   ),
                 ),
               ),
@@ -103,12 +104,12 @@ class _SlideToConfirmState extends State<SlideToConfirm> {
                     width: _thumb,
                     height: _thumb,
                     decoration: BoxDecoration(
-                      color: disabled ? AppColors.grey400 : AppColors.primary,
+                      color: disabled ? AppColors.borderStrong : AppColors.brand950,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
-                      Icons.chevron_right,
-                      color: Colors.white,
+                      Icons.chevron_right_rounded,
+                      color: AppColors.surface,
                     ),
                   ),
                 ),

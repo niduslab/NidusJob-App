@@ -3,10 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/model/external_job_model.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,26 +67,14 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
   }
 
   Future<void> _deleteJob(ExternalJobModel job) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove external job'),
-        content: Text(
-            'Do you want to remove "${job.jobTitle}" at ${job.companyName}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child:
-                const Text('Remove', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Remove saved job?',
+      message: 'Remove "${job.jobTitle}" at ${job.companyName} from your '
+          'external jobs?',
+      action: 'Remove',
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       final err =
           await ref.read(externalJobsProvider.notifier).removeJob(job.id);
       if (err != null && mounted) {
@@ -102,9 +95,9 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
     final state = ref.watch(externalJobsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: SearchAppHeader(
-        title: 'External Jobs',
+        title: 'External jobs',
         hintText: 'Search external jobs…',
         controller: _searchCtrl,
         onChanged: _onSearchChanged,
@@ -115,9 +108,7 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddSheet,
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        elevation: 3,
+        tooltip: 'Save an external job',
         child: const Icon(Icons.add_rounded),
       ),
       body: _buildBody(state),
@@ -125,55 +116,51 @@ class _ExternalJobsViewState extends ConsumerState<ExternalJobsView>
   }
 
   Widget _buildBody(BackendPaginatedState<ExternalJobModel> state) {
-    if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+    if (state.isLoading) return const JobListSkeleton(count: 3);
     if (state.error != null && state.items.isEmpty) {
-      return _ErrorState(
+      return AppErrorState(
         message: state.error!,
         onRetry: () => ref.read(externalJobsProvider.notifier).refresh(),
       );
     }
     if (state.items.isEmpty) {
       return state.search.isEmpty
-          ? _EmptyState(onAdd: _showAddSheet)
-          : _NoResultsState(query: state.search);
+          ? AppEmptyState(
+              icon: Icons.open_in_new_rounded,
+              title: 'No external jobs saved',
+              message: 'Save jobs from LinkedIn, Indeed and other sites to '
+                  'keep them in one place.',
+              actionLabel: 'Add a job',
+              onAction: _showAddSheet,
+            )
+          : AppEmptyState(
+              icon: Icons.search_off_rounded,
+              title: 'No results for "${state.search}"',
+              message: 'Try a different search term.',
+            );
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: AppColors.brand950,
       onRefresh: () => ref.read(externalJobsProvider.notifier).refresh(),
       child: ListView.builder(
         controller: _scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+        padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+            AppSpacing.s16, 100 + MediaQuery.paddingOf(context).bottom),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0) + 1,
         itemBuilder: (ctx, i) {
           // Count header row
           if (i == 0) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: AppSpacing.s12),
               child: Text(
-                '${state.items.length} saved${state.hasMore ? '+' : ''}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.grey500,
-                  fontWeight: FontWeight.w500,
-                ),
+                '${state.items.length}${state.hasMore ? '+' : ''} saved',
+                style: AppText.caption,
               ),
             );
           }
           final idx = i - 1;
-          if (idx == state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.primary, strokeWidth: 2),
-              ),
-            );
-          }
+          if (idx == state.items.length) return const JobCardSkeleton();
           return _ExternalJobCard(
             job: state.items[idx],
             onTap: () => _openUrl(state.items[idx].originalJobUrl),
@@ -257,83 +244,65 @@ class _AddExternalJobSheetState extends ConsumerState<_AddExternalJobSheet> {
       builder: (_, scrollCtrl) {
         return Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            color: AppColors.surface,
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
           ),
           child: Column(
             children: [
-              // Handle
-              Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 4),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.grey300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.s12),
+                child: AppSheetHandle(),
               ),
               // Scrollable form
               Expanded(
                 child: SingleChildScrollView(
                   controller: scrollCtrl,
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
+                  padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s16,
+                      AppSpacing.s24, AppSpacing.s24 + bottomInset),
                   child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Header
-                        Row(
+                        const Row(
                           children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppColors.background,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(Icons.open_in_new_rounded,
-                                  size: 18, color: AppColors.primaryDark),
-                            ),
-                            const SizedBox(width: 12),
-                            const Text(
-                              'Save External Job',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0A1F24),
-                              ),
+                            AppIconTile(Icons.open_in_new_rounded),
+                            SizedBox(width: AppSpacing.s12),
+                            Expanded(
+                              child: Text('Save an external job',
+                                  style: AppText.title),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Save up to 5 jobs from any external platform.',
-                          style:
-                              TextStyle(fontSize: 13, color: AppColors.grey500),
+                        const SizedBox(height: AppSpacing.s8),
+                        const Text(
+                          'Save up to 5 jobs from any other job site.',
+                          style: AppText.caption,
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.s24),
                         _FormField(
                           controller: _titleCtrl,
-                          label: 'Job Title',
+                          label: 'Job title',
                           hint: 'e.g. Senior Flutter Developer',
                           icon: Icons.work_outline_rounded,
                           validator: (v) =>
                               (v == null || v.trim().isEmpty) ? 'Required' : null,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.s16),
                         _FormField(
                           controller: _companyCtrl,
-                          label: 'Company Name',
+                          label: 'Company name',
                           hint: 'e.g. Google',
                           icon: Icons.business_outlined,
                           validator: (v) =>
                               (v == null || v.trim().isEmpty) ? 'Required' : null,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.s16),
                         _FormField(
                           controller: _urlCtrl,
-                          label: 'Job URL',
+                          label: 'Job link',
                           hint: 'https://linkedin.com/jobs/…',
                           icon: Icons.link_rounded,
                           keyboardType: TextInputType.url,
@@ -341,48 +310,31 @@ class _AddExternalJobSheetState extends ConsumerState<_AddExternalJobSheet> {
                             if (v == null || v.trim().isEmpty) return 'Required';
                             final uri = Uri.tryParse(v.trim());
                             if (uri == null || !uri.hasScheme) {
-                              return 'Enter a valid URL';
+                              return 'Enter a valid link (starting with https://)';
                             }
                             return null;
                           },
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.s16),
                         _FormField(
                           controller: _descCtrl,
                           label: 'Description (optional)',
-                          hint: 'Paste job description…',
+                          hint: 'Paste the job description…',
                           icon: Icons.description_outlined,
                           maxLines: 3,
                         ),
-                        const SizedBox(height: 28),
-                        SizedBox(
-                          height: 52,
-                          child: ElevatedButton(
-                            onPressed: _isSubmitting ? null : _submit,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryDark,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  AppColors.primaryDark.withValues(alpha: 0.5),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: _isSubmitting
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                        color: Colors.white, strokeWidth: 2),
-                                  )
-                                : const Text(
-                                    'Save Job',
-                                    style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600),
-                                  ),
-                          ),
+                        const SizedBox(height: AppSpacing.s24),
+                        FilledButton(
+                          onPressed: _isSubmitting ? null : _submit,
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                      color: AppColors.surface,
+                                      strokeWidth: 2),
+                                )
+                              : const Text('Save job'),
                         ),
                       ],
                     ),
@@ -397,6 +349,8 @@ class _AddExternalJobSheetState extends ConsumerState<_AddExternalJobSheet> {
   }
 }
 
+/// Labelled form field: `label` above, `sunken` field, `brand600` focus
+/// ring, `errorText` on error.
 class _FormField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
@@ -418,51 +372,41 @@ class _FormField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    OutlineInputBorder border(Color? c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: c == null ? BorderSide.none : BorderSide(color: c, width: w),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF3A4A5C),
-          ),
+          style: AppText.label
+              .copyWith(color: AppColors.title, fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.s8),
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
           maxLines: maxLines,
           validator: validator,
+          style: AppText.body.copyWith(color: AppColors.title),
           inputFormatters: keyboardType == TextInputType.url
               ? [FilteringTextInputFormatter.deny(RegExp(r'\s'))]
               : null,
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: AppColors.grey400, fontSize: 14),
-            prefixIcon: Icon(icon, size: 18, color: AppColors.grey400),
+            hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+            prefixIcon: Icon(icon, size: 20, color: AppColors.muted),
             filled: true,
-            fillColor: const Color(0xFFF4F6F9),
+            fillColor: AppColors.sunken,
             contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400, width: 1),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.red.shade400, width: 1.5),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide:
-                  const BorderSide(color: AppColors.primary, width: 1.5),
-            ),
+                horizontal: AppSpacing.s12, vertical: AppSpacing.s12),
+            border: border(null),
+            enabledBorder: border(null),
+            errorBorder: border(AppColors.errorText),
+            focusedErrorBorder: border(AppColors.errorText, 1.5),
+            focusedBorder: border(AppColors.brand600, 1.5),
           ),
         ),
       ],
@@ -472,6 +416,9 @@ class _FormField extends StatelessWidget {
 
 // ── External job card ─────────────────────────────────────────────────────────
 
+/// External job row (design system: job card): initial tile, title,
+/// company, location + source site, neutral fact chips, skills. Tapping
+/// the card opens the original posting.
 class _ExternalJobCard extends StatelessWidget {
   final ExternalJobModel job;
   final VoidCallback onTap;
@@ -482,134 +429,118 @@ class _ExternalJobCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey200, width: 1.5),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _CompanyInitial(name: job.companyName),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    job.companyName.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: Colors.blueGrey.shade400,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    job.jobTitle,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0A1F24),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  // Location + domain
-                  Row(
-                    children: [
-                      if (job.parsedLocation != null) ...[
-                        Icon(Icons.location_on_outlined,
-                            size: 12, color: AppColors.grey400),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            job.parsedLocation!,
-                            style: TextStyle(
-                                fontSize: 12, color: AppColors.grey500),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s4, AppSpacing.s16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          JobCompanyLogo(url: null, name: job.companyName),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  job.jobTitle,
+                  style: AppText.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  job.companyName,
+                  style: AppText.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                // Location + source site
+                Row(
+                  children: [
+                    if (job.parsedLocation != null) ...[
+                      const Icon(Icons.location_on_outlined,
+                          size: 15, color: AppColors.muted),
+                      const SizedBox(width: AppSpacing.s4),
+                      Flexible(
+                        child: Text(
+                          job.parsedLocation!,
+                          style: AppText.caption,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      _ExternalBadge(domain: job.urlDomain),
+                      ),
+                      const SizedBox(width: AppSpacing.s8),
+                    ],
+                    Flexible(child: _SourceChip(domain: job.urlDomain)),
+                  ],
+                ),
+                // Job type + experience chips
+                if (job.parsedJobType != null ||
+                    job.parsedExperience != null) ...[
+                  const SizedBox(height: AppSpacing.s8),
+                  Wrap(
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
+                    children: [
+                      if (job.parsedJobType != null)
+                        _MetaChip(
+                          icon: Icons.work_outline_rounded,
+                          label: job.parsedJobType!,
+                        ),
+                      if (job.parsedExperience != null)
+                        _MetaChip(
+                          icon: Icons.schedule_rounded,
+                          label: job.parsedExperience!,
+                        ),
                     ],
                   ),
-                  // Job type + experience chips
-                  if (job.parsedJobType != null ||
-                      job.parsedExperience != null) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (job.parsedJobType != null)
-                          _MetaChip(
-                            icon: Icons.work_outline_rounded,
-                            label: job.parsedJobType!,
-                          ),
-                        if (job.parsedExperience != null)
-                          _MetaChip(
-                            icon: Icons.schedule_rounded,
-                            label: job.parsedExperience!,
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (job.parsedSkills.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: job.parsedSkills.take(3).map((s) {
-                          return Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.grey100,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(s,
-                                style: TextStyle(
-                                    fontSize: 11, color: AppColors.grey700)),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
                 ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.open_in_new_rounded,
-                    size: 20, color: AppColors.grey400),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: onDelete,
-                  child: Icon(Icons.delete_outline,
-                      size: 20, color: AppColors.grey400),
-                ),
+                if (job.parsedSkills.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: job.parsedSkills
+                          .take(3)
+                          .map((s) => JobSkillChip(label: s))
+                          .toList(),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ],
-        ),
+          ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(Icons.open_in_new_rounded,
+                    size: 20, color: AppColors.muted),
+              ),
+              IconButton(
+                tooltip: 'Remove',
+                onPressed: onDelete,
+                visualDensity: VisualDensity.compact,
+                constraints:
+                    const BoxConstraints.tightFor(width: 40, height: 40),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.delete_outline_rounded,
+                    size: 20, color: AppColors.muted),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
+/// Neutral fact chip with a small icon (`sunken`, `body`).
 class _MetaChip extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -619,192 +550,45 @@ class _MetaChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F4FF),
-        borderRadius: BorderRadius.circular(6),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8, vertical: 3),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: const Color(0xFF3B5BDB)),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF3B5BDB),
-            ),
-          ),
+          Icon(icon, size: 14, color: AppColors.muted),
+          const SizedBox(width: AppSpacing.s4),
+          Text(label, style: AppText.label),
         ],
       ),
     );
   }
 }
 
-class _CompanyInitial extends StatelessWidget {
-  final String name;
-  const _CompanyInitial({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryDark,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ExternalBadge extends StatelessWidget {
+/// Where the job lives ("linkedin.com"): `brand700` link mark.
+class _SourceChip extends StatelessWidget {
   final String domain;
-  const _ExternalBadge({required this.domain});
+  const _SourceChip({required this.domain});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F4FF),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        domain,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF3B5BDB),
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-}
-
-// ── State widgets ────────────────────────────────────────────────────────────
-
-class _EmptyState extends StatelessWidget {
-  final VoidCallback onAdd;
-  const _EmptyState({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.open_in_new_rounded, size: 72, color: AppColors.grey200),
-          const SizedBox(height: 16),
-          Text(
-            'No external jobs saved',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.grey400,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.link_rounded, size: 15, color: AppColors.brand700),
+        const SizedBox(width: AppSpacing.s4),
+        Flexible(
+          child: Text(
+            domain,
+            style: AppText.caption.copyWith(
+                color: AppColors.brand700, fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Save jobs from LinkedIn, Indeed and more.',
-            style: TextStyle(fontSize: 14, color: AppColors.grey400),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add New Job'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              elevation: 0,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoResultsState extends StatelessWidget {
-  final String query;
-  const _NoResultsState({required this.query});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search_off_rounded,
-                size: 56, color: AppColors.grey300),
-            const SizedBox(height: 16),
-            Text(
-              'No results for "$query"',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Try a different search term.',
-              style: TextStyle(fontSize: 13, color: AppColors.grey400),
-            ),
-          ],
         ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorState({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.grey500),
-            ),
-            const SizedBox(height: 20),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

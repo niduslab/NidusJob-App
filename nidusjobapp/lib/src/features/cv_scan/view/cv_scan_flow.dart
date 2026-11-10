@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/model/parsed_cv.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/provider/cv_scan_provider.dart';
 import 'package:nidusjob_mobile/src/features/cv_scan/view/widgets/slide_to_confirm.dart';
@@ -64,25 +66,26 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Review your CV'),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.textDark,
+        title: Text('Review your CV', style: AppText.title),
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.title,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: const Border(bottom: BorderSide(color: AppColors.border)),
       ),
       body: _saving ? _buildBusy() : _buildReview(),
     );
   }
 
-  Widget _buildBusy() => const Center(
+  Widget _buildBusy() => Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: AppColors.primary),
-            SizedBox(height: 20),
-            Text('Saving to your profile…',
-                style: TextStyle(color: AppColors.textMuted)),
+            const CircularProgressIndicator(color: AppColors.brand600),
+            const SizedBox(height: AppSpacing.s16),
+            Text('Saving to your profile…', style: AppText.body),
           ],
         ),
       );
@@ -95,20 +98,20 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpacing.s16),
             children: [
               _vitalCard(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _personalCard(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _workSection(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _educationSection(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _skillsSection(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _projectsSection(cv),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s12),
               _certificationsSection(cv),
               const SizedBox(height: 24),
             ],
@@ -121,36 +124,29 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
 
   Widget _saveBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+          AppSpacing.s16, AppSpacing.s16 + MediaQuery.paddingOf(context).bottom),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!_allVitalConfirmed)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.s8),
               child: Text(
                 'Confirm your email, phone and address above to continue.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                textAlign: TextAlign.center,
+                style: AppText.caption,
               ),
             ),
           SizedBox(
             width: double.infinity,
+            height: 48,
             child: FilledButton(
               onPressed: _allVitalConfirmed ? _save : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
               child: const Text('Save to profile'),
             ),
           ),
@@ -164,7 +160,7 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
   Widget _vitalCard(ParsedCv cv) {
     return _card(
       title: 'Verify your contact details',
-      subtitle: 'OCR can misread these — please check each and slide to confirm.',
+      subtitle: 'We read these from your CV. Check each one and slide to confirm.',
       children: [
         _field('Full name', cv.fullName, (v) => cv.fullName = v),
         _vitalField(
@@ -351,25 +347,22 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
     required List<Widget> children,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.s16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(title, style: AppText.title),
           if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(subtitle,
-                style: const TextStyle(
-                    color: AppColors.textMuted, fontSize: 12)),
+            const SizedBox(height: AppSpacing.s4),
+            Text(subtitle, style: AppText.caption),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s16),
           ...children,
         ],
       ),
@@ -389,12 +382,12 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
         for (var i = 0; i < items.length; i++)
           Container(
             key: ObjectKey(items[i]),
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+            padding: const EdgeInsets.all(AppSpacing.s12),
             decoration: BoxDecoration(
-              color: AppColors.grey50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.grey200),
+              color: AppColors.canvas,
+              borderRadius: AppRadius.mdAll,
+              border: Border.all(color: AppColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -402,10 +395,10 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
                 ...itemBuilder(items[i]),
                 TextButton.icon(
                   onPressed: () => setState(() => onRemove(i)),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 18, color: AppColors.error),
-                  label: const Text('Remove',
-                      style: TextStyle(color: AppColors.error)),
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.errorText),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: const Text('Remove'),
                 ),
               ],
             ),
@@ -414,8 +407,8 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: () => setState(onAdd),
-            icon: const Icon(Icons.add, color: AppColors.primary),
-            label: const Text('Add', style: TextStyle(color: AppColors.primary)),
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('Add'),
           ),
         ),
       ],
@@ -429,18 +422,13 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
     int maxLines = 1,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: TextFormField(
         initialValue: initial,
         onChanged: onChanged,
         maxLines: maxLines,
-        decoration: InputDecoration(
-          labelText: label,
-          isDense: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
+        style: AppText.body.copyWith(color: AppColors.title),
+        decoration: InputDecoration(labelText: label, isDense: true),
       ),
     );
   }
@@ -455,32 +443,32 @@ class _CvScanFlowState extends ConsumerState<CvScanFlow> {
     required VoidCallback onConfirmed,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextFormField(
             initialValue: value,
             onChanged: onChanged,
+            style: AppText.body.copyWith(color: AppColors.title),
             decoration: InputDecoration(
               labelText: label,
               isDense: true,
               suffixIcon: valid
-                  ? const Icon(Icons.check, color: AppColors.success, size: 20)
+                  ? const Icon(Icons.check_circle_rounded,
+                      color: AppColors.success, size: 20)
                   : const Icon(Icons.warning_amber_rounded,
-                      color: AppColors.error, size: 20),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+                      color: AppColors.errorText, size: 20),
             ),
           ),
           if (!valid)
             Padding(
-              padding: const EdgeInsets.only(top: 4, left: 4),
+              padding: const EdgeInsets.only(
+                  top: AppSpacing.s4, left: AppSpacing.s4),
               child: Text(warning,
-                  style: const TextStyle(color: AppColors.error, fontSize: 12)),
+                  style: AppText.caption.copyWith(color: AppColors.errorText)),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s8),
           SlideToConfirm(
             confirmed: confirmed,
             enabled: valid,

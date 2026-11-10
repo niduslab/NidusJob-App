@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 
 // Admin-managed promotional offers (web services/payment/offers.ts).
 // GET /payment/offers/active/?placement=&audience=, GET /payment/offers/{slug}/,
@@ -74,9 +75,16 @@ class OfferModel {
   OfferTheme get colors => OfferTheme.of(theme);
 }
 
-/// The 7 admin-selectable designs, same colours as web utils/offerThemes.ts.
+/// The 7 admin-selectable designs (the server sends the theme id per
+/// offer), same palette as web utils/offerThemes.ts. The app draws each as
+/// ONE flat colour ([solid]) — no gradient — picked so [heroText] on it is
+/// ≥ 6.9:1; [hero] keeps the web's three stops for reference. Colours that
+/// equal a design-system token use the token.
 class OfferTheme {
   final List<Color> hero;
+
+  /// Flat background of the offer banner / hero card.
+  final Color solid;
   final Color heroText;
   final Color accent;
   final Color accentText;
@@ -85,6 +93,7 @@ class OfferTheme {
 
   const OfferTheme({
     required this.hero,
+    required this.solid,
     required this.heroText,
     required this.accent,
     required this.accentText,
@@ -92,19 +101,25 @@ class OfferTheme {
     required this.highlightText,
   });
 
-  static const _white = Color(0xFFFFFFFF);
+  /// Light design (dark text): gets a hairline border on light pages.
+  bool get isLight => heroText.computeLuminance() < 0.5;
+
+  static const _white = AppColors.surface;
 
   static const _themes = <String, OfferTheme>{
     'emerald': OfferTheme(
       hero: [Color(0xFF0B5D36), Color(0xFF138A4F), Color(0xFF05C7AE)],
+      solid: Color(0xFF0B5D36),
       heroText: _white,
-      accent: Color(0xFF138A4F),
+      // Web uses #138A4F (4.4:1 with white, below AA) — darker stop instead.
+      accent: Color(0xFF0B5D36),
       accentText: _white,
       highlight: Color(0xFFFDE047),
       highlightText: Color(0xFF3B2F00),
     ),
     'slate': OfferTheme(
       hero: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF475569)],
+      solid: Color(0xFF1E293B),
       heroText: _white,
       accent: Color(0xFF0F172A),
       accentText: _white,
@@ -112,31 +127,35 @@ class OfferTheme {
       highlightText: Color(0xFF082F49),
     ),
     'brand_forest': OfferTheme(
-      hero: [Color(0xFF003023), Color(0xFF004744), Color(0xFF0A655D)],
+      hero: [Color(0xFF003023), AppColors.brand950, Color(0xFF0A655D)],
+      solid: AppColors.brand950,
       heroText: _white,
-      accent: Color(0xFF004744),
-      accentText: Color(0xFFA8FBD3),
-      highlight: Color(0xFFA8FBD3),
+      accent: AppColors.brand950,
+      accentText: AppColors.mint200,
+      highlight: AppColors.mint200,
       highlightText: Color(0xFF003023),
     ),
     'brand_teal': OfferTheme(
-      hero: [Color(0xFF0A655D), Color(0xFF00A18F), Color(0xFF05C7AE)],
+      hero: [Color(0xFF0A655D), AppColors.brand600, Color(0xFF05C7AE)],
+      solid: Color(0xFF0A655D),
       heroText: _white,
-      accent: Color(0xFF058074),
+      accent: AppColors.brand700,
       accentText: _white,
-      highlight: Color(0xFFA8FBD3),
+      highlight: AppColors.mint200,
       highlightText: Color(0xFF003023),
     ),
     'brand_mint': OfferTheme(
       hero: [Color(0xFFCDFEE4), Color(0xFFE3FBF1), Color(0xFFF6FFFB)],
-      heroText: Color(0xFF011C1B),
-      accent: Color(0xFF004744),
-      accentText: Color(0xFFA8FBD3),
-      highlight: Color(0xFF004744),
-      highlightText: Color(0xFFA8FBD3),
+      solid: Color(0xFFE3FBF1),
+      heroText: AppColors.title,
+      accent: AppColors.brand950,
+      accentText: AppColors.mint200,
+      highlight: AppColors.brand950,
+      highlightText: AppColors.mint200,
     ),
     'brand_gold': OfferTheme(
-      hero: [Color(0xFF003023), Color(0xFF004744), Color(0xFF0E534E)],
+      hero: [Color(0xFF003023), AppColors.brand950, AppColors.brand900],
+      solid: AppColors.brand950,
       heroText: _white,
       accent: Color(0xFFE0A526),
       accentText: Color(0xFF1A1203),
@@ -144,21 +163,16 @@ class OfferTheme {
       highlightText: Color(0xFF1A1203),
     ),
     'brand_ocean': OfferTheme(
-      hero: [Color(0xFF004744), Color(0xFF0E7490), Color(0xFF1B6EC2)],
+      hero: [AppColors.brand950, Color(0xFF0E7490), Color(0xFF1B6EC2)],
+      solid: Color(0xFF0E7490),
       heroText: _white,
       accent: Color(0xFF1B6EC2),
       accentText: _white,
-      highlight: Color(0xFFA8FBD3),
+      highlight: AppColors.mint200,
       highlightText: Color(0xFF003023),
     ),
   };
 
   /// Unknown / empty theme falls back to the brand forest look.
   static OfferTheme of(String id) => _themes[id] ?? _themes['brand_forest']!;
-
-  LinearGradient get gradient => LinearGradient(
-        colors: hero,
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -69,24 +70,28 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF2D2D2D),
+      // Pages sit on a neutral backdrop so their white edges stay visible.
+      backgroundColor: AppColors.sunken,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              size: 20, color: AppColors.title),
+          tooltip: 'Back',
           onPressed: () => Navigator.pop(context),
         ),
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               widget.title,
-              style: const TextStyle(
-                fontSize: 14,
+              style: AppText.label.copyWith(
+                color: AppColors.title,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -94,7 +99,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             if (_isReady && _totalPages > 0)
               Text(
                 'Page ${_currentPage + 1} of $_totalPages',
-                style: TextStyle(fontSize: 11, color: AppColors.grey500),
+                style: AppText.caption,
               ),
           ],
         ),
@@ -105,21 +110,23 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.brand600),
                     )
-                  : const Icon(Icons.ios_share_rounded, size: 20),
+                  : const Icon(Icons.ios_share_rounded,
+                      size: 20, color: AppColors.title),
               onPressed: _share,
-              tooltip: 'Share / Download',
+              tooltip: 'Share or download',
             ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: const Color(0xFFF0F3F8)),
+          child: Container(height: 1, color: AppColors.border),
         ),
       ),
       body: _filePath == null
           ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+              child: CircularProgressIndicator(color: AppColors.brand600),
             )
           : PDFView(
               filePath: _filePath!,
@@ -174,7 +181,7 @@ class _InlinePdfViewState extends State<_InlinePdfView> {
   Widget build(BuildContext context) {
     if (_filePath == null) {
       return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+        child: CircularProgressIndicator(color: AppColors.brand600),
       );
     }
     return PDFView(

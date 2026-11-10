@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
@@ -53,7 +54,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
             content: Text(
               '⚠️ Backend URL not found! Must have forgotten .env file.',
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: AppColors.error,
             duration: Duration(seconds: 5),
           ),
         );

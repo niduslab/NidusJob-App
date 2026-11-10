@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/legal_widgets.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
@@ -10,7 +11,7 @@ class ReturnRefundPolicyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: const AppHeader(title: 'Return & Refund Policy', showBell: false),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),

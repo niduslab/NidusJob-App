@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 
 class PasswordRules extends StatelessWidget {
   final bool hasMinLength;
@@ -24,17 +26,19 @@ class PasswordRules extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _PasswordRule(label: 'At least 6 characters', met: hasMinLength),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.s4),
         _PasswordRule(label: 'At least one uppercase letter', met: hasUppercase),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.s4),
         _PasswordRule(label: 'At least one lowercase letter', met: hasLowercase),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.s4),
         _PasswordRule(label: 'At least one number', met: hasNumber),
       ],
     );
   }
 }
 
+/// One rule: green check + `successText` when met, grey ring + `muted`
+/// while not.
 class _PasswordRule extends StatelessWidget {
   final String label;
   final bool met;
@@ -46,17 +50,18 @@ class _PasswordRule extends StatelessWidget {
     return Row(
       children: [
         Icon(
-          met ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 14,
-          color: met ? AppColors.primary : AppColors.grey400,
+          met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 16,
+          color: met ? AppColors.success : AppColors.subtle,
         ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: met ? AppColors.primary : AppColors.grey500,
-            fontWeight: met ? FontWeight.w600 : FontWeight.normal,
+        const SizedBox(width: AppSpacing.s8),
+        Expanded(
+          child: Text(
+            label,
+            style: AppText.caption.copyWith(
+              color: met ? AppColors.successText : AppColors.muted,
+              fontWeight: met ? FontWeight.w500 : FontWeight.w400,
+            ),
           ),
         ),
       ],

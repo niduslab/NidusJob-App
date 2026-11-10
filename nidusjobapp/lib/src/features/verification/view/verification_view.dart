@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/model/verification_model.dart';
 import 'package:nidusjob_mobile/src/features/verification/provider/verification_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
-const _teal = Color(0xFF0F5F5A);
 final _date = DateFormat('d MMM y');
 
 /// Job-seeker profile verification (port of web /jobseeker/verification).
@@ -59,63 +62,40 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
   }
 
   Future<void> _remove(VerificationDocument d) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Remove document?'),
-        content: Text('"${d.filename}" will be removed.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Remove', style: TextStyle(color: Colors.red.shade600)),
-          ),
-        ],
-      ),
+    final ok = await confirmDestructive(
+      context,
+      title: 'Remove document?',
+      message: '"${d.filename}" will be removed.',
+      action: 'Remove',
     );
-    if (ok == true) await _run(() => _notifier.deleteDocument(d.id));
+    if (ok) await _run(() => _notifier.deleteDocument(d.id));
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(verificationProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Profile Verification', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Profile verification', showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text("We couldn't load your verification right now.",
-                  style: TextStyle(color: AppColors.grey600)),
-              TextButton(
-                onPressed: () => ref.invalidate(verificationProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        loading: () => const _VerificationSkeleton(),
+        error: (e, _) => AppErrorState(
+          message: "We couldn't load your verification right now. Check "
+              'your connection and try again.',
+          onRetry: () => ref.invalidate(verificationProvider),
         ),
         data: (v) => RefreshIndicator(
-          color: AppColors.primary,
+          color: AppColors.brand950,
           onRefresh: () => ref.refresh(verificationProvider.future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-                16, 16, 16, 32 + MediaQuery.viewPaddingOf(context).bottom),
+            padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+                AppSpacing.s16, AppSpacing.s32 + MediaQuery.viewPaddingOf(context).bottom),
             children: [
               _StatusCard(v: v),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.s12),
               ..._body(v),
-              if (v.events.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _HistoryCard(events: v.events),
-              ],
+              if (v.events.isNotEmpty) _HistoryCard(events: v.events),
             ],
           ),
         ),
@@ -132,8 +112,7 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
       return [
         if (v.isEditable && !v.eligible)
           _Banner(
-            color: const Color(0xFF92400E),
-            bg: const Color(0xFFFFFBEB),
+            tone: AppTone.warning,
             icon: Icons.lock_outline_rounded,
             text: 'Your profile must be 100% complete before you can upload '
                 'or resubmit. You are at ${v.profileCompletion}%.',
@@ -149,8 +128,10 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
               for (final d in v.documents.where((d) => d.isUploaded))
                 _DocTile(doc: d, editable: false),
               if (!v.documents.any((d) => d.isUploaded))
-                Text('Nothing uploaded yet.',
-                    style: TextStyle(color: AppColors.grey500)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Nothing uploaded yet.', style: AppText.body),
+                ),
             ],
           ),
         ),
@@ -171,43 +152,31 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
       ),
       if (identitySlot != null)
         _Section(
-          title: '2. Identity',
+          step: 2,
+          title: 'Identity',
           subtitle: 'A government photo ID. The name on it must match the '
               'name on your NidusJob account.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Which document is this?',
-                  style:
-                      TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
+              const _Label('Which document is this?'),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: AppSpacing.s8,
+                runSpacing: AppSpacing.s8,
                 children: [
                   for (final o in identityTypeOptions)
-                    ChoiceChip(
-                      label: Text(o.label),
+                    FilterPill(
+                      label: o.label,
                       selected: v.identityDocumentType == o.value,
-                      onSelected: _busy || v.identityDocumentType == o.value
-                          ? null
-                          : (_) => _run(() => _notifier.updateSettings(
-                              {'identity_document_type': o.value})),
-                      showCheckmark: false,
-                      selectedColor: _teal,
-                      labelStyle: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: v.identityDocumentType == o.value
-                            ? Colors.white
-                            : AppColors.grey700,
-                      ),
-                      backgroundColor: Colors.white,
-                      side: BorderSide(color: AppColors.grey200),
+                      onTap: () {
+                        if (_busy || v.identityDocumentType == o.value) return;
+                        _run(() => _notifier.updateSettings(
+                            {'identity_document_type': o.value}));
+                      },
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.s16),
               _SlotBody(
                 slot: identitySlot,
                 docs: v.docsOf(identityDocType),
@@ -219,17 +188,17 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
           ),
         ),
       _Section(
-        title: '3. Education & experience',
+        step: 3,
+        title: 'Education & experience',
         subtitle: 'Certificates and letters that back up your profile. Only '
             'our review team sees them.',
         child: otherSlots.isEmpty
-            ? Text('Nothing to upload here.',
-                style: TextStyle(color: AppColors.grey500))
+            ? Text('Nothing to upload here.', style: AppText.body)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final (i, s) in otherSlots.indexed) ...[
-                    if (i > 0) const Divider(height: 24),
+                    if (i > 0) const Divider(height: AppSpacing.s32),
                     _SlotHeader(slot: s),
                     _SlotBody(
                       slot: s,
@@ -256,17 +225,32 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
                         onReplace: () => _pickAndUpload(documentId: d.id),
                         onRemove: () => _remove(d),
                       )
-                    : ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(d.label,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w600)),
-                        trailing: OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => _pickAndUpload(documentId: d.id),
-                          icon: const Icon(Icons.upload_rounded, size: 16),
-                          label: const Text('Upload'),
+                    : Padding(
+                        padding:
+                            const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                d.label,
+                                style: AppText.body.copyWith(
+                                  color: AppColors.title,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.s8),
+                            OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _pickAndUpload(documentId: d.id),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 40),
+                              ),
+                              icon: const Icon(Icons.upload_rounded, size: 18),
+                              label: const Text('Upload'),
+                            ),
+                          ],
                         ),
                       ),
             ],
@@ -288,42 +272,44 @@ class _VerificationViewState extends ConsumerState<VerificationView> {
 
 // ── Status ───────────────────────────────────────────────────────────────────
 
+/// Where the user stands: tone-coloured icon tile, title, status chip and
+/// one line of detail, on a plain card (no coloured border).
 class _StatusCard extends StatelessWidget {
   final VerificationModel v;
   const _StatusCard({required this.v});
 
   @override
   Widget build(BuildContext context) {
-    final (Color fg, Color bg, IconData icon, String title, String body) =
+    final (AppTone tone, String chip, IconData icon, String title, String body) =
         switch (v.status) {
       'verified' => (
-          const Color(0xFF065F46),
-          const Color(0xFFECFDF5),
+          AppTone.success,
+          'Verified',
           Icons.verified_rounded,
           'You are verified',
           'Employers see the verified badge beside your name'
               '${v.verifiedAt != null ? ' since ${_date.format(v.verifiedAt!)}' : ''}.',
         ),
       'pending' || 'under_review' => (
-          _teal,
-          const Color(0xFFE6F4F2),
+          AppTone.warning,
+          'In review',
           Icons.hourglass_top_rounded,
-          'Under review',
+          "We're checking your documents",
           'Submitted${v.submittedAt != null ? ' ${_date.format(v.submittedAt!)}' : ''}. '
               'Our team usually reviews within 1–3 business days.',
         ),
       'rejected' => (
-          const Color(0xFFB91C1C),
-          const Color(0xFFFEF2F2),
+          AppTone.error,
+          'Rejected',
           Icons.cancel_outlined,
-          'Not approved',
+          'Changes needed',
           v.adminMessage.isNotEmpty
               ? v.adminMessage
               : 'Address the reason below, then resubmit.',
         ),
       'additional_required' => (
-          const Color(0xFF92400E),
-          const Color(0xFFFFFBEB),
+          AppTone.warning,
+          'Action needed',
           Icons.upload_file_rounded,
           'More documents needed',
           [
@@ -333,37 +319,38 @@ class _StatusCard extends StatelessWidget {
           ].join(' ').trim(),
         ),
       _ => (
-          const Color(0xFF475569),
-          const Color(0xFFF1F5F9),
+          AppTone.neutral,
+          'Not started',
           Icons.verified_outlined,
           'Get the verified badge',
           'Verified profiles show a badge beside your name wherever '
               'employers see you.',
         ),
     };
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: fg.withValues(alpha: 0.25)),
-      ),
+    return AppCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: fg),
-          const SizedBox(width: 12),
+          AppIconTile(icon,
+              color: tone == AppTone.neutral ? AppColors.brand950 : tone.text,
+              background: tone.soft),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800, color: fg)),
+                Wrap(
+                  spacing: AppSpacing.s8,
+                  runSpacing: AppSpacing.s4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(title, style: AppText.subtitle),
+                    AppStatusChip(label: chip, tone: tone),
+                  ],
+                ),
                 if (body.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(body,
-                      style: TextStyle(fontSize: 13, height: 1.4, color: fg)),
+                  const SizedBox(height: AppSpacing.s4),
+                  Text(body, style: AppText.body),
                 ],
               ],
             ),
@@ -382,8 +369,7 @@ class _LockedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (v.notConfigured) {
       return const _Banner(
-        color: Color(0xFF475569),
-        bg: Color(0xFFF1F5F9),
+        tone: AppTone.neutral,
         icon: Icons.info_outline_rounded,
         text: 'Verification is not available yet. Please check back soon.',
       );
@@ -393,51 +379,47 @@ class _LockedCard extends StatelessWidget {
       subtitle: '${v.missingFields.length} mandatory field'
           '${v.missingFields.length == 1 ? '' : 's'} left',
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: AppRadius.fullAll,
                   child: LinearProgressIndicator(
                     value: v.profileCompletion / 100,
                     minHeight: 8,
-                    color: AppColors.primary,
-                    backgroundColor: AppColors.grey100,
+                    color: AppColors.brand600,
+                    backgroundColor: AppColors.sunken,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Text('${v.profileCompletion}%',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(width: AppSpacing.s12),
+              Text(
+                '${v.profileCompletion}%',
+                style: AppText.label.copyWith(
+                  color: AppColors.title,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           for (final f in v.missingFields)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 children: [
-                  Icon(Icons.radio_button_unchecked_rounded,
-                      size: 14, color: AppColors.grey400),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(f,
-                        style: TextStyle(
-                            fontSize: 13, color: AppColors.grey700)),
-                  ),
+                  const Icon(Icons.radio_button_unchecked_rounded,
+                      size: 16, color: AppColors.muted),
+                  const SizedBox(width: AppSpacing.s8),
+                  Expanded(child: Text(f, style: AppText.body)),
                 ],
               ),
             ),
-          const SizedBox(height: 10),
-          ElevatedButton(
+          const SizedBox(height: AppSpacing.s16),
+          FilledButton(
             onPressed: () => context.push(ProfileView.routePath),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: Colors.white,
-              elevation: 0,
-            ),
             child: const Text('Go to my profile'),
           ),
         ],
@@ -483,21 +465,11 @@ class _AboutYouCardState extends State<_AboutYouCard> {
       _credId.text.trim() != widget.v.credentialId ||
       _social.text.trim() != widget.v.socialProfileUrl;
 
-  InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFFF4F6F9),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     return _Section(
-      title: '1. About you',
+      step: 1,
+      title: 'About you',
       subtitle: 'Two quick details that decide which documents we ask for.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,48 +477,57 @@ class _AboutYouCardState extends State<_AboutYouCard> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _licensed,
-            activeThumbColor: _teal,
             onChanged: widget.busy ? null : (b) => setState(() => _licensed = b),
-            title: const Text('I am a licensed or certified professional',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            title: Text(
+              'I am a licensed or certified professional',
+              style: AppText.body.copyWith(
+                color: AppColors.title,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             subtitle: Text(
               'Doctor, engineer, lawyer, accountant and similar.',
-              style: TextStyle(fontSize: 12, color: AppColors.grey500),
+              style: AppText.caption,
             ),
           ),
           if (_licensed) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.s8),
             const _Label('Issuing organisation *'),
             TextField(
               controller: _issuer,
               onChanged: (_) => setState(() {}),
-              decoration: _dec('e.g. Bangladesh Medical & Dental Council'),
+              style: AppText.body.copyWith(color: AppColors.title),
+              decoration: _fieldDec('e.g. Bangladesh Medical & Dental Council'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
             const _Label('Credential or licence number *'),
             TextField(
               controller: _credId,
               onChanged: (_) => setState(() {}),
-              decoration: _dec('e.g. BMDC-12345'),
+              style: AppText.body.copyWith(color: AppColors.title),
+              decoration: _fieldDec('e.g. BMDC-12345'),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           const _Label('Social profile (LinkedIn or Facebook) — optional'),
           TextField(
             controller: _social,
             keyboardType: TextInputType.url,
             onChanged: (_) => setState(() {}),
-            decoration: _dec('https://linkedin.com/in/…'),
+            style: AppText.body.copyWith(color: AppColors.title),
+            decoration: _fieldDec('https://linkedin.com/in/…'),
           ),
-          const SizedBox(height: 4),
-          Text('Helps our team confirm your identity faster. Never shown to '
-              'employers.',
-              style: TextStyle(fontSize: 11, color: AppColors.grey500)),
+          const SizedBox(height: AppSpacing.s4),
+          Text(
+            'Helps our team confirm your identity faster. Never shown to '
+            'employers.',
+            style: AppText.caption,
+          ),
           if (_dirty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
             Align(
               alignment: Alignment.centerRight,
-              child: ElevatedButton(
+              child: FilledButton(
                 onPressed: widget.busy
                     ? null
                     : () => widget.onSave({
@@ -555,11 +536,6 @@ class _AboutYouCardState extends State<_AboutYouCard> {
                           'credential_id': _credId.text.trim(),
                           'social_profile_url': _social.text.trim(),
                         }),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryDark,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                ),
                 child: const Text('Save details'),
               ),
             ),
@@ -579,32 +555,33 @@ class _SlotHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(slot.label,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700)),
-              ),
-              Text(
-                slot.isRequired ? 'Required' : 'Optional',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: slot.isRequired
-                      ? const Color(0xFFB45309)
-                      : AppColors.grey500,
+                child: Text(
+                  slot.label,
+                  style: AppText.body.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              AppStatusChip(
+                label: slot.isRequired ? 'Required' : 'Optional',
+                tone: slot.isRequired ? AppTone.warning : AppTone.neutral,
               ),
             ],
           ),
-          if (slot.accepted.isNotEmpty)
+          if (slot.accepted.isNotEmpty) ...[
+            const SizedBox(height: 2),
             Text('Any one of: ${slot.accepted.join(' · ')}',
-                style: TextStyle(fontSize: 11.5, color: AppColors.grey500)),
+                style: AppText.caption),
+          ],
         ],
       ),
     );
@@ -643,19 +620,20 @@ class _SlotBody extends StatelessWidget {
         if (canAdd)
           OutlinedButton.icon(
             onPressed: busy ? null : () => onUpload(docType: slot.docType),
-            icon: Icon(uploaded.isEmpty ? Icons.upload_rounded : Icons.add,
-                size: 16),
-            label: Text(uploaded.isEmpty ? 'Upload (PDF, JPG, PNG)' : 'Add another'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _teal,
-              side: BorderSide(color: AppColors.grey300),
-            ),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+            icon: Icon(
+                uploaded.isEmpty ? Icons.upload_rounded : Icons.add_rounded,
+                size: 18),
+            label: Text(
+                uploaded.isEmpty ? 'Upload (PDF, JPG, PNG)' : 'Add another'),
           ),
       ],
     );
   }
 }
 
+/// An uploaded document: neutral `sunken` tile (`errorSoft` when it has to
+/// be replaced), file name, size and a status chip.
 class _DocTile extends StatelessWidget {
   final VerificationDocument doc;
   final bool editable;
@@ -671,27 +649,28 @@ class _DocTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color fg, Color bg, String label) = switch (doc.status) {
-      'accepted' => (const Color(0xFF065F46), const Color(0xFFECFDF5), 'Accepted'),
-      'rejected' => (const Color(0xFFB91C1C), const Color(0xFFFEF2F2), 'Rejected'),
-      _ => (_teal, const Color(0xFFE6F4F2), 'Pending review'),
+    final (AppTone tone, String label) = switch (doc.status) {
+      'accepted' => (AppTone.success, 'Accepted'),
+      'rejected' => (AppTone.error, 'Rejected'),
+      _ => (AppTone.warning, 'Pending review'),
     };
     final kb = doc.sizeBytes / 1024;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s12, AppSpacing.s12, AppSpacing.s12, AppSpacing.s4),
       decoration: BoxDecoration(
-        color: doc.needsReplacing ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.grey200),
+        color: doc.needsReplacing ? AppColors.errorSoft : AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.description_outlined, size: 18, color: AppColors.grey600),
-              const SizedBox(width: 8),
+              const AppIconTile(Icons.description_outlined,
+                  size: 36, background: AppColors.surface),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,33 +679,29 @@ class _DocTile extends StatelessWidget {
                       doc.filename.isNotEmpty ? doc.filename : doc.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
+                      style: AppText.label.copyWith(
+                        color: AppColors.title,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     if (doc.sizeBytes > 0)
                       Text(
                         kb >= 1024
                             ? '${(kb / 1024).toStringAsFixed(1)} MB'
                             : '${kb.round()} KB',
-                        style: TextStyle(fontSize: 11, color: AppColors.grey500),
+                        style: AppText.caption,
                       ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                    color: bg, borderRadius: BorderRadius.circular(10)),
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 10.5, fontWeight: FontWeight.w700, color: fg)),
-              ),
+              const SizedBox(width: AppSpacing.s8),
+              AppStatusChip(label: label, tone: tone),
             ],
           ),
           if (doc.adminRemark.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.s8),
             Text('Reviewer: ${doc.adminRemark}',
-                style: TextStyle(fontSize: 12, color: Colors.red.shade700)),
+                style: AppText.caption.copyWith(color: AppColors.errorText)),
           ],
           if (editable && (onReplace != null || onRemove != null))
             Row(
@@ -737,11 +712,14 @@ class _DocTile extends StatelessWidget {
                 if (onRemove != null)
                   TextButton(
                     onPressed: onRemove,
-                    child: Text('Remove',
-                        style: TextStyle(color: Colors.red.shade600)),
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppColors.errorText),
+                    child: const Text('Remove'),
                   ),
               ],
-            ),
+            )
+          else
+            const SizedBox(height: AppSpacing.s8),
         ],
       ),
     );
@@ -765,64 +743,61 @@ class _SubmitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ready = v.readyToSubmit;
     return _Section(
-      title: v.needsResubmit ? '4. Resubmit' : '4. Review & submit',
+      step: 4,
+      title: v.needsResubmit ? 'Resubmit' : 'Review & submit',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!ready) ...[
-            Text('Before you can submit:',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.grey700)),
-            const SizedBox(height: 4),
+            Text(
+              'Before you can submit:',
+              style: AppText.label.copyWith(
+                color: AppColors.title,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s4),
             for (final p in v.problems)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.error_outline_rounded,
-                        size: 15, color: Colors.orange.shade700),
-                    const SizedBox(width: 6),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.error_outline_rounded,
+                          size: 16, color: AppColors.warningText),
+                    ),
+                    const SizedBox(width: AppSpacing.s8),
                     Expanded(
                       child: Text(p,
-                          style: TextStyle(
-                              fontSize: 12.5, color: AppColors.grey700)),
+                          style: AppText.label
+                              .copyWith(fontWeight: FontWeight.w400)),
                     ),
                   ],
                 ),
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
           ],
           Text(
             'By submitting you confirm these documents are genuine and belong '
             'to you. Our team usually reviews within 1–3 business days.',
-            style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey500),
+            style: AppText.caption,
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: ready && !busy ? onSubmit : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryDark,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: AppColors.grey200,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              child: busy
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2),
-                    )
-                  : Text(v.needsResubmit ? 'Resubmit for review' : 'Submit for review',
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
+          const SizedBox(height: AppSpacing.s16),
+          FilledButton(
+            onPressed: ready && !busy ? onSubmit : null,
+            child: busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    // Disabled while busy (light fill) → dark spinner.
+                    child: CircularProgressIndicator(
+                        color: AppColors.muted, strokeWidth: 2),
+                  )
+                : Text(v.needsResubmit
+                    ? 'Resubmit for review'
+                    : 'Submit for review'),
           ),
         ],
       ),
@@ -842,29 +817,42 @@ class _HistoryCard extends StatelessWidget {
         children: [
           for (final e in events.take(10))
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.circle, size: 8, color: AppColors.grey400),
-                  const SizedBox(width: 10),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(top: 6),
+                    decoration: const BoxDecoration(
+                      color: AppColors.brand600,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(e.typeDisplay,
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text(
+                          e.typeDisplay,
+                          style: AppText.label.copyWith(
+                            color: AppColors.title,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         if (e.message.isNotEmpty)
                           Text(e.message,
-                              style: TextStyle(
-                                  fontSize: 12, color: AppColors.grey600)),
+                              style: AppText.caption
+                                  .copyWith(color: AppColors.body)),
                       ],
                     ),
                   ),
-                  if (e.createdAt != null)
-                    Text(_date.format(e.createdAt!),
-                        style: TextStyle(fontSize: 11, color: AppColors.grey500)),
+                  if (e.createdAt != null) ...[
+                    const SizedBox(width: AppSpacing.s8),
+                    Text(_date.format(e.createdAt!), style: AppText.caption),
+                  ],
                 ],
               ),
             ),
@@ -876,34 +864,73 @@ class _HistoryCard extends StatelessWidget {
 
 // ── Small shared widgets ─────────────────────────────────────────────────────
 
+InputDecoration _fieldDec(String hint) => InputDecoration(
+      hintText: hint,
+      hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+      isDense: true,
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: AppSpacing.s12, vertical: 14),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mdAll,
+        borderSide: BorderSide(color: AppColors.borderStrong),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mdAll,
+        borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
+      ),
+    );
+
+/// A step card: optional small number circle, `title` heading, caption.
 class _Section extends StatelessWidget {
+  final int? step;
   final String title;
   final String? subtitle;
   final Widget child;
-  const _Section({required this.title, this.subtitle, required this.child});
+  const _Section({
+    this.step,
+    required this.title,
+    this.subtitle,
+    required this.child,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (step != null) ...[
+                Container(
+                  width: 24,
+                  height: 24,
+                  margin: const EdgeInsets.only(top: 1),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.brand950,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    '$step',
+                    style: AppText.micro.copyWith(color: AppColors.surface),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s8),
+              ],
+              Expanded(child: Text(title, style: AppText.title)),
+            ],
+          ),
           if (subtitle != null)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(subtitle!,
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500)),
+              padding: const EdgeInsets.only(top: AppSpacing.s4),
+              child: Text(subtitle!, style: AppText.caption),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s16),
           child,
         ],
       ),
@@ -911,16 +938,15 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// Notice in a status tone (soft fill + matching text), optional action.
 class _Banner extends StatelessWidget {
-  final Color color;
-  final Color bg;
+  final AppTone tone;
   final IconData icon;
   final String text;
   final Widget? action;
 
   const _Banner({
-    required this.color,
-    required this.bg,
+    required this.tone,
     required this.icon,
     required this.text,
     this.action,
@@ -929,12 +955,11 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      padding: const EdgeInsets.all(AppSpacing.s12),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: tone.soft,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -942,11 +967,16 @@ class _Banner extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
+              Icon(icon, size: 18, color: tone.text),
+              const SizedBox(width: AppSpacing.s8),
               Expanded(
-                child: Text(text,
-                    style: TextStyle(fontSize: 13, height: 1.4, color: color)),
+                child: Text(
+                  text,
+                  style: AppText.label.copyWith(
+                    color: tone.text,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
               ),
             ],
           ),
@@ -963,32 +993,64 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Red, larger star for required fields — same as the profile forms.
+    // Red star for required fields — same as the profile forms.
     final required = text.endsWith(' *');
+    final base = AppText.label.copyWith(
+      color: AppColors.title,
+      fontWeight: FontWeight.w600,
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
       child: Text.rich(
         TextSpan(
-          style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF3A4A5C)),
+          style: base,
           children: [
             TextSpan(
                 text: required ? text.substring(0, text.length - 2) : text),
             if (required)
-              TextSpan(
+              const TextSpan(
                 text: ' *',
                 style: TextStyle(
-                  color: Colors.red.shade600,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                  height: 1,
+                  color: AppColors.errorText,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Placeholder cards while verification loads.
+class _VerificationSkeleton extends StatelessWidget {
+  const _VerificationSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(int lines) => AppCard(
+          margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  SkeletonBox(width: 40, height: 40),
+                  SizedBox(width: AppSpacing.s12),
+                  SkeletonBox(width: 160, height: 16),
+                ],
+              ),
+              for (var i = 0; i < lines; i++) ...[
+                const SizedBox(height: AppSpacing.s12),
+                const SkeletonBox(height: 12),
+              ],
+            ],
+          ),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: [card(1), card(3), card(2)],
     );
   }
 }

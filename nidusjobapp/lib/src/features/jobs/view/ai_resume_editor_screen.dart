@@ -4,9 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 typedef _EditorResult = ({Map<String, dynamic> data, Uint8List bytes});
 
@@ -277,29 +281,25 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close, size: 22),
+          icon: const Icon(Icons.close_rounded, size: 22, color: AppColors.title),
+          tooltip: 'Close',
           onPressed: () => Navigator.pop(context),
         ),
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Edit AI Resume',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark,
-              ),
-            ),
+            Text('Edit AI resume', style: AppText.subtitle),
             Text(
               widget.jobTitle,
-              style: TextStyle(fontSize: 11, color: AppColors.grey500),
+              style: AppText.caption,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -308,34 +308,32 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
         actions: [
           if (_isRegenerating)
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s16, vertical: 14),
               child: SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2, color: AppColors.primary),
+                    strokeWidth: 2, color: AppColors.brand600),
               ),
             )
           else
             TextButton.icon(
               onPressed: _regeneratePdf,
-              icon: const Icon(Icons.refresh_rounded, size: 16),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Regenerate PDF'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                textStyle: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600),
-              ),
             ),
+          const SizedBox(width: AppSpacing.s4),
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: AppColors.grey500,
-          indicatorColor: AppColors.primary,
+          labelColor: AppColors.brand950,
+          unselectedLabelColor: AppColors.muted,
+          indicatorColor: AppColors.brand950,
           indicatorWeight: 2.5,
-          labelStyle: const TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600),
+          dividerColor: AppColors.border,
+          labelStyle: AppText.label.copyWith(fontWeight: FontWeight.w600),
+          unselectedLabelStyle: AppText.label,
           tabs: const [
             Tab(text: 'Edit'),
             Tab(text: 'Preview'),
@@ -398,24 +396,19 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
           _PreviewTab(pdfBytes: _pdfBytes),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-          child: SizedBox(
-            width: double.infinity,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+                AppSpacing.s16, AppSpacing.s12),
             child: FilledButton.icon(
               onPressed: _isRegenerating ? null : _useThisResume,
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('Use This Resume'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryDark,
-                disabledBackgroundColor: const Color(0xFFE0E5EE),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                textStyle: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w600),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(40)),
-              ),
+              icon: const Icon(Icons.check_rounded, size: 20),
+              label: const Text('Use this resume'),
             ),
           ),
         ),
@@ -424,7 +417,7 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
   }
 }
 
-// ── Edit Tab ───────────────────────────────────────────────────────────────────
+// ── Edit tab ──────────────────────────────────────────────────────────────────
 
 class _EditTab extends StatelessWidget {
   final TextEditingController nameCtrl;
@@ -474,38 +467,52 @@ class _EditTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s32),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SectionHeader(title: 'Personal Information'),
-          const SizedBox(height: 12),
-          _Field(label: 'Full Name', ctrl: nameCtrl),
-          _Field(label: 'Email', ctrl: emailCtrl,
-              keyboardType: TextInputType.emailAddress),
-          _Field(label: 'Phone', ctrl: phoneCtrl,
-              keyboardType: TextInputType.phone),
-          Row(children: [
-            Expanded(child: _Field(label: 'City', ctrl: cityCtrl)),
-            const SizedBox(width: 12),
-            Expanded(child: _Field(label: 'Country', ctrl: countryCtrl)),
-          ]),
-          _Field(label: 'LinkedIn URL', ctrl: linkedinCtrl,
-              keyboardType: TextInputType.url),
-          _Field(label: 'GitHub URL', ctrl: githubCtrl,
-              keyboardType: TextInputType.url),
-          const SizedBox(height: 20),
-          _SectionHeader(title: 'Professional Summary'),
-          const SizedBox(height: 12),
-          _MultilineField(
-            label: 'Summary',
-            ctrl: summaryCtrl,
-            minLines: 4,
-            maxLines: 8,
+          const _SectionHeader(title: 'Personal information'),
+          AppCard(
+            child: Column(
+              children: [
+                _Field(label: 'Full name', ctrl: nameCtrl),
+                _Field(
+                    label: 'Email',
+                    ctrl: emailCtrl,
+                    keyboardType: TextInputType.emailAddress),
+                _Field(
+                    label: 'Phone',
+                    ctrl: phoneCtrl,
+                    keyboardType: TextInputType.phone),
+                Row(children: [
+                  Expanded(child: _Field(label: 'City', ctrl: cityCtrl)),
+                  const SizedBox(width: AppSpacing.s12),
+                  Expanded(child: _Field(label: 'Country', ctrl: countryCtrl)),
+                ]),
+                _Field(
+                    label: 'LinkedIn URL',
+                    ctrl: linkedinCtrl,
+                    keyboardType: TextInputType.url),
+                _Field(
+                    label: 'GitHub URL',
+                    ctrl: githubCtrl,
+                    keyboardType: TextInputType.url,
+                    last: true),
+              ],
+            ),
           ),
-          const SizedBox(height: 20),
-          _SectionHeader(title: 'Work Experience'),
-          const SizedBox(height: 12),
+          const _SectionHeader(title: 'Professional summary'),
+          AppCard(
+            child: _MultilineField(
+              label: 'Summary',
+              ctrl: summaryCtrl,
+              minLines: 4,
+              maxLines: 8,
+              last: true,
+            ),
+          ),
+          const _SectionHeader(title: 'Work experience'),
           ...List.generate(workExperience.length, (i) {
             final e = workExperience[i];
             return _ExpandableCard(
@@ -517,51 +524,44 @@ class _EditTab extends StatelessWidget {
                 children: [
                   _Field(label: 'Organization', ctrl: e.orgCtrl),
                   _Field(label: 'Position', ctrl: e.posCtrl),
-                  Row(children: [
-                    Expanded(
-                        child: _Field(
-                            label: 'Start Date (YYYY-MM)',
-                            ctrl: e.startCtrl)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: e.isCurrent
-                          ? _Field(
-                              label: 'End Date',
-                              ctrl: TextEditingController(text: 'Present'),
-                              enabled: false)
-                          : _Field(
-                              label: 'End Date (YYYY-MM)',
-                              ctrl: e.endCtrl),
-                    ),
-                  ]),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Checkbox(
-                        value: e.isCurrent,
-                        onChanged: (v) => onToggleCurrent(i, v ?? false),
-                        activeColor: AppColors.primary,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
+                      Expanded(
+                          child: _Field(
+                              label: 'Start date (YYYY-MM)',
+                              ctrl: e.startCtrl)),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(
+                        child: e.isCurrent
+                            ? const _Field(
+                                label: 'End date',
+                                initialValue: 'Present',
+                                enabled: false)
+                            : _Field(
+                                label: 'End date (YYYY-MM)',
+                                ctrl: e.endCtrl),
                       ),
-                      Text('Currently working here',
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.grey600)),
                     ],
                   ),
+                  _CheckRow(
+                    label: 'I currently work here',
+                    value: e.isCurrent,
+                    onChanged: (v) => onToggleCurrent(i, v),
+                  ),
+                  const SizedBox(height: AppSpacing.s8),
                   _MultilineField(
                       label: 'Description',
                       ctrl: e.descCtrl,
                       minLines: 3,
-                      maxLines: 6),
+                      maxLines: 6,
+                      last: true),
                 ],
               ),
             );
           }),
-          const SizedBox(height: 8),
-          _AddButton(label: 'Add Experience', onTap: onAddWorkExp),
-          const SizedBox(height: 20),
-          _SectionHeader(title: 'Skills'),
-          const SizedBox(height: 12),
+          _AddButton(label: 'Add experience', onTap: onAddWorkExp),
+          const _SectionHeader(title: 'Skills'),
           ...List.generate(skills.length, (i) {
             final cat = skills[i];
             return _ExpandableCard(
@@ -572,42 +572,28 @@ class _EditTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Field(label: 'Category Name', ctrl: cat.categoryCtrl),
-                  const SizedBox(height: 8),
+                  _Field(label: 'Category name', ctrl: cat.categoryCtrl),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      ...List.generate(cat.skills.length, (j) {
-                        return Chip(
-                          label: Text(cat.skills[j],
-                              style: const TextStyle(fontSize: 12)),
-                          deleteIcon: const Icon(Icons.close, size: 14),
-                          onDeleted: () => onRemoveSkill(i, j),
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.08),
-                          side: BorderSide(
-                              color: AppColors.primary.withValues(alpha: 0.2)),
-                          labelStyle: TextStyle(color: AppColors.primary),
-                          deleteIconColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        );
-                      }),
-                      _AddSkillChip(
-                          onAdd: (skill) => onAddSkill(i, skill)),
+                      ...List.generate(
+                        cat.skills.length,
+                        (j) => AppTagChip(
+                          label: cat.skills[j],
+                          onRemove: () => onRemoveSkill(i, j),
+                        ),
+                      ),
+                      _AddSkillChip(onAdd: (skill) => onAddSkill(i, skill)),
                     ],
                   ),
                 ],
               ),
             );
           }),
-          const SizedBox(height: 8),
-          _AddButton(label: 'Add Skill Category', onTap: onAddSkillCategory),
-          const SizedBox(height: 20),
-          _SectionHeader(title: 'Education'),
-          const SizedBox(height: 12),
+          _AddButton(label: 'Add skill category', onTap: onAddSkillCategory),
+          const _SectionHeader(title: 'Education'),
           ...List.generate(education.length, (i) {
             final e = education[i];
             return _ExpandableCard(
@@ -619,23 +605,23 @@ class _EditTab extends StatelessWidget {
                 children: [
                   _Field(label: 'Institution', ctrl: e.institutionCtrl),
                   _Field(label: 'Degree', ctrl: e.degreeCtrl),
-                  _Field(label: 'Field of Study', ctrl: e.fieldCtrl),
+                  _Field(label: 'Field of study', ctrl: e.fieldCtrl),
                   _Field(
-                      label: 'Graduation Date (YYYY-MM)',
-                      ctrl: e.gradCtrl),
+                      label: 'Graduation date (YYYY-MM)',
+                      ctrl: e.gradCtrl,
+                      last: true),
                 ],
               ),
             );
           }),
-          const SizedBox(height: 8),
-          _AddButton(label: 'Add Education', onTap: onAddEducation),
+          _AddButton(label: 'Add education', onTap: onAddEducation),
         ],
       ),
     );
   }
 }
 
-// ── Preview Tab ────────────────────────────────────────────────────────────────
+// ── Preview tab ───────────────────────────────────────────────────────────────
 
 class _PreviewTab extends StatelessWidget {
   final Uint8List? pdfBytes;
@@ -644,110 +630,68 @@ class _PreviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (pdfBytes == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.picture_as_pdf_outlined,
-                size: 48, color: AppColors.grey400),
-            const SizedBox(height: 16),
-            Text(
-              'No preview yet',
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tap "Regenerate PDF" to preview your edits',
-              style: TextStyle(fontSize: 13, color: AppColors.grey500),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      return const AppEmptyState(
+        icon: Icons.picture_as_pdf_outlined,
+        title: 'No preview yet',
+        message: 'Tap "Regenerate PDF" to see your edits.',
       );
     }
     return PdfViewerScreen.inline(bytes: pdfBytes!);
   }
 }
 
-// ── Form Helpers ───────────────────────────────────────────────────────────────
+// ── Form helpers ──────────────────────────────────────────────────────────────
 
+/// Section title above a card (no accent stripe).
 class _SectionHeader extends StatelessWidget {
   final String title;
   const _SectionHeader({required this.title});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 3,
-          height: 18,
-          decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
-      ],
+    return Padding(
+      padding:
+          const EdgeInsets.only(top: AppSpacing.s16, bottom: AppSpacing.s8),
+      child: Text(title, style: AppText.title),
     );
   }
 }
 
+/// Themed text field (12px radius, floating label teal only on focus).
+/// Pass [ctrl], or [initialValue] for a read-only value.
 class _Field extends StatelessWidget {
   final String label;
-  final TextEditingController ctrl;
+  final TextEditingController? ctrl;
+  final String? initialValue;
   final TextInputType? keyboardType;
   final bool enabled;
+  final bool last;
 
   const _Field({
     required this.label,
-    required this.ctrl,
+    this.ctrl,
+    this.initialValue,
     this.keyboardType,
     this.enabled = true,
+    this.last = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: TextField(
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpacing.s12),
+      child: TextFormField(
         controller: ctrl,
+        initialValue: ctrl == null ? initialValue : null,
         enabled: enabled,
         keyboardType: keyboardType,
-        style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+        style: AppText.body.copyWith(
+            color: enabled ? AppColors.title : AppColors.muted),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: TextStyle(fontSize: 12, color: AppColors.grey500),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: AppSpacing.s12),
         ),
       ),
     );
@@ -759,47 +703,73 @@ class _MultilineField extends StatelessWidget {
   final TextEditingController ctrl;
   final int minLines;
   final int maxLines;
+  final bool last;
 
   const _MultilineField({
     required this.label,
     required this.ctrl,
     required this.minLines,
     required this.maxLines,
+    this.last = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: last ? 0 : AppSpacing.s12),
       child: TextField(
         controller: ctrl,
         minLines: minLines,
         maxLines: maxLines,
-        style: const TextStyle(
-            fontSize: 13, color: AppColors.textDark, height: 1.5),
+        textCapitalization: TextCapitalization.sentences,
+        style: AppText.body.copyWith(color: AppColors.title),
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: TextStyle(fontSize: 12, color: AppColors.grey500),
           alignLabelWithHint: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
-          contentPadding: const EdgeInsets.all(12),
+          contentPadding: const EdgeInsets.all(AppSpacing.s12),
         ),
       ),
     );
   }
 }
 
+/// Checkbox with a tappable label, 44px tall.
+class _CheckRow extends StatelessWidget {
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _CheckRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      borderRadius: AppRadius.smAll,
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            Checkbox(
+              value: value,
+              onChanged: (v) => onChanged(v ?? false),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            const SizedBox(width: AppSpacing.s4),
+            Text(label, style: AppText.label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Collapsible entry card (a job, a skill group, a school) with a remove
+/// button. Open by default.
 class _ExpandableCard extends StatefulWidget {
   final String title;
   final VoidCallback onRemove;
@@ -820,36 +790,32 @@ class _ExpandableCardState extends State<_ExpandableCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      padding: null,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s12, AppSpacing.s4, AppSpacing.s4, AppSpacing.s4),
               child: Row(
                 children: [
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 20,
-                    color: AppColors.grey500,
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: AppMotion.base,
+                    child: const Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 22, color: AppColors.muted),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.s8),
                   Expanded(
                     child: Text(
                       widget.title,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: AppText.label.copyWith(
+                        color: AppColors.title,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textDark,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -858,20 +824,20 @@ class _ExpandableCardState extends State<_ExpandableCard> {
                   IconButton(
                     onPressed: widget.onRemove,
                     icon: const Icon(Icons.delete_outline_rounded,
-                        size: 18, color: Colors.red),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                        size: 20, color: AppColors.muted),
                     tooltip: 'Remove',
                   ),
                 ],
               ),
             ),
           ),
-          if (_expanded)
+          if (_expanded) ...[
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              padding: const EdgeInsets.all(AppSpacing.s16),
               child: widget.child,
             ),
+          ],
         ],
       ),
     );
@@ -888,22 +854,13 @@ class _AddButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onTap,
-      icon: const Icon(Icons.add_rounded, size: 16),
+      icon: const Icon(Icons.add_rounded, size: 20),
       label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.primary,
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        textStyle:
-            const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
     );
   }
 }
 
+/// "+ Add" chip that turns into a small field; Enter adds the skill.
 class _AddSkillChip extends StatefulWidget {
   final ValueChanged<String> onAdd;
   const _AddSkillChip({required this.onAdd});
@@ -926,43 +883,30 @@ class _AddSkillChipState extends State<_AddSkillChip> {
   Widget build(BuildContext context) {
     if (!_editing) {
       return ActionChip(
-        label: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.add, size: 14, color: AppColors.primary),
-            SizedBox(width: 4),
-            Text('Add', style: TextStyle(fontSize: 12, color: AppColors.primary)),
-          ],
-        ),
+        avatar: const Icon(Icons.add_rounded, size: 16, color: AppColors.brand700),
+        label: Text('Add skill',
+            style: AppText.label.copyWith(
+              color: AppColors.brand700,
+              fontWeight: FontWeight.w600,
+            )),
         onPressed: () => setState(() => _editing = true),
-        backgroundColor: Colors.transparent,
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.3),
-            style: BorderStyle.solid),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        backgroundColor: AppColors.surface,
+        side: const BorderSide(color: AppColors.borderStrong),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
       );
     }
     return SizedBox(
-      width: 120,
+      width: 160,
       child: TextField(
         controller: _ctrl,
         autofocus: true,
-        style: const TextStyle(fontSize: 12),
-        decoration: InputDecoration(
-          hintText: 'Skill…',
+        style: AppText.label.copyWith(color: AppColors.title),
+        textInputAction: TextInputAction.done,
+        decoration: const InputDecoration(
+          hintText: 'Skill name',
           isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide:
-                BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(20),
-            borderSide:
-                const BorderSide(color: AppColors.primary, width: 1.5),
-          ),
+          contentPadding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
         ),
         onSubmitted: (val) {
           if (val.trim().isNotEmpty) {

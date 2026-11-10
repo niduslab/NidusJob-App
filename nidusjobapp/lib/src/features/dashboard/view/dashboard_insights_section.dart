@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_insights_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
@@ -17,8 +18,7 @@ import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
-
-const _teal = AppColors.brand950;
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
 /// Home "insights" (port of web dashboard 2026-10-31): application pipeline,
 /// weekly activity and next steps. Hidden while loading or on error so the
@@ -33,17 +33,17 @@ class DashboardInsightsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 24),
-        const Text('Next Steps', style: AppTextStyles.heading2),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s24),
+        const Text('Next steps', style: AppText.title),
+        const SizedBox(height: AppSpacing.s12),
         _NextStepsCard(insights: insights),
-        const SizedBox(height: 24),
-        const Text('Application Pipeline', style: AppTextStyles.heading2),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s24),
+        const Text('Application pipeline', style: AppText.title),
+        const SizedBox(height: AppSpacing.s12),
         _PipelineCard(insights: insights),
-        const SizedBox(height: 24),
-        const Text('Application Activity', style: AppTextStyles.heading2),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s24),
+        const Text('Application activity', style: AppText.title),
+        const SizedBox(height: AppSpacing.s12),
         _WeeklyCard(weeks: insights.weekly),
       ],
     );
@@ -57,17 +57,7 @@ class _Card extends StatelessWidget {
   const _Card({required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border, width: 1.2),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => AppCard(child: child);
 }
 
 // ── Next steps ───────────────────────────────────────────────────────────────
@@ -109,23 +99,20 @@ class _NextStepsCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'Do these to get noticed by employers',
-                  style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                  style: AppText.label,
                 ),
               ),
-              Text(
-                '$done/${steps.length} done',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: _teal,
-                ),
+              const SizedBox(width: AppSpacing.s8),
+              AppStatusChip(
+                label: '$done/${steps.length} done',
+                tone: done == steps.length ? AppTone.success : AppTone.brand,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s8),
           for (final s in steps) _StepRow(step: s),
           if (insights.closingSoon.isNotEmpty) ...[
             const Divider(height: 24),
@@ -133,15 +120,15 @@ class _NextStepsCard extends ConsumerWidget {
               children: [
                 const Icon(Icons.timer_outlined,
                     size: 18, color: AppColors.warningText),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 Text(
                   'Closing soon (${insights.closingSoonCount})',
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w700),
+                  style: AppText.label.copyWith(
+                      color: AppColors.title, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.s4),
             for (final j in insights.closingSoon.take(3))
               _ClosingSoonRow(job: j),
           ],
@@ -276,41 +263,38 @@ class _StepRow extends StatelessWidget {
     final (IconData mark, Color color) = switch (step.state) {
       _StepState.done => (Icons.check_circle_rounded, AppColors.success),
       _StepState.waiting => (Icons.hourglass_top_rounded, AppColors.warningText),
-      _StepState.todo => (Icons.radio_button_unchecked_rounded, AppColors.grey400),
+      _StepState.todo => (Icons.radio_button_unchecked_rounded, AppColors.subtle),
     };
     return InkWell(
       onTap: step.onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: AppRadius.smAll,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(mark, size: 20, color: color),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     step.title,
-                    style: TextStyle(
-                      fontSize: 14,
+                    style: AppText.label.copyWith(
                       fontWeight: FontWeight.w600,
                       color: step.state == _StepState.done
-                          ? AppColors.grey600
-                          : AppColors.black87,
+                          ? AppColors.body
+                          : AppColors.title,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(step.detail,
-                      style: TextStyle(
-                          fontSize: 12, height: 1.35, color: AppColors.grey500)),
+                  Text(step.detail, style: AppText.caption),
                 ],
               ),
             ),
             if (step.onTap != null && step.state != _StepState.done)
-              Icon(Icons.chevron_right_rounded, color: AppColors.grey400),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           ],
         ),
       ),
@@ -339,7 +323,7 @@ class _ClosingSoonRow extends ConsumerWidget {
     return InkWell(
       onTap: () => _open(context, ref),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
         child: Row(
           children: [
             Expanded(
@@ -349,35 +333,20 @@ class _ClosingSoonRow extends ConsumerWidget {
                   Text(job.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                      style: AppText.label.copyWith(
+                          color: AppColors.title,
+                          fontWeight: FontWeight.w600)),
                   Text(job.company,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 12, color: AppColors.grey500)),
+                      style: AppText.caption),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: left.urgent
-                    ? AppColors.warningSoft
-                    : AppColors.grey100,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                left.text,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: left.urgent
-                      ? AppColors.warningText
-                      : AppColors.grey600,
-                ),
-              ),
+            const SizedBox(width: AppSpacing.s8),
+            AppStatusChip(
+              label: left.text,
+              tone: left.urgent ? AppTone.warning : AppTone.neutral,
             ),
           ],
         ),
@@ -399,31 +368,49 @@ class _PipelineCard extends StatelessWidget {
     void applied() => context.push(AppliedJobsView.routePath);
 
     // Same rows/order/labels as web; optional rows hide at zero.
-    final rows = <({String label, IconData icon, Color color, int? value,
+    // Tones match the Applications screens: progress = brand, offer =
+    // success, not selected = error, waiting / withdrawn = neutral.
+    final rows = <({String label, IconData icon, AppTone tone, int? value,
         bool optional, VoidCallback onTap})>[
       (label: 'Awaiting response', icon: Icons.schedule_rounded,
-          color: AppColors.muted, value: s.awaiting,
+          tone: AppTone.neutral, value: s.awaiting,
           optional: false, onTap: applied),
       (label: 'Viewed by employer', icon: Icons.visibility_outlined,
-          color: _teal, value: s.viewed, optional: false, onTap: applied),
+          tone: AppTone.brand, value: s.viewed, optional: false, onTap: applied),
       (label: 'Shortlisted', icon: Icons.star_outline_rounded,
-          color: AppColors.warningText, value: s.shortlisted,
+          tone: AppTone.brand, value: s.shortlisted,
           optional: false, onTap: applied),
       (label: 'Interview stage', icon: Icons.event_available_outlined,
-          color: _teal, value: s.interview, optional: false,
+          tone: AppTone.brand, value: s.interview, optional: false,
           onTap: () => context.push(InterviewInvitationsView.routePath)),
       (label: 'Offers', icon: Icons.celebration_outlined,
-          color: AppColors.successText, value: s.offer,
+          tone: AppTone.success, value: s.offer,
           optional: false, onTap: applied),
       (label: 'Kept for future roles', icon: Icons.archive_outlined,
-          color: _teal, value: s.keptOnFile, optional: true, onTap: applied),
+          tone: AppTone.brand, value: s.keptOnFile, optional: true,
+          onTap: applied),
       (label: 'Not selected', icon: Icons.cancel_outlined,
-          color: AppColors.errorText, value: s.rejected,
+          tone: AppTone.error, value: s.rejected,
           optional: false, onTap: applied),
       (label: 'Withdrawn', icon: Icons.undo_rounded,
-          color: AppColors.muted, value: s.withdrawn,
+          tone: AppTone.neutral, value: s.withdrawn,
           optional: true, onTap: applied),
     ].where((r) => !r.optional || (r.value ?? 0) > 0).toList();
+
+    // Icon colour and bar fill per tone (bars are marks, so the mark
+    // colours; neutral uses `subtle`).
+    Color iconColor(AppTone t) => switch (t) {
+          AppTone.brand => AppColors.brand950,
+          AppTone.success => AppColors.success,
+          AppTone.error => AppColors.error,
+          _ => AppColors.muted,
+        };
+    Color barColor(AppTone t) => switch (t) {
+          AppTone.brand => AppColors.brand600,
+          AppTone.success => AppColors.success,
+          AppTone.error => AppColors.error,
+          _ => AppColors.subtle,
+        };
 
     return _Card(
       child: Column(
@@ -436,7 +423,7 @@ class _PipelineCard extends StatelessWidget {
                   total == 0
                       ? 'No applications yet'
                       : '$total application${total == 1 ? '' : 's'} so far',
-                  style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                  style: AppText.label,
                 ),
               ),
               if (insights.responseRate != null)
@@ -445,34 +432,28 @@ class _PipelineCard extends StatelessWidget {
                   children: [
                     Text(
                       '${insights.responseRate}%',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: _teal,
-                        height: 1,
-                      ),
+                      style: AppText.headline
+                          .copyWith(color: AppColors.brand950, height: 1),
                     ),
-                    Text('response rate',
-                        style: TextStyle(
-                            fontSize: 11, color: AppColors.grey500)),
+                    const Text('response rate', style: AppText.caption),
                   ],
                 ),
             ],
           ),
           if (insights.responseRate != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: AppSpacing.s4),
               child: Text(
                 'Employers acted on ${insights.responded} of '
                 '${insights.considered} applications (withdrawn not counted).',
-                style: TextStyle(fontSize: 11, color: AppColors.grey500),
+                style: AppText.caption,
               ),
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           if (total == 0)
-            Text(
+            const Text(
               'Apply to a job and you will see it move through each stage here.',
-              style: TextStyle(fontSize: 12, color: AppColors.grey500),
+              style: AppText.caption,
             )
           else
             for (final r in rows)
@@ -481,39 +462,40 @@ class _PipelineCard extends StatelessWidget {
                     ? () => context.push(PlansView.routePath)
                     : r.onTap,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
                   child: Row(
                     children: [
-                      Icon(r.icon, size: 18, color: r.color),
-                      const SizedBox(width: 10),
+                      Icon(r.icon, size: 18, color: iconColor(r.tone)),
+                      const SizedBox(width: AppSpacing.s8),
                       SizedBox(
                         width: 130,
                         child: Text(r.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 13, color: AppColors.grey700)),
+                            style: AppText.label),
                       ),
                       Expanded(
                         child: r.value == null
-                            ? Row(
+                            ? const Row(
                                 children: [
                                   Icon(Icons.lock_outline_rounded,
-                                      size: 13, color: AppColors.grey500),
-                                  const SizedBox(width: 4),
-                                  Text('Upgrade to see',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.grey500)),
+                                      size: 14, color: AppColors.muted),
+                                  SizedBox(width: AppSpacing.s4),
+                                  Flexible(
+                                    child: Text('Upgrade to see',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.caption),
+                                  ),
                                 ],
                               )
                             : ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: AppRadius.fullAll,
                                 child: LinearProgressIndicator(
                                   value: total == 0 ? 0 : r.value! / total,
                                   minHeight: 8,
-                                  color: r.color,
-                                  backgroundColor: AppColors.grey100,
+                                  color: barColor(r.tone),
+                                  backgroundColor: AppColors.sunken,
                                 ),
                               ),
                       ),
@@ -522,8 +504,9 @@ class _PipelineCard extends StatelessWidget {
                         child: Text(
                           r.value == null ? '' : '${r.value}',
                           textAlign: TextAlign.right,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w800),
+                          style: AppText.label.copyWith(
+                              color: AppColors.title,
+                              fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -561,28 +544,27 @@ class _WeeklyCard extends StatelessWidget {
             children: [
               Text(
                 '$thisWeek',
-                style: const TextStyle(
-                    fontSize: 26, fontWeight: FontWeight.w800, color: _teal),
+                style: AppText.headline.copyWith(color: AppColors.brand950),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.s8),
               Expanded(
                 child: Text(
                   'this week${lastWeek > 0 || thisWeek > 0 ? ' · $lastWeek last week' : ''}',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                  style: AppText.caption,
                 ),
               ),
             ],
           ),
-          Text('Applications sent per week, last 12 weeks',
-              style: TextStyle(fontSize: 11, color: AppColors.grey500)),
-          const SizedBox(height: 14),
+          const Text('Applications sent per week, last 12 weeks',
+              style: AppText.caption),
+          const SizedBox(height: AppSpacing.s16),
           SizedBox(
             height: 80,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (final (i, w) in weeks.indexed) ...[
-                  if (i > 0) const SizedBox(width: 4),
+                  if (i > 0) const SizedBox(width: AppSpacing.s4),
                   Expanded(
                     child: Tooltip(
                       message:
@@ -593,11 +575,12 @@ class _WeeklyCard extends StatelessWidget {
                             : (w.count / max * 76).clamp(3, 76).toDouble(),
                         decoration: BoxDecoration(
                           color: i == weeks.length - 1
-                              ? _teal
+                              ? AppColors.brand950
                               : w.count > 0
-                                  ? _teal.withValues(alpha: 0.45)
-                                  : AppColors.grey200,
-                          borderRadius: BorderRadius.circular(3),
+                                  ? AppColors.brand600
+                                  : AppColors.border,
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(3)),
                         ),
                       ),
                     ),
@@ -607,25 +590,24 @@ class _WeeklyCard extends StatelessWidget {
             ),
           ),
           if (weeks.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(fmt.format(weeks.first.weekStart),
-                    style: TextStyle(fontSize: 10, color: AppColors.grey500)),
-                Text('This week',
-                    style: TextStyle(fontSize: 10, color: AppColors.grey500)),
+                    style: AppText.caption),
+                const Text('This week', style: AppText.caption),
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           Text(
             total == 0
                 ? 'No applications in the last 12 weeks.'
                 : '$total application${total == 1 ? '' : 's'} over 12 weeks; '
                     'you applied in $active of 12 weeks. Applying a little '
                     'every week keeps you in front of new openings.',
-            style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.grey600),
+            style: AppText.caption.copyWith(color: AppColors.body),
           ),
         ],
       ),

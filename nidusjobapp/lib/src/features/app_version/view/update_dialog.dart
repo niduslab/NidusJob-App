@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Shown on top of whatever screen the splash gate navigated to (login/home),
@@ -26,7 +25,6 @@ Future<void> showUpdateDialog(
               child: const Text('Later'),
             ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: storeUrl.isEmpty
                 ? null
                 : () => launchUrl(

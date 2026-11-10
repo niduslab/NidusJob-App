@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dar
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
 // ── Popular & autocomplete data ───────────────────────────────────────────────
 
@@ -88,7 +89,7 @@ Map<String, String>? _cachedCategories;
 String _categoryLabel(String name) => name
     .trim()
     .replaceAll(RegExp(r'[_-]'), ' ')
-    .replaceAllMapped(RegExp(r'\w'), (m) => m[0]!.toUpperCase());
+    .replaceAllMapped(RegExp(r'\b\w'), (m) => m[0]!.toUpperCase());
 
 /// How many categories show before "+N more".
 const _kCollapsedCategories = 12;
@@ -390,334 +391,247 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
         final sysBar = MediaQuery.viewPaddingOf(context).bottom;
         return Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            color: AppColors.surface,
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
           ),
           child: Stack(
             children: [
               AnimatedPadding(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOut,
+                duration: AppMotion.fast,
+                curve: AppMotion.enter,
                 padding: EdgeInsets.only(bottom: bottomInset),
                 child: Column(
-                children: [
-                // Handle
-                Container(
-                  margin: const EdgeInsets.only(top: 12, bottom: 8),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.grey300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                // Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 16, 0),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.accent, AppColors.primary],
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(
+                          top: AppSpacing.s12, bottom: AppSpacing.s8),
+                      child: AppSheetHandle(),
+                    ),
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.s24, AppSpacing.s8, AppSpacing.s12, 0),
+                      child: Row(
+                        children: [
+                          const AppIconTile(Icons.auto_awesome_rounded),
+                          const SizedBox(width: AppSpacing.s12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('AI job search', style: AppText.title),
+                                Text('Find your next role',
+                                    style: AppText.caption),
+                              ],
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(Icons.auto_awesome,
-                            color: Colors.white, size: 20),
+                          IconButton(
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded,
+                                color: AppColors.muted),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
+                    ),
+                    const SizedBox(height: AppSpacing.s16),
+                    // Search input
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s24),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        focusNode: _focusNode,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submit,
+                        style: AppText.body.copyWith(color: AppColors.title),
+                        decoration: _fieldDecoration(
+                          hint: 'Job title, keyword, or company',
+                          icon: Icons.search_rounded,
+                          suffix: _query.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear',
+                                  icon: const Icon(Icons.cancel_rounded,
+                                      size: 20, color: AppColors.muted),
+                                  onPressed: () => _searchCtrl.clear(),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s8),
+                    // Location input
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s24),
+                      child: TextField(
+                        controller: _locationCtrl,
+                        textInputAction: TextInputAction.next,
+                        style: AppText.body.copyWith(color: AppColors.title),
+                        decoration: _fieldDecoration(
+                          hint: 'City, country, or "Remote"',
+                          icon: Icons.location_on_outlined,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.s12),
+                    // Filter toggle row
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s24),
+                      child: Row(
+                        children: [
+                          FilterPill(
+                            label: 'Filters',
+                            icon: Icons.tune_rounded,
+                            count:
+                                _activeFilterCount > 0 ? _activeFilterCount : null,
+                            selected: _filtersOpen,
+                            onTap: () {
+                              setState(() => _filtersOpen = !_filtersOpen);
+                              if (!_filtersOpen) {
+                                FocusScope.of(context).unfocus();
+                              }
+                            },
+                          ),
+                          // Active filter pills
+                          if (_activeFilterCount > 0 && !_filtersOpen) ...[
+                            const SizedBox(width: AppSpacing.s8),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    if (_payRange.isNotEmpty)
+                                      _FilterPill(
+                                          label: _payRange,
+                                          onRemove: () =>
+                                              setState(() => _payRange = '')),
+                                    if (_jobType.isNotEmpty)
+                                      _FilterPill(
+                                          label: _jobType,
+                                          onRemove: () =>
+                                              setState(() => _jobType = '')),
+                                    if (_category.isNotEmpty)
+                                      _FilterPill(
+                                          label: _category,
+                                          onRemove: () =>
+                                              setState(() => _category = '')),
+                                    if (_experience.isNotEmpty)
+                                      _FilterPill(
+                                          label: _experience,
+                                          onRemove: () => setState(
+                                              () => _experience = '')),
+                                    if (_education.isNotEmpty)
+                                      _FilterPill(
+                                          label: _education,
+                                          onRemove: () => setState(
+                                              () => _education = '')),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    // Content: filter panel + autocomplete or suggestions
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: scrollCtrl,
+                        padding: EdgeInsets.fromLTRB(AppSpacing.s24,
+                            AppSpacing.s8, AppSpacing.s24, 100 + sysBar),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('AI Job Search',
-                                style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.black87)),
-                            Text('Find your perfect role',
-                                style:
-                                    TextStyle(color: Colors.grey, fontSize: 13)),
+                            AnimatedSize(
+                              duration: AppMotion.slow,
+                              curve: AppMotion.enter,
+                              child: _filtersOpen
+                                  ? _buildFilterPanel()
+                                  : const SizedBox.shrink(),
+                            ),
+                            const SizedBox(height: AppSpacing.s16),
+                            _query.length >= 3
+                                ? _buildAutocomplete()
+                                : _buildSuggestions(),
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon:
-                            const Icon(Icons.close, color: AppColors.black54),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Search input
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: AppColors.grey50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppColors.primary.withValues(alpha: 0.4),
-                        width: 1.5,
-                      ),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.search,
-                            color: AppColors.primary, size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchCtrl,
-                            focusNode: _focusNode,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: _submit,
-                            decoration: const InputDecoration(
-                              hintText: 'Job title, keyword, or company',
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.symmetric(vertical: 16),
-                            ),
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                        ),
-                        if (_query.isNotEmpty)
-                          GestureDetector(
-                            onTap: () => _searchCtrl.clear(),
-                            child: Icon(Icons.cancel,
-                                color: AppColors.grey400, size: 20),
-                          ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                // Location input
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: AppColors.grey50,
-                      borderRadius: BorderRadius.circular(12),
-                      border:
-                          Border.all(color: AppColors.grey200, width: 1.5),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.location_on_outlined,
-                            color: AppColors.grey500, size: 22),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: _locationCtrl,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              hintText: 'City, country, or "Remote"',
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            style: const TextStyle(fontSize: 15),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // Filter toggle row
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          setState(() => _filtersOpen = !_filtersOpen);
-                          if (!_filtersOpen) FocusScope.of(context).unfocus();
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: _filtersOpen
-                                ? AppColors.primaryDark
-                                : AppColors.grey100,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: _filtersOpen
-                                  ? AppColors.primaryDark
-                                  : AppColors.grey300,
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.tune_rounded,
-                                  size: 15,
-                                  color: _filtersOpen
-                                      ? Colors.white
-                                      : AppColors.black87),
-                              const SizedBox(width: 6),
-                              Text('Filters',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: _filtersOpen
-                                        ? Colors.white
-                                        : AppColors.black87,
-                                  )),
-                              if (_activeFilterCount > 0) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  width: 18,
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    color: _filtersOpen
-                                        ? Colors.white
-                                        : AppColors.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      '$_activeFilterCount',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: _filtersOpen
-                                            ? AppColors.primaryDark
-                                            : Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(width: 4),
-                              AnimatedRotation(
-                                turns: _filtersOpen ? 0.5 : 0,
-                                duration: const Duration(milliseconds: 250),
-                                child: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 16,
-                                    color: _filtersOpen
-                                        ? Colors.white
-                                        : AppColors.black54),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      // Active filter pills
-                      if (_activeFilterCount > 0 && !_filtersOpen) ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                if (_payRange.isNotEmpty)
-                                  _FilterPill(
-                                      label: _payRange,
-                                      onRemove: () =>
-                                          setState(() => _payRange = '')),
-                                if (_jobType.isNotEmpty)
-                                  _FilterPill(
-                                      label: _jobType,
-                                      onRemove: () =>
-                                          setState(() => _jobType = '')),
-                                if (_category.isNotEmpty)
-                                  _FilterPill(
-                                      label: _category,
-                                      onRemove: () =>
-                                          setState(() => _category = '')),
-                                if (_experience.isNotEmpty)
-                                  _FilterPill(
-                                      label: _experience,
-                                      onRemove: () =>
-                                          setState(() => _experience = '')),
-                                if (_education.isNotEmpty)
-                                  _FilterPill(
-                                      label: _education,
-                                      onRemove: () =>
-                                          setState(() => _education = '')),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Content: filter panel + autocomplete or suggestions
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: scrollCtrl,
-                    padding: EdgeInsets.fromLTRB(24, 8, 24, 100 + sysBar),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnimatedSize(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                          child: _filtersOpen
-                              ? _buildFilterPanel()
-                              : const SizedBox.shrink(),
-                        ),
-                        if (_filtersOpen) const SizedBox(height: 8),
-                        _query.length >= 3
-                            ? _buildAutocomplete()
-                            : _buildSuggestions(),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            bottom: bottomInset + sysBar + 16,
-            right: 16,
-            child: FloatingActionButton.extended(
-              heroTag: 'search_show_jobs',
-              onPressed: () => _submit(_searchCtrl.text),
-              backgroundColor: AppColors.primary,
-              elevation: 4,
-              label: const Row(
-                children: [
-                  Text('Show Jobs',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold)),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-                ],
               ),
-            ),
+              Positioned(
+                bottom: bottomInset + sysBar + AppSpacing.s16,
+                right: AppSpacing.s16,
+                child: FloatingActionButton.extended(
+                  heroTag: 'search_show_jobs',
+                  onPressed: () => _submit(_searchCtrl.text),
+                  backgroundColor: AppColors.brand950,
+                  foregroundColor: AppColors.surface,
+                  label: Row(
+                    children: [
+                      Text('Show jobs',
+                          style: AppText.label.copyWith(
+                              color: AppColors.surface,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(width: AppSpacing.s8),
+                      const Icon(Icons.arrow_forward_rounded,
+                          color: AppColors.surface, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  /// Sheet search field: `sunken` fill, `radius-md`, `brand600` ring on
+  /// focus.
+  InputDecoration _fieldDecoration({
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+      prefixIcon: Icon(icon, size: 20, color: AppColors.muted),
+      suffixIcon: suffix,
+      filled: true,
+      fillColor: AppColors.sunken,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+      border: const OutlineInputBorder(
+        borderRadius: AppRadius.mdAll,
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mdAll,
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: AppRadius.mdAll,
+        borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
       ),
     );
-  },
-);
   }
 
   Widget _buildFilterPanel() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(24, 10, 24, 0),
-      padding: const EdgeInsets.all(16),
+      // Only a top gap: the scroll view already applies the side gutter
+      // (this used to add its own 24px, insetting the panel twice).
+      margin: const EdgeInsets.only(top: AppSpacing.s8),
+      padding: const EdgeInsets.all(AppSpacing.s16),
       decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.grey200, width: 1.2),
+        color: AppColors.canvas,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -725,18 +639,19 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
           if (_activeFilterCount > 0)
             Align(
               alignment: Alignment.centerRight,
-              child: GestureDetector(
-                onTap: _clearFilters,
-                child: Text('Clear all',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.red.shade400,
-                        fontWeight: FontWeight.w600)),
+              child: TextButton(
+                onPressed: _clearFilters,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s8),
+                ),
+                child: const Text('Clear all'),
               ),
             ),
-          const SizedBox(height: 4),
           _filterChips(
-            'Pay Range (BDT)',
+            'Pay range (BDT)',
             _kPayRangeMap.keys.toList(),
             _payRange,
             (v) => setState(() => _payRange = v),
@@ -757,7 +672,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                 : null,
           ),
           _filterChips(
-            'Job Type',
+            'Job type',
             _kJobTypeMap.keys.toList(),
             _jobType,
             (v) => setState(() => _jobType = v),
@@ -773,76 +688,46 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
             _kEducationMap.keys.toList(),
             _education,
             (v) => setState(() => _education = v),
+            last: true,
           ),
         ],
       ),
     );
   }
 
+  /// "+28 more" / "Show less": an outlined chip with a `brand700` label.
   Widget _moreChip(String label, VoidCallback onTap) {
-    return GestureDetector(
+    return _OptionChip(
+      label: label,
+      selected: false,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            width: 1.2,
-          ),
-        ),
-        child: Text(label,
-            style: const TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-                fontSize: 12)),
-      ),
+      accent: true,
     );
   }
 
   Widget _filterChips(String title, List<String> options, String selected,
-      void Function(String) onSelect, {Widget? trailing}) {
+      void Function(String) onSelect,
+      {Widget? trailing, bool last = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.black87)),
-        const SizedBox(height: 7),
+            style: AppText.label
+                .copyWith(color: AppColors.title, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpacing.s8),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: AppSpacing.s8,
+          runSpacing: AppSpacing.s8,
           children: options.map<Widget>((opt) {
             final sel = selected == opt;
-            return GestureDetector(
+            return _OptionChip(
+              label: opt,
+              selected: sel,
               onTap: () => onSelect(sel ? '' : opt),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                decoration: BoxDecoration(
-                  color: sel ? AppColors.primary : Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color:
-                        sel ? AppColors.primary : AppColors.grey300,
-                    width: 1.2,
-                  ),
-                ),
-                child: Text(opt,
-                    style: TextStyle(
-                        color: sel ? Colors.white : AppColors.black87,
-                        fontWeight:
-                            sel ? FontWeight.w600 : FontWeight.w500,
-                        fontSize: 12)),
-              ),
             );
           }).followedBy([?trailing]).toList(),
         ),
-        const SizedBox(height: 14),
+        if (!last) const SizedBox(height: AppSpacing.s16),
       ],
     );
   }
@@ -851,19 +736,18 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     if (_autocomplete.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.only(top: 32),
+          padding: const EdgeInsets.only(top: AppSpacing.s24),
           child: Column(
             children: [
-              Icon(Icons.search_off_rounded,
-                  size: 38, color: AppColors.grey300),
-              const SizedBox(height: 10),
+              const Icon(Icons.search_off_rounded,
+                  size: 32, color: AppColors.muted),
+              const SizedBox(height: AppSpacing.s8),
               Text('No suggestions for "$_query"',
-                  style:
-                      TextStyle(color: AppColors.grey400, fontSize: 13)),
-              const SizedBox(height: 4),
-              Text('Press Show Jobs to search anyway',
-                  style:
-                      TextStyle(color: AppColors.grey400, fontSize: 12)),
+                  textAlign: TextAlign.center,
+                  style: AppText.label.copyWith(color: AppColors.title)),
+              const SizedBox(height: AppSpacing.s4),
+              const Text('Tap Show jobs to search anyway.',
+                  style: AppText.caption),
             ],
           ),
         ),
@@ -873,13 +757,8 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('SUGGESTIONS',
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.grey500,
-                letterSpacing: 0.6)),
-        const SizedBox(height: 10),
+        const _Eyebrow('Suggestions'),
+        const SizedBox(height: AppSpacing.s4),
         ..._autocomplete.map((term) => _AutocompleteRow(
               term: term,
               query: _query,
@@ -905,26 +784,21 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
       children: [
         if (combinedHistory.isNotEmpty) ...[
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('RECENT',
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.grey500,
-                      letterSpacing: 0.6)),
+              const Expanded(child: _Eyebrow('Recent')),
               if (_recents.isNotEmpty)
-                GestureDetector(
-                  onTap: () => setState(() => _recents.clear()),
-                  child: Text('Clear',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.grey400,
-                          fontWeight: FontWeight.w500)),
+                TextButton(
+                  onPressed: () => setState(() => _recents.clear()),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.muted,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s8),
+                  ),
+                  child: const Text('Clear'),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
           ...combinedHistory.map((term) => _RecentRow(
                 term: term,
                 onTap: () => _submit(term),
@@ -934,18 +808,13 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                   _apiHistory.remove(term);
                 }),
               )),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpacing.s24),
         ],
-        Text('POPULAR',
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: AppColors.grey500,
-                letterSpacing: 0.6)),
-        const SizedBox(height: 10),
+        const _Eyebrow('Popular'),
+        const SizedBox(height: AppSpacing.s12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.s8,
+          runSpacing: AppSpacing.s8,
           children: popularList
               .map((term) => _PopularChip(
                     term: term,
@@ -959,6 +828,86 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
 }
 
 // ── Sub-widgets ───────────────────────────────────────────────────────────────
+
+/// Tiny uppercase section label (`micro`, the one place for caps).
+class _Eyebrow extends StatelessWidget {
+  final String text;
+  const _Eyebrow(this.text);
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: AppText.micro.copyWith(letterSpacing: 0.6));
+}
+
+/// Selectable filter option (design system: Chip / selected filter):
+/// selected = `brand50` + `brand600` border + `brand950` text; otherwise
+/// `surface` + `borderStrong` + `body`. [accent] = the "+N more" toggle.
+class _OptionChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool accent;
+
+  const _OptionChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected
+        ? AppColors.brand950
+        : accent
+            ? AppColors.brand700
+            : AppColors.body;
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.smAll,
+        side: BorderSide(
+            color: selected ? AppColors.brand600 : AppColors.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+          child: Text(
+            label,
+            style: AppText.label.copyWith(
+              color: fg,
+              fontWeight:
+                  selected || accent ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small 40×40 icon action inside a suggestion row.
+class _RowAction extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _RowAction(
+      {required this.icon, required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        padding: EdgeInsets.zero,
+        icon: Icon(icon, size: 18, color: AppColors.muted),
+      );
+}
 
 class _RecentRow extends StatelessWidget {
   final String term;
@@ -975,41 +924,29 @@ class _RecentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          border:
-              Border(bottom: BorderSide(color: AppColors.grey100)),
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.border)),
         ),
         child: Row(
           children: [
-            Icon(Icons.history_rounded,
-                size: 17, color: AppColors.grey400),
-            const SizedBox(width: 12),
+            const Icon(Icons.history_rounded, size: 18, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Text(term,
-                  style: const TextStyle(
-                      fontSize: 15,
-                      color: AppColors.black87,
-                      fontWeight: FontWeight.w500)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body.copyWith(color: AppColors.title)),
             ),
-            GestureDetector(
-              onTap: onFill,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 10, left: 8),
-                child: Icon(Icons.north_west_rounded,
-                    size: 15, color: AppColors.grey400),
-              ),
-            ),
-            GestureDetector(
-              onTap: onDelete,
-              behavior: HitTestBehavior.opaque,
-              child: Icon(Icons.close_rounded,
-                  size: 17, color: AppColors.grey400),
-            ),
+            _RowAction(
+                icon: Icons.north_west_rounded,
+                tooltip: 'Edit search',
+                onTap: onFill),
+            _RowAction(
+                icon: Icons.close_rounded, tooltip: 'Remove', onTap: onDelete),
           ],
         ),
       ),
@@ -1017,6 +954,7 @@ class _RecentRow extends StatelessWidget {
   }
 }
 
+/// Popular search: neutral chip (`sunken`, `body`).
 class _PopularChip extends StatelessWidget {
   final String term;
   final VoidCallback onTap;
@@ -1025,21 +963,17 @@ class _PopularChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.cardBorder),
+    return Material(
+      color: AppColors.sunken,
+      borderRadius: AppRadius.smAll,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+          child: Text(term, style: AppText.label),
         ),
-        child: Text(term,
-            style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.primaryDark,
-                fontWeight: FontWeight.w500)),
       ),
     );
   }
@@ -1062,50 +996,39 @@ class _AutocompleteRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final lower = term.toLowerCase();
     final idx = lower.indexOf(query.toLowerCase());
+    final base = AppText.body.copyWith(color: AppColors.title);
 
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          border:
-              Border(bottom: BorderSide(color: AppColors.grey100)),
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.border)),
         ),
         child: Row(
           children: [
-            Icon(Icons.search, size: 17, color: AppColors.grey400),
-            const SizedBox(width: 12),
+            const Icon(Icons.search_rounded, size: 18, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: idx < 0
-                  ? Text(term,
-                      style: const TextStyle(fontSize: 15, color: AppColors.black87))
-                  : Text.rich(TextSpan(children: [
-                      if (idx > 0)
+                  ? Text(term, style: base)
+                  : Text.rich(
+                      TextSpan(children: [
+                        if (idx > 0) TextSpan(text: term.substring(0, idx)),
                         TextSpan(
-                            text: term.substring(0, idx),
+                            text: term.substring(idx, idx + query.length),
                             style: const TextStyle(
-                                fontSize: 15, color: AppColors.black87)),
-                      TextSpan(
-                          text: term.substring(idx, idx + query.length),
-                          style: const TextStyle(
-                              fontSize: 15,
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.bold)),
-                      TextSpan(
-                          text: term.substring(idx + query.length),
-                          style: const TextStyle(
-                              fontSize: 15, color: AppColors.black87)),
-                    ])),
+                                color: AppColors.brand700,
+                                fontWeight: FontWeight.w600)),
+                        TextSpan(text: term.substring(idx + query.length)),
+                      ]),
+                      style: base,
+                    ),
             ),
-            GestureDetector(
-              onTap: onFill,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Icon(Icons.north_west_rounded,
-                    size: 15, color: AppColors.grey400),
-              ),
-            ),
+            _RowAction(
+                icon: Icons.north_west_rounded,
+                tooltip: 'Edit search',
+                onTap: onFill),
           ],
         ),
       ),
@@ -1113,6 +1036,7 @@ class _AutocompleteRow extends StatelessWidget {
   }
 }
 
+/// Active filter, removable: selected-chip colours + a close icon.
 class _FilterPill extends StatelessWidget {
   final String label;
   final VoidCallback onRemove;
@@ -1121,27 +1045,33 @@ class _FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onRemove,
-      child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.s8),
+      child: Material(
+        color: AppColors.brand50,
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.fullAll,
+          side: BorderSide(color: AppColors.brand600),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.primaryDark,
-                    fontWeight: FontWeight.w500)),
-            const SizedBox(width: 4),
-            Icon(Icons.close_rounded, size: 13, color: AppColors.primary),
-          ],
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onRemove,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s12, AppSpacing.s8, AppSpacing.s8, AppSpacing.s8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label,
+                    style: AppText.label.copyWith(
+                        color: AppColors.brand950,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(width: AppSpacing.s4),
+                const Icon(Icons.close_rounded,
+                    size: 16, color: AppColors.brand950),
+              ],
+            ),
+          ),
         ),
       ),
     );

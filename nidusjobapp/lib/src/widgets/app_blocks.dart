@@ -192,3 +192,124 @@ Future<bool> confirmDestructive(
   );
   return ok == true;
 }
+
+/// Pill filter with an optional count (design system: Chip / selected
+/// filter): selected = `brand50` fill, `brand950` text, `brand600` border;
+/// otherwise `surface` + `borderStrong`.
+class FilterPill extends StatelessWidget {
+  final String label;
+  final int? count;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  const FilterPill({
+    super.key,
+    required this.label,
+    this.count,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.brand950 : AppColors.body;
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.fullAll,
+        side: BorderSide(
+            color: selected ? AppColors.brand600 : AppColors.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon,
+                    size: 16,
+                    color: selected ? AppColors.brand950 : AppColors.muted),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: AppText.label.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: AppText.label.copyWith(
+                    color: selected ? AppColors.brand950 : AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 40×4 drag handle at the top of bottom sheets.
+class AppSheetHandle extends StatelessWidget {
+  const AppSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 4,
+        decoration: const BoxDecoration(
+          color: AppColors.borderStrong,
+          borderRadius: AppRadius.fullAll,
+        ),
+      );
+}
+
+/// Bottom-sheet shell: `surface`, top corners `radius-lg`, drag handle,
+/// bottom safe area. Put the content in [child]; open it with
+/// `showModalBottomSheet(backgroundColor: Colors.transparent, …)`.
+class AppSheet extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const AppSheet({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(
+        AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, AppSpacing.s32),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      padding: padding,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(child: AppSheetHandle()),
+            const SizedBox(height: AppSpacing.s16),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}

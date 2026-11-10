@@ -3,10 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class SubscriptionView extends ConsumerStatefulWidget {
   static const routePath = '/settings/subscription';
@@ -29,23 +34,20 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(subscriptionProvider);
+    void retry() => ref.read(subscriptionProvider.notifier).refresh();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'My Subscription', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'My subscription', showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (err, _) => _ErrorBody(
-          message: err.toString(),
-          onRetry: () => ref.read(subscriptionProvider.notifier).refresh(),
-        ),
+        loading: () => const _SubscriptionSkeleton(),
+        error: (err, _) => AppErrorState(message: err.toString(), onRetry: retry),
         data: (model) {
           if (model == null) {
-            return _ErrorBody(
-              message: 'Could not load subscription data.',
-              onRetry: () => ref.read(subscriptionProvider.notifier).refresh(),
+            return AppErrorState(
+              message: "We couldn't load your subscription. Check your "
+                  'connection and try again.',
+              onRetry: retry,
             );
           }
           return _buildContent(model);
@@ -62,14 +64,14 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
     return ListView(
       // Room for the global chat bubble + system nav bar so the last
       // credit cards can scroll fully into view.
-      padding: EdgeInsets.fromLTRB(
-          16, 16, 16, 80 + MediaQuery.viewPaddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, 80 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         // ── Plan Card ────────────────────────────────────────────────────
         if (sub != null) ...[
           _PlanCard(sub: sub),
           if (sub.scheduledPlan != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             _ScheduledDowngradeBanner(
               targetName: sub.scheduledPlan!.tierDisplay.isNotEmpty
                   ? sub.scheduledPlan!.tierDisplay
@@ -79,29 +81,30 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
             ),
           ],
           if (sub.isActive && !sub.isInGracePeriod) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s4),
             _CancelSubscriptionButton(
               onCancel: () => _confirmCancel(context),
             ),
-          ],
-          const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s4),
+          ] else
+            const SizedBox(height: AppSpacing.s12),
           _UsageCard(sub: sub),
           if (sub.plan.features.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             _FeaturesCard(features: sub.plan.features),
           ],
           if (nextPlan != null) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             _UpgradeBannerCard(nextPlan: nextPlan),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s24),
         ] else ...[
-          _NoSubscriptionCard(),
-          const SizedBox(height: 20),
+          const _NoSubscriptionCard(),
+          const SizedBox(height: AppSpacing.s24),
         ],
 
         // ── Credits ──────────────────────────────────────────────────────
-        _SectionLabel('Credits'),
+        const _SectionLabel('Credits'),
         _CreditsGrid(credits: model.credits),
       ],
     );
@@ -119,21 +122,25 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
 
   Future<void> _confirmCancel(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Own dialog (not confirmDestructive): its "Cancel" button would sit
+    // next to "Cancel subscription" and read ambiguously.
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Subscription'),
+        title: const Text('Cancel subscription?'),
         content: const Text(
-            'Are you sure you want to cancel your subscription? You will lose access to premium features at the end of the billing period.'),
+            'You will lose access to premium features at the end of the '
+            'billing period.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep Subscription'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.title),
+            child: const Text('Keep subscription'),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel Subscription',
-                style: TextStyle(color: Colors.red)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+            child: const Text('Cancel subscription'),
           ),
         ],
       ),
@@ -170,6 +177,9 @@ class _SubscriptionViewState extends ConsumerState<SubscriptionView> {
 
 // ── Plan Card ─────────────────────────────────────────────────────────────────
 
+/// Current plan as a flat `brand950` banner: white name, `mint200` numbers,
+/// status chip (active = success, ending soon / grace = warning,
+/// expired / cancelled = error).
 class _PlanCard extends StatelessWidget {
   final ActiveSubscriptionModel sub;
   const _PlanCard({required this.sub});
@@ -177,38 +187,41 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isGrace = sub.isInGracePeriod;
-    final statusColor = sub.isActive && !isGrace
-        ? AppColors.primary
-        : isGrace
-            ? Colors.orange
-            : AppColors.error;
-    final statusBg = sub.isActive && !isGrace
-        ? AppColors.background
-        : isGrace
-            ? const Color(0xFFFFF3E0)
-            : AppColors.errorSurface;
+    final endingSoon = sub.isActive && !isGrace && sub.remainingDays <= 7;
+    final (String label, AppTone tone, IconData icon) = isGrace
+        ? ('Grace period', AppTone.warning, Icons.schedule_rounded)
+        : endingSoon
+            ? (
+                sub.remainingDays <= 0
+                    ? 'Ends today'
+                    : 'Ends in ${sub.remainingDays} day${sub.remainingDays == 1 ? '' : 's'}',
+                AppTone.warning,
+                Icons.schedule_rounded
+              )
+            : sub.isActive
+                ? (
+                    sub.statusDisplay.isNotEmpty ? sub.statusDisplay : 'Active',
+                    AppTone.success,
+                    Icons.check_circle_rounded
+                  )
+                : (
+                    sub.statusDisplay.isNotEmpty ? sub.statusDisplay : 'Expired',
+                    AppTone.error,
+                    Icons.error_outline_rounded
+                  );
+    final amount = double.tryParse(sub.amountPaid) ?? 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.primaryDark, AppColors.primaryDark.withValues(alpha: 0.85)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryDark.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+      padding: const EdgeInsets.all(AppSpacing.s24),
+      decoration: const BoxDecoration(
+        color: AppColors.brand950,
+        borderRadius: AppRadius.lgAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
@@ -216,57 +229,41 @@ class _PlanCard extends StatelessWidget {
                   children: [
                     Text(
                       sub.plan.tierDisplay,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: AppText.headline.copyWith(color: AppColors.surface),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       sub.plan.billingCycleDisplay,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.7),
-                        fontSize: 13,
-                      ),
+                      style: AppText.label.copyWith(
+                          color: AppColors.surface.withValues(alpha: 0.75)),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  isGrace ? 'Grace Period' : sub.statusDisplay,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+              const SizedBox(width: AppSpacing.s8),
+              AppStatusChip(label: label, tone: tone, icon: icon),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.s24),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _PlanStat(
-                  label: 'Expires',
-                  value: _fmtDate(sub.endDate)),
-              const SizedBox(width: 24),
-              _PlanStat(
-                  label: 'Days Left',
-                  value: '${sub.remainingDays}'),
-              const SizedBox(width: 24),
-              _PlanStat(
-                  label: 'Amount Paid',
-                  value: (double.tryParse(sub.amountPaid) ?? 0) == 0
-                      ? 'Free'
-                      : '৳${sub.amountPaid}'),
+              Expanded(
+                  flex: 5,
+                  child: _PlanStat(
+                      label: 'Expires', value: _fmtDate(sub.endDate))),
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                  flex: 3,
+                  child: _PlanStat(
+                      label: 'Days left', value: '${sub.remainingDays}')),
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                flex: 4,
+                child: _PlanStat(
+                    label: 'Amount paid',
+                    value: amount == 0 ? 'Free' : taka(amount)),
+              ),
             ],
           ),
         ],
@@ -285,14 +282,13 @@ class _PlanStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+            style: AppText.caption
+                .copyWith(color: AppColors.surface.withValues(alpha: 0.75))),
         const SizedBox(height: 2),
         Text(value,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.subtitle.copyWith(color: AppColors.mint200)),
       ],
     );
   }
@@ -310,55 +306,35 @@ class _UsageCard extends StatelessWidget {
     final used = sub.jobsUsed;
     final progress = (used / total).clamp(0.0, 1.0);
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Job Posts',
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.black87)),
+              Text('Job posts', style: AppText.subtitle),
               Text(
                 '$used / ${sub.plan.jobLimit}',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.grey600),
+                style: AppText.label.copyWith(
+                    color: AppColors.title, fontWeight: FontWeight.w600),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: AppRadius.fullAll,
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: AppColors.grey100,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppColors.primary),
+              backgroundColor: AppColors.sunken,
+              color: AppColors.brand600,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             '${sub.jobsRemaining} job post${sub.jobsRemaining == 1 ? '' : 's'} remaining',
-            style:
-                TextStyle(fontSize: 12, color: AppColors.grey500),
+            style: AppText.caption,
           ),
         ],
       ),
@@ -374,43 +350,26 @@ class _FeaturesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Plan Features',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.black87,
-            ),
-          ),
-          const SizedBox(height: 10),
+          Text('Plan features', style: AppText.subtitle),
+          const SizedBox(height: AppSpacing.s8),
           ...features.take(8).map((f) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.only(bottom: AppSpacing.s8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.check_circle_outline,
-                        size: 15, color: AppColors.primary),
-                    const SizedBox(width: 8),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 1),
+                      child: Icon(Icons.check_circle_rounded,
+                          size: 18, color: AppColors.success),
+                    ),
+                    const SizedBox(width: AppSpacing.s8),
                     Expanded(
                       child: Text(f,
-                          style: TextStyle(
-                              fontSize: 13, color: AppColors.grey600)),
+                          style: AppText.body.copyWith(color: AppColors.title)),
                     ),
                   ],
                 ),
@@ -424,50 +383,39 @@ class _FeaturesCard extends StatelessWidget {
 // ── No Subscription Card ──────────────────────────────────────────────────────
 
 class _NoSubscriptionCard extends StatelessWidget {
+  const _NoSubscriptionCard();
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
         children: [
-          Icon(Icons.workspace_premium_outlined,
-              size: 48, color: Colors.grey.shade400),
-          const SizedBox(height: 12),
-          const Text(
-            'No Active Subscription',
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.black87),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: AppColors.brand50,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.workspace_premium_outlined,
+                size: 32, color: AppColors.brand950),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s16),
+          Text('No active subscription',
+              textAlign: TextAlign.center, style: AppText.title),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             'Upgrade your plan to unlock premium features.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.grey500),
+            style: AppText.body,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: () => context.push(PlansView.routePath),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Browse Plans',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
+              child: const Text('Browse plans'),
             ),
           ),
         ],
@@ -486,57 +434,27 @@ class _UpgradeBannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final priceLabel = nextPlan.finalPrice == 0
         ? 'Free'
-        : '\$${nextPlan.finalPrice.toStringAsFixed(0)} / ${_cycleShort(nextPlan.billingCycle)}';
+        : '${taka(nextPlan.finalPrice)} /${_cycleShort(nextPlan.billingCycle)}';
     final previewFeatures = nextPlan.features.take(3).toList();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color: AppColors.primary.withValues(alpha: 0.35), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: const Icon(Icons.arrow_circle_up_rounded,
-                    size: 19, color: AppColors.primary),
-              ),
-              const SizedBox(width: 10),
+              const AppIconTile(Icons.arrow_circle_up_rounded),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Upgrade to ${nextPlan.name}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.black87,
-                      ),
-                    ),
+                    Text('Upgrade to ${nextPlan.name}',
+                        style: AppText.subtitle),
                     Text(
                       priceLabel,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.primary,
+                      style: AppText.label.copyWith(
+                        color: AppColors.brand700,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -546,41 +464,29 @@ class _UpgradeBannerCard extends StatelessWidget {
             ],
           ),
           if (previewFeatures.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             ...previewFeatures.map((f) => Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s4),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle_rounded,
-                          size: 14, color: AppColors.primary),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(f,
-                            style: TextStyle(
-                                fontSize: 12, color: AppColors.grey600)),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.check_circle_rounded,
+                            size: 16, color: AppColors.success),
                       ),
+                      const SizedBox(width: AppSpacing.s8),
+                      Expanded(child: Text(f, style: AppText.label)),
                     ],
                   ),
                 )),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.s12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: () => context.push(PlansView.routePath),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                elevation: 0,
-              ),
-              child: const Text(
-                'Upgrade Now',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-              ),
+              child: const Text('Upgrade now'),
             ),
           ),
         ],
@@ -589,9 +495,9 @@ class _UpgradeBannerCard extends StatelessWidget {
   }
 
   static String _cycleShort(String cycle) => switch (cycle) {
-        'monthly' => 'mo',
-        'yearly' => 'yr',
-        'quarterly' => 'qtr',
+        'monthly' => 'month',
+        'yearly' => 'year',
+        'quarterly' => 'quarter',
         _ => cycle,
       };
 }
@@ -611,47 +517,40 @@ class _ScheduledDowngradeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s4, AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.warningSoft,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
-          Icon(Icons.schedule_rounded,
-              size: 22, color: Colors.orange.shade800),
-          const SizedBox(width: 12),
+          const Icon(Icons.schedule_rounded,
+              size: 20, color: AppColors.warningText),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Downgrade to $targetName scheduled',
-                  style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.black87),
+                  style: AppText.label.copyWith(
+                      color: AppColors.title, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Takes effect ${_fmtDate(effectiveDate)}. You keep your current plan until then.',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  style: AppText.caption.copyWith(color: AppColors.body),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.s4),
           TextButton(
             onPressed: onCancel,
-            style: TextButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
-            child: Text('Cancel',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.orange.shade900)),
+            style:
+                TextButton.styleFrom(foregroundColor: AppColors.warningText),
+            child: const Text('Cancel'),
           ),
         ],
       ),
@@ -669,17 +568,17 @@ class _CreditsGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       _CreditItem(
-          'AI Credits', credits.availableCredits, Icons.auto_awesome_outlined),
-      _CreditItem('Match Analysis', credits.skillGapAnalysis,
+          'AI credits', credits.availableCredits, Icons.auto_awesome_outlined),
+      _CreditItem('Match analysis', credits.skillGapAnalysis,
           Icons.analytics_outlined),
-      _CreditItem('Interview Prep', credits.interviewQuestionCredits,
+      _CreditItem('Interview prep', credits.interviewQuestionCredits,
           Icons.quiz_outlined),
-      _CreditItem('External Saves', credits.externalJobSaveCredits,
-          Icons.bookmark_outlined),
+      _CreditItem('External saves', credits.externalJobSaveCredits,
+          Icons.bookmark_outline_rounded),
       _CreditItem(
-          'Messages', credits.directMessageCredits, Icons.chat_outlined),
+          'Messages', credits.directMessageCredits, Icons.chat_bubble_outline_rounded),
       _CreditItem(
-          credits.jobBoostCredits > 0 ? 'Job Boosts' : 'App Boosts',
+          credits.jobBoostCredits > 0 ? 'Job boosts' : 'Application boosts',
           credits.jobBoostCredits > 0
               ? credits.jobBoostCredits
               : credits.applicationBoostCredits,
@@ -688,22 +587,15 @@ class _CreditsGrid extends StatelessWidget {
 
     final allZero = items.every((i) => i.count == 0);
     if (allZero) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
-        ),
+      return AppCard(
         child: Row(
           children: [
-            Icon(Icons.lock_outline_rounded,
-                size: 20, color: AppColors.grey400),
-            const SizedBox(width: 12),
+            const AppIconTile(Icons.lock_outline_rounded),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Text(
                 'Upgrade your plan to unlock AI credits and premium features.',
-                style: TextStyle(fontSize: 13, color: AppColors.grey500),
+                style: AppText.body,
               ),
             ),
           ],
@@ -717,13 +609,13 @@ class _CreditsGrid extends StatelessWidget {
       children: [
         for (var i = 0; i < items.length; i += 2)
           Padding(
-            padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpacing.s12),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: _CreditCard(item: items[i])),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: i + 1 < items.length
                         ? _CreditCard(item: items[i + 1])
@@ -751,47 +643,23 @@ class _CreditCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(item.icon, size: 15, color: AppColors.primary),
-          ),
-          const SizedBox(height: 8),
+          AppIconTile(item.icon, size: 32),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             // Backend sends -1 for unlimited.
             item.count < 0 ? 'Unlimited' : '${item.count}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.black87,
-            ),
+            style: AppText.title,
           ),
           Text(
             item.label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: AppText.caption,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -813,14 +681,8 @@ class _CancelSubscriptionButton extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: TextButton(
         onPressed: onCancel,
-        child: Text(
-          'Cancel Subscription',
-          style: TextStyle(
-            fontSize: 13,
-            color: AppColors.error,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+        child: const Text('Cancel subscription'),
       ),
     );
   }
@@ -828,6 +690,7 @@ class _CancelSubscriptionButton extends StatelessWidget {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/// Tiny uppercase eyebrow above a group (`micro`, the one place for caps).
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -835,55 +698,47 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
       child: Text(
         text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.grey500,
-          letterSpacing: 0.8,
-        ),
+        style: AppText.micro.copyWith(letterSpacing: 0.6),
       ),
     );
   }
 }
 
-class _ErrorBody extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorBody({required this.message, required this.onRetry});
+class _SubscriptionSkeleton extends StatelessWidget {
+  const _SubscriptionSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: const [
+        SkeletonBox(height: 168, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(height: 96, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s24),
+        SkeletonBox(width: 64, height: 10),
+        SizedBox(height: AppSpacing.s8),
+        Row(
           children: [
-            Icon(Icons.wifi_off_rounded,
-                size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 14, color: Colors.black54),
-            ),
-            const SizedBox(height: 16),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            Expanded(child: SkeletonBox(height: 96, radius: AppRadius.lgAll)),
+            SizedBox(width: AppSpacing.s12),
+            Expanded(child: SkeletonBox(height: 96, radius: AppRadius.lgAll)),
           ],
         ),
-      ),
+      ],
     );
   }
 }
 
+/// "8 Nov 2026".
 String _fmtDate(DateTime dt) {
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
-  return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+  return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }

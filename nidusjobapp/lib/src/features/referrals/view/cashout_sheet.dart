@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/referrals/model/referral_model.dart';
 import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
-
-const _teal = Color(0xFF004744);
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
 /// Request a bKash / Nagad cashout (web CashoutModal) — same validation:
 /// amount between the program minimum and the balance, 11-digit 01… number.
@@ -86,13 +87,31 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
   InputDecoration _dec(String hint, String? error, {Widget? suffix}) =>
       InputDecoration(
         hintText: hint,
+        hintStyle: AppText.body.copyWith(color: AppColors.subtle),
         errorText: _touched ? error : null,
         filled: true,
-        fillColor: const Color(0xFFF4F6F9),
+        fillColor: AppColors.surface,
         suffixIcon: suffix,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16, vertical: 14),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.borderStrong),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
+        ),
+      );
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+        child: Text(
+          text,
+          style: AppText.label.copyWith(
+            color: AppColors.title,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       );
 
@@ -110,62 +129,46 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
               MediaQuery.viewInsetsOf(context).bottom,
         ),
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         ),
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            20 + MediaQuery.viewPaddingOf(context).bottom,
+            AppSpacing.s24,
+            AppSpacing.s12,
+            AppSpacing.s24,
+            AppSpacing.s24 + MediaQuery.viewPaddingOf(context).bottom,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Request cashout',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
+              const Center(child: AppSheetHandle()),
+              const SizedBox(height: AppSpacing.s16),
+              Text('Request cashout', style: AppText.title),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 'Available balance ${taka(widget.d.balance)}',
-                style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                style: AppText.label.copyWith(fontWeight: FontWeight.w400),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Payout method',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s24),
+              _label('Payout method'),
               Wrap(
-                spacing: 8,
+                spacing: AppSpacing.s8,
+                runSpacing: AppSpacing.s8,
                 children: [
                   for (final m in methods)
-                    ChoiceChip(
-                      label: Text(payoutMethodLabel(m)),
+                    FilterPill(
+                      label: payoutMethodLabel(m),
                       selected: _method == m,
-                      onSelected: _sending
-                          ? null
-                          : (_) => setState(() => _method = m),
-                      showCheckmark: false,
-                      selectedColor: _teal,
-                      labelStyle: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _method == m ? Colors.white : AppColors.grey700,
-                      ),
-                      backgroundColor: AppColors.grey100,
-                      side: BorderSide.none,
+                      onTap: () {
+                        if (!_sending) setState(() => _method = m);
+                      },
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
-              const Text(
-                'Amount (৳)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s16),
+              _label('Amount (৳)'),
               TextField(
                 controller: _amount,
                 enabled: !_sending,
@@ -173,6 +176,7 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
                   decimal: true,
                 ),
                 onChanged: (_) => setState(() {}),
+                style: AppText.body.copyWith(color: AppColors.title),
                 decoration: _dec(
                   'Min ${taka(widget.d.program.minCashout)}',
                   _amountError,
@@ -187,15 +191,8 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                '${payoutMethodLabel(_method)} number',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s16),
+              _label('${payoutMethodLabel(_method)} number'),
               TextField(
                 controller: _account,
                 enabled: !_sending,
@@ -203,6 +200,7 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
                 maxLength: 11,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
+                style: AppText.body.copyWith(color: AppColors.title),
                 decoration: _dec(
                   '01XXXXXXXXX',
                   _accountError,
@@ -210,46 +208,34 @@ class _CashoutSheetState extends ConsumerState<CashoutSheet> {
               ),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpacing.s8),
                   child: Text(
                     _error!,
-                    style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+                    style: AppText.caption.copyWith(color: AppColors.errorText),
                   ),
                 ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _sending ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _teal,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: _sending
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Request cashout',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+              const SizedBox(height: AppSpacing.s24),
+              FilledButton(
+                onPressed: _sending ? null : _submit,
+                child: _sending
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        // The button is disabled while sending (light
+                        // fill), so the spinner is dark, not white.
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.muted,
                         ),
-                ),
+                      )
+                    : const Text('Request cashout'),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s8),
               Text(
                 'The amount is held from your balance until our team pays it. '
                 'You can cancel while it is pending.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: AppColors.grey500),
+                style: AppText.caption,
               ),
             ],
           ),

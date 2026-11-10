@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
@@ -18,6 +20,7 @@ import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
@@ -40,8 +43,15 @@ class SettingsView extends ConsumerWidget {
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
     final imageUrl = profile?.profileImage;
 
+    Widget initialLetter() => Center(
+          child: Text(
+            initial,
+            style: AppText.title.copyWith(color: AppColors.brand950),
+          ),
+        );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       extendBody: true,
       appBar: const AppHeader(
         title: 'Settings',
@@ -49,210 +59,172 @@ class SettingsView extends ConsumerWidget {
         showBell: false,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ── Account card ──
-            GestureDetector(
+            AppCard(
               onTap: () => context.push(ProfileView.routePath),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(
+                      color: AppColors.sunken,
+                      shape: BoxShape.circle,
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: ClipOval(
-                        child: imageUrl != null
-                            ? Image.network(
-                                imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Center(
-                                  child: Text(
-                                    initial,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : Center(
-                                child: Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                      ),
+                    child: ClipOval(
+                      child: imageUrl != null
+                          ? Image.network(
+                              imageUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => initialLetter(),
+                            )
+                          : initialLetter(),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  name.isNotEmpty ? name : 'My Account',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: AppColors.black87,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
+                  ),
+                  const SizedBox(width: AppSpacing.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                name.isNotEmpty ? name : 'My account',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.subtitle,
                               ),
-                              if (profile?.isVerified == true) ...[
-                                const SizedBox(width: 5),
-                                const VerifiedBadge(),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            email,
-                            style: TextStyle(
-                              color: AppColors.grey600,
-                              fontSize: 13,
                             ),
+                            if (profile?.isVerified == true) ...[
+                              const SizedBox(width: AppSpacing.s4),
+                              const VerifiedBadge(),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.label.copyWith(
+                            fontWeight: FontWeight.w400,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    // Card opens Profile — same affordance as the rows below.
-                    Icon(Icons.chevron_right_rounded,
-                        size: 20, color: AppColors.grey400),
-                  ],
-                ),
+                  ),
+                  // Card opens Profile — same affordance as the rows below.
+                  const Icon(Icons.chevron_right_rounded,
+                      size: 20, color: AppColors.muted),
+                ],
               ),
             ),
-            const SizedBox(height: 24),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SectionLabel('Profile'),
-                _SettingsTile(
-                  icon: Icons.verified_outlined,
-                  label: 'Profile Verification',
-                  onTap: () => context.push(VerificationView.routePath),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Profile'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.verified_outlined,
+                label: 'Profile verification',
+                onTap: () => context.push(VerificationView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.card_giftcard_rounded,
+                label: 'Refer & Earn',
+                onTap: () => context.push(ReferEarnView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Preferences'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.notifications_outlined,
+                label: 'Notification settings',
+                onTap: () => context.push(NotificationSettingsView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Security'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.lock_outline_rounded,
+                label: 'Change password',
+                onTap: () => context.push(ChangePasswordView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Subscription'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.star_outline_rounded,
+                label: 'Plans & upgrade',
+                onTap: () => context.push(PlansView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.workspace_premium_outlined,
+                label: 'My subscription',
+                onTap: () => context.push(SubscriptionView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.receipt_long_outlined,
+                label: 'Billing history',
+                onTap: () => context.push(BillingHistoryView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Support'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.support_agent_rounded,
+                label: 'Help & support',
+                onTap: () => context.push(SupportView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Legal'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.description_outlined,
+                label: 'Terms of service',
+                onTap: () => context.push(TermsView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.privacy_tip_outlined,
+                label: 'Privacy policy',
+                onTap: () => context.push(PrivacyPolicyView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.assignment_return_outlined,
+                label: 'Return & refund policy',
+                onTap: () => context.push(ReturnRefundPolicyView.routePath),
+              ),
+            ]),
+            const SizedBox(height: AppSpacing.s24),
+            const _SectionLabel('Account'),
+            _Group(children: [
+              _SettingsTile(
+                icon: Icons.logout_rounded,
+                label: 'Sign out',
+                destructive: true,
+                onTap: () => _confirmLogout(context, ref),
+              ),
+              _SettingsTile(
+                icon: Icons.delete_forever_outlined,
+                label: 'Delete account',
+                destructive: true,
+                onTap: () => showDialog(
+                  context: context,
+                  builder: (_) => _kAccountDeletionEnabled
+                      ? const _DeleteAccountDialog()
+                      : const _DeleteAccountComingSoonDialog(),
                 ),
-                _SettingsTile(
-                  icon: Icons.card_giftcard_rounded,
-                  label: 'Refer & Earn',
-                  onTap: () => context.push(ReferEarnView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Preferences'),
-                _SettingsTile(
-                  icon: Icons.notifications_outlined,
-                  label: 'Notification Settings',
-                  onTap: () =>
-                      context.push(NotificationSettingsView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Security'),
-                _SettingsTile(
-                  icon: Icons.lock_outline_rounded,
-                  label: 'Change Password',
-                  onTap: () => context.push(ChangePasswordView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Subscription'),
-                _SettingsTile(
-                  icon: Icons.star_rounded,
-                  label: 'Plans & Upgrade',
-                  onTap: () => context.push(PlansView.routePath),
-                  iconGradient: const LinearGradient(
-                    colors: [
-                      AppColors.boostedGold1,
-                      AppColors.boostedGold3,
-                      AppColors.boostedGold2,
-                    ],
-                    begin: Alignment.bottomLeft,
-                    end: Alignment.topRight,
-                  ),
-                ),
-                _SettingsTile(
-                  icon: Icons.workspace_premium_outlined,
-                  label: 'My Subscription',
-                  onTap: () => context.push(SubscriptionView.routePath),
-                ),
-                _SettingsTile(
-                  icon: Icons.receipt_long_outlined,
-                  label: 'Billing History',
-                  onTap: () => context.push(BillingHistoryView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Support'),
-                _SettingsTile(
-                  icon: Icons.support_agent_rounded,
-                  label: 'Help & Support',
-                  onTap: () => context.push(SupportView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Legal'),
-                _SettingsTile(
-                  icon: Icons.description_outlined,
-                  label: 'Terms of Service',
-                  onTap: () => context.push(TermsView.routePath),
-                ),
-                _SettingsTile(
-                  icon: Icons.privacy_tip_outlined,
-                  label: 'Privacy Policy',
-                  onTap: () => context.push(PrivacyPolicyView.routePath),
-                ),
-                _SettingsTile(
-                  icon: Icons.assignment_return_outlined,
-                  label: 'Return & Refund Policy',
-                  onTap: () =>
-                      context.push(ReturnRefundPolicyView.routePath),
-                ),
-                const SizedBox(height: 24),
-                _SectionLabel('Account'),
-                _SettingsTile(
-                  icon: Icons.logout_rounded,
-                  label: 'Sign Out',
-                  labelColor: Colors.red.shade600,
-                  iconColor: Colors.red.shade400,
-                  onTap: () => _confirmLogout(context, ref),
-                ),
-                _SettingsTile(
-                  icon: Icons.delete_forever_outlined,
-                  label: 'Delete Account',
-                  labelColor: Colors.red.shade600,
-                  iconColor: Colors.red.shade400,
-                  onTap: () => showDialog(
-                    context: context,
-                    builder: (_) => _kAccountDeletionEnabled
-                        ? const _DeleteAccountDialog()
-                        : const _DeleteAccountComingSoonDialog(),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ]),
           ],
         ),
       ),
@@ -263,15 +235,13 @@ class SettingsView extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Sign out?',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Sign out?'),
         content: const Text('You will be returned to the login screen.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel',
-                style: TextStyle(color: AppColors.grey600)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.title),
+            child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
@@ -279,10 +249,8 @@ class SettingsView extends ConsumerWidget {
               await ref.read(authProvider.notifier).logout();
               if (context.mounted) context.go(LoginView.routePath);
             },
-            child: Text('Sign Out',
-                style: TextStyle(
-                    color: Colors.red.shade600,
-                    fontWeight: FontWeight.bold)),
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+            child: const Text('Sign out'),
           ),
         ],
       ),
@@ -296,9 +264,7 @@ class _DeleteAccountComingSoonDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Coming soon',
-          style: TextStyle(fontWeight: FontWeight.bold)),
+      title: const Text('Coming soon'),
       content: const Text(
         'Deleting your account from the app will be available in an '
         'upcoming update.',
@@ -306,9 +272,7 @@ class _DeleteAccountComingSoonDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('OK',
-              style: TextStyle(
-                  color: AppColors.primary, fontWeight: FontWeight.bold)),
+          child: const Text('OK'),
         ),
       ],
     );
@@ -357,17 +321,34 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
     messenger.showSuccessSnackBar('Your account has been deleted.');
   }
 
+  InputDecoration _dec(String hint, {Widget? suffix}) => InputDecoration(
+        isDense: true,
+        hintText: hint,
+        hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+        suffixIcon: suffix,
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.borderStrong),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final canDelete = !_deleting &&
         _passwordCtrl.text.isNotEmpty &&
         _ctrl.text.trim() == _confirmWord;
+    final fieldLabel = AppText.label.copyWith(
+      color: AppColors.title,
+      fontWeight: FontWeight.w600,
+    );
     return AlertDialog(
       // Two text fields + keyboard can overflow small screens.
       scrollable: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Delete account?',
-          style: TextStyle(fontWeight: FontWeight.bold)),
+      title: const Text('Delete account?'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,10 +358,9 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
             'applications and messages. This cannot be undone.\n\n'
             'Active subscriptions are not refunded.',
           ),
-          const SizedBox(height: 16),
-          Text('Password',
-              style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s16),
+          Text('Password', style: fieldLabel),
+          const SizedBox(height: AppSpacing.s8),
           TextField(
             controller: _passwordCtrl,
             enabled: !_deleting,
@@ -388,66 +368,61 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
             autocorrect: false,
             enableSuggestions: false,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Enter your password',
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              suffixIcon: IconButton(
+            decoration: _dec(
+              'Enter your password',
+              suffix: IconButton(
+                tooltip: _obscure ? 'Show password' : 'Hide password',
                 icon: Icon(
                   _obscure
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
                   size: 20,
+                  color: AppColors.muted,
                 ),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Text('Type $_confirmWord to confirm',
-              style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s12),
+          Text('Type $_confirmWord to confirm', style: fieldLabel),
+          const SizedBox(height: AppSpacing.s8),
           TextField(
             controller: _ctrl,
             enabled: !_deleting,
             autocorrect: false,
             textCapitalization: TextCapitalization.characters,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: _confirmWord,
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
+            decoration: _dec(_confirmWord),
           ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: _deleting ? null : () => Navigator.pop(context),
-          child: Text('Cancel', style: TextStyle(color: AppColors.grey600)),
+          style: TextButton.styleFrom(foregroundColor: AppColors.title),
+          child: const Text('Cancel'),
         ),
         TextButton(
           onPressed: canDelete ? _delete : null,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.errorText,
+            disabledForegroundColor: AppColors.subtle,
+          ),
           child: _deleting
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: AppColors.errorText),
                 )
-              : Text('Delete',
-                  style: TextStyle(
-                      color: canDelete
-                          ? Colors.red.shade600
-                          : AppColors.grey400,
-                      fontWeight: FontWeight.bold)),
+              : const Text('Delete'),
         ),
       ],
     );
   }
 }
 
+/// Tiny uppercase eyebrow above a group (`micro`, the one place for caps).
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -455,83 +430,74 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
       child: Text(
         text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.grey500,
-          letterSpacing: 0.8,
-        ),
+        style: AppText.micro.copyWith(letterSpacing: 0.6),
       ),
     );
   }
 }
 
+/// One settings group: a card with its rows separated by inset dividers.
+class _Group extends StatelessWidget {
+  final List<Widget> children;
+  const _Group({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: _kTileIndent),
+            c,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Row text start inside a group (padding + 40px tile + gap).
+const double _kTileIndent = AppSpacing.s16 + 40 + AppSpacing.s16;
+
 class _SettingsTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Color? iconColor;
-  final Color? labelColor;
-  final Gradient? iconGradient;
+  final bool destructive;
 
   const _SettingsTile({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.iconColor,
-    this.labelColor,
-    this.iconGradient,
+    this.destructive = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = iconGradient != null
-        ? AppColors.boostedGold1.withValues(alpha: 0.12)
-        : (iconColor ?? AppColors.primary).withValues(alpha: 0.1);
-
-    Widget iconWidget = Icon(icon, size: 18, color: iconColor ?? AppColors.primary);
-    if (iconGradient != null) {
-      iconWidget = ShaderMask(
-        shaderCallback: (bounds) => iconGradient!.createShader(bounds),
-        blendMode: BlendMode.srcIn,
-        child: Icon(icon, size: 18, color: Colors.white),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: iconWidget,
+    return ListTile(
+      onTap: onTap,
+      leading: destructive
+          ? AppIconTile(icon,
+              color: AppColors.errorText, background: AppColors.errorSoft)
+          : AppIconTile(icon),
+      title: Text(
+        label,
+        style: AppText.body.copyWith(
+          color: destructive ? AppColors.errorText : AppColors.title,
+          fontWeight: FontWeight.w500,
         ),
-        title: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: labelColor ?? AppColors.black87,
-          ),
-        ),
-        trailing: Icon(Icons.chevron_right_rounded,
-            size: 20, color: AppColors.grey400),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
+      trailing: destructive
+          ? null
+          : const Icon(Icons.chevron_right_rounded,
+              size: 20, color: AppColors.muted),
+      contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16, vertical: 2),
     );
   }
 }

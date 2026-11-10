@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
 
@@ -46,16 +47,12 @@ class PendingInvitationsBanner extends ConsumerWidget {
                       count == 1
                           ? 'You have an interview invitation'
                           : 'You have $count interview invitations',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.title,
-                      ),
+                      style: AppText.subtitle,
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Pick a time before the invitation expires.',
-                      style: TextStyle(fontSize: 12, color: AppColors.warningText),
+                      style: AppText.caption.copyWith(color: AppColors.warningText),
                     ),
                   ],
                 ),

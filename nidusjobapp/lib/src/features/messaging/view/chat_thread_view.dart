@@ -483,7 +483,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: AppSpacing.s8),
-            const _SheetHandle(),
+            const AppSheetHandle(),
             const SizedBox(height: AppSpacing.s8),
             if (msg.messageType == 'text' && msg.content.isNotEmpty)
               _ContextOption(
@@ -832,21 +832,6 @@ class ChatAvatar extends StatelessWidget {
       );
 }
 
-/// Drag handle at the top of bottom sheets.
-class _SheetHandle extends StatelessWidget {
-  const _SheetHandle();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 36,
-        height: 4,
-        decoration: const BoxDecoration(
-          color: AppColors.borderStrong,
-          borderRadius: AppRadius.fullAll,
-        ),
-      );
-}
-
 // ── Pinned banner ─────────────────────────────────────────────────────────────
 
 class _PinnedBanner extends StatelessWidget {
@@ -911,7 +896,7 @@ class _PinnedBanner extends StatelessWidget {
         builder: (_, scrollCtrl) => Column(
           children: [
             const SizedBox(height: AppSpacing.s12),
-            const _SheetHandle(),
+            const AppSheetHandle(),
             const SizedBox(height: AppSpacing.s12),
             Text('Pinned messages', style: AppText.title),
             const SizedBox(height: AppSpacing.s8),

@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/auth_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
 class SignupView extends ConsumerStatefulWidget {
   const SignupView({super.key});
@@ -65,7 +68,6 @@ class _SignupViewState extends ConsumerState<SignupView> {
   bool get _hasNumber => _passwordController.text.contains(RegExp(r'[0-9]'));
   bool get _passwordValid =>
       _hasMinLength && _hasUppercase && _hasLowercase && _hasNumber;
-  bool get _canSubmit => _agreed && _passwordValid && !_loading;
 
   @override
   void initState() {
@@ -180,131 +182,110 @@ class _SignupViewState extends ConsumerState<SignupView> {
 
   @override
   Widget build(BuildContext context) {
+    final linkStyle = AppText.label.copyWith(
+      color: AppColors.brand700,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.underline,
+      decorationColor: AppColors.brand700,
+    );
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.black87),
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.title),
           onPressed: () => context.pop(),
         ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 8,
-            bottom: 8 + MediaQuery.of(context).viewInsets.bottom,
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.s24,
+            AppSpacing.s8,
+            AppSpacing.s24,
+            AppSpacing.s24 + MediaQuery.of(context).viewInsets.bottom,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Create Account',
-                style: AppTextStyles.displayTitle,
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_search_outlined,
-                      size: 14,
-                      color: AppColors.primaryDark,
-                    ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Sign Up As a Job Seeker',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ],
+              const AuthHeading(
+                title: 'Create account',
+                subtitle: 'Let AI find the right job for you.',
+                badge: AppStatusChip(
+                  label: 'Signing up as a job seeker',
+                  tone: AppTone.brand,
+                  icon: Icons.person_search_outlined,
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Let AI find the right job for you.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.grey600,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 32),
+              const SizedBox(height: AppSpacing.s24),
 
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLabel('First Name'),
-                        _buildField(
+                        const AuthLabel('First name'),
+                        AuthTextField(
                           controller: _firstNameController,
                           focusNode: _firstNameFocusNode,
                           hint: 'John',
-                          icon: Icons.person_outline,
+                          icon: Icons.person_outline_rounded,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLabel('Last Name'),
-                        _buildField(
+                        const AuthLabel('Last name'),
+                        AuthTextField(
                           controller: _lastNameController,
                           focusNode: _lastNameFocusNode,
                           hint: 'Doe',
-                          icon: Icons.person_outline,
+                          icon: Icons.person_outline_rounded,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.s16),
 
-              _buildLabel('Email Address'),
-              _buildField(
+              const AuthLabel('Email address'),
+              AuthTextField(
                 controller: _emailController,
                 focusNode: _emailFocusNode,
                 hint: 'john@example.com',
                 icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.s16),
 
-              _buildLabel('Phone Number'),
+              const AuthLabel('Phone number'),
               _buildPhoneField(),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.s16),
 
-              _buildLabel('Password'),
-              _buildPasswordField(
+              const AuthLabel('Password'),
+              AuthTextField(
                 controller: _passwordController,
                 focusNode: _passwordFocusNode,
                 hint: '••••••••',
-                visible: _passwordVisible,
-                onToggle: () =>
-                    setState(() => _passwordVisible = !_passwordVisible),
+                icon: Icons.lock_outline_rounded,
+                obscureText: !_passwordVisible,
+                suffix: PasswordVisibilityButton(
+                  visible: _passwordVisible,
+                  onPressed: () =>
+                      setState(() => _passwordVisible = !_passwordVisible),
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.s8),
               PasswordRules(
                 hasMinLength: _hasMinLength,
                 hasUppercase: _hasUppercase,
@@ -312,212 +293,114 @@ class _SignupViewState extends ConsumerState<SignupView> {
                 hasNumber: _hasNumber,
                 show: _passwordController.text.isNotEmpty,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.s16),
 
-              _buildLabel('Confirm Password'),
-              _buildPasswordField(
+              const AuthLabel('Confirm password'),
+              AuthTextField(
                 controller: _confirmController,
                 focusNode: _confirmFocusNode,
                 hint: '••••••••',
-                visible: _confirmVisible,
-                onToggle: () =>
-                    setState(() => _confirmVisible = !_confirmVisible),
+                icon: Icons.lock_outline_rounded,
+                obscureText: !_confirmVisible,
+                suffix: PasswordVisibilityButton(
+                  visible: _confirmVisible,
+                  onPressed: () =>
+                      setState(() => _confirmVisible = !_confirmVisible),
+                ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.s16),
 
-              _buildLabel('Referral Code (optional)'),
-              _buildField(
+              const AuthLabel('Referral code (optional)'),
+              AuthTextField(
                 controller: _referralController,
                 focusNode: _referralFocusNode,
                 hint: 'Got an invite? Enter the code',
                 icon: Icons.card_giftcard_rounded,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.s16),
 
-              // Terms agreement
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GestureDetector(
-                    onTap: () => setState(() => _agreed = !_agreed),
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      margin: const EdgeInsets.only(top: 2),
-                      decoration: BoxDecoration(
-                        color: _agreed
-                            ? AppColors.primaryDark
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: _agreed
-                              ? AppColors.primaryDark
-                              : AppColors.grey600,
-                          width: _agreed ? 1.5 : 2.0,
-                        ),
+              // Terms agreement: the whole row toggles the checkbox.
+              InkWell(
+                onTap: () => setState(() => _agreed = !_agreed),
+                borderRadius: AppRadius.smAll,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Checkbox(
+                        value: _agreed,
+                        onChanged: (v) => setState(() => _agreed = v ?? false),
                       ),
-                      child: _agreed
-                          ? const Icon(Icons.check,
-                              size: 14, color: Colors.white)
-                          : null,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.grey700,
-                          height: 1.5,
-                        ),
-                        children: [
-                          const TextSpan(text: 'I agree with the '),
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: GestureDetector(
-                              onTap: () => context.push(TermsView.routePath),
-                              child: const Text(
-                                'Terms',
-                                style: TextStyle(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  decoration: TextDecoration.underline,
+                    const SizedBox(width: AppSpacing.s4),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text.rich(
+                          TextSpan(
+                            style: AppText.label,
+                            children: [
+                              const TextSpan(text: 'I agree with the '),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: GestureDetector(
+                                  onTap: () => context.push(TermsView.routePath),
+                                  child: Text('Terms', style: linkStyle),
                                 ),
                               ),
-                            ),
-                          ),
-                          const TextSpan(text: ' and '),
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: GestureDetector(
-                              onTap: () => context.push(PrivacyPolicyView.routePath),
-                              child: const Text(
-                                'Privacy Policy',
-                                style: TextStyle(
-                                  color: AppColors.primaryDark,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  decoration: TextDecoration.underline,
+                              const TextSpan(text: ' and '),
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.baseline,
+                                baseline: TextBaseline.alphabetic,
+                                child: GestureDetector(
+                                  onTap: () =>
+                                      context.push(PrivacyPolicyView.routePath),
+                                  child:
+                                      Text('Privacy Policy', style: linkStyle),
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-
-              // Sign Up button
-              GestureDetector(
-                onTap: _canSubmit ? _register : null,
-                child: Container(
-                  width: double.infinity,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: _canSubmit
-                        ? AppColors.primaryDark
-                        : AppColors.grey300,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: _loading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Sign Up',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              Row(
-                children: [
-                  Expanded(child: Divider(color: AppColors.grey300)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      'Or continue with',
-                      style: TextStyle(
-                        color: AppColors.grey500,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: AppColors.grey300)),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _SocialButton(
-                      label: 'Google',
-                      icon: Icons.g_mobiledata,
-                      iconSize: 32,
-                      loading: _googleLoading,
-                      onTap: _googleLoading ? null : _loginWithGoogle,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SocialButton(
-                      label: 'LinkedIn',
-                      icon: Icons.business_center_outlined,
-                      loading: _linkedInLoading,
-                      onTap: _linkedInLoading ? null : _loginWithLinkedIn,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-
-              Center(
-                child: RichText(
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.grey700,
-                    ),
-                    children: [
-                      const TextSpan(text: 'Already have an account? '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: GestureDetector(
-                          onTap: () => context.pop(),
-                          child: const Text(
-                            'Login',
-                            style: TextStyle(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              decoration: TextDecoration.underline,
-                            ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.s24),
+
+              AuthPrimaryButton(
+                label: 'Sign up',
+                loading: _loading,
+                onPressed: _agreed && _passwordValid ? _register : null,
+              ),
+              const SizedBox(height: AppSpacing.s24),
+
+              const AuthOrDivider(),
+              const SizedBox(height: AppSpacing.s24),
+              AuthSocialButtons(
+                googleLoading: _googleLoading,
+                linkedInLoading: _linkedInLoading,
+                onGoogle: _loginWithGoogle,
+                onLinkedIn: _loginWithLinkedIn,
+              ),
+              const SizedBox(height: AppSpacing.s24),
+
+              SizedBox(width: double.infinity, child: Wrap(
+                runAlignment: WrapAlignment.center,
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Already have an account?', style: AppText.label),
+                  TextButton(
+                    onPressed: () => context.pop(),
+                    child: const Text('Log in'),
+                  ),
+                ],
+              ),),
             ],
           ),
         ),
@@ -526,281 +409,59 @@ class _SignupViewState extends ConsumerState<SignupView> {
   }
 
   Widget _buildPhoneField() {
-    final focused = _phoneFocusNode.hasFocus;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: focused ? AppColors.primary : AppColors.grey200,
-          width: focused ? 2.0 : 1.5,
-        ),
-        boxShadow: focused
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  spreadRadius: 1,
+    return TextField(
+      controller: _phoneController,
+      focusNode: _phoneFocusNode,
+      keyboardType: TextInputType.phone,
+      textInputAction: TextInputAction.next,
+      style: AppText.body.copyWith(color: AppColors.title),
+      decoration: authInputDecoration(
+        hint: 'Phone number',
+        prefix: InkWell(
+          onTap: () {
+            showCountryPicker(
+              context: context,
+              showPhoneCode: true,
+              countryListTheme: CountryListThemeData(
+                backgroundColor: AppColors.surface,
+                borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.lg)),
+                textStyle: AppText.body.copyWith(color: AppColors.title),
+                inputDecoration: authInputDecoration(
+                  hint: 'Search country',
+                  icon: Icons.search_rounded,
                 ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () {
-              showCountryPicker(
-                context: context,
-                showPhoneCode: true,
-                countryListTheme: CountryListThemeData(
-                  borderRadius: BorderRadius.circular(16),
-                  inputDecoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: 'Search country',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                onSelect: (country) =>
-                    setState(() => _selectedCountry = country),
-              );
-            },
+              ),
+              onSelect: (country) =>
+                  setState(() => _selectedCountry = country),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s12, AppSpacing.s12, AppSpacing.s4, AppSpacing.s12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _selectedCountry.flagEmoji,
-                  style: const TextStyle(fontSize: 18),
-                ),
-                const SizedBox(width: 4),
+                Text(_selectedCountry.flagEmoji, style: AppText.title),
+                const SizedBox(width: AppSpacing.s4),
                 Text(
                   '+${_selectedCountry.phoneCode}',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
                     fontWeight: FontWeight.w600,
-                    color: focused ? AppColors.primary : AppColors.black87,
                   ),
                 ),
-                Icon(
-                  Icons.arrow_drop_down,
-                  size: 16,
-                  color: focused ? AppColors.primary : AppColors.grey500,
+                const Icon(Icons.arrow_drop_down_rounded,
+                    size: 20, color: AppColors.muted),
+                Container(
+                  width: 1,
+                  height: 24,
+                  margin: const EdgeInsets.only(left: AppSpacing.s4),
+                  color: AppColors.border,
                 ),
               ],
             ),
           ),
-          Container(
-            width: 1,
-            height: 24,
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            color: AppColors.grey300,
-          ),
-          Expanded(
-            child: TextField(
-              controller: _phoneController,
-              focusNode: _phoneFocusNode,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                hintText: 'Phone number',
-                hintStyle: const TextStyle(color: AppColors.grey400),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              style: const TextStyle(fontSize: 15, color: AppColors.black87),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-          color: AppColors.black87,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    required String hint,
-    required IconData icon,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    final focused = focusNode.hasFocus;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: focused ? AppColors.primary : AppColors.grey200,
-          width: focused ? 2.0 : 1.5,
-        ),
-        boxShadow: focused
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: focused ? AppColors.primary : AppColors.grey500,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              keyboardType: keyboardType,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.grey400),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              style: const TextStyle(fontSize: 15, color: AppColors.black87),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPasswordField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    required String hint,
-    required bool visible,
-    required VoidCallback onToggle,
-  }) {
-    final focused = focusNode.hasFocus;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: focused ? AppColors.primary : AppColors.grey200,
-          width: focused ? 2.0 : 1.5,
-        ),
-        boxShadow: focused
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.lock_outline,
-            color: focused ? AppColors.primary : AppColors.grey500,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              obscureText: !visible,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.grey400),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              style: const TextStyle(fontSize: 15, color: AppColors.black87),
-            ),
-          ),
-          GestureDetector(
-            onTap: onToggle,
-            child: Icon(
-              visible ? Icons.visibility_off : Icons.visibility,
-              color: focused ? AppColors.primary : AppColors.grey500,
-              size: 22,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-
-class _SocialButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final double iconSize;
-  final VoidCallback? onTap;
-  final bool loading;
-
-  const _SocialButton({
-    required this.label,
-    required this.icon,
-    this.iconSize = 20,
-    this.onTap,
-    this.loading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 52,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey300, width: 1.5),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (loading)
-              const SizedBox(
-                height: 18,
-                width: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.primaryDark,
-                ),
-              )
-            else
-              Icon(icon, size: iconSize, color: AppColors.black87),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                color: AppColors.black87,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
         ),
       ),
     );

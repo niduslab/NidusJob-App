@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text_styles.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
+/// Page title (`display`) + intro paragraph for Terms / Privacy / Refunds.
 class LegalHeader extends StatelessWidget {
   final String title;
   final String intro;
@@ -13,72 +16,48 @@ class LegalHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            color: AppColors.primaryDark,
-            height: 1.2,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          intro,
-          style: AppTextStyles.body,
-        ),
-        const SizedBox(height: 20),
+        Text(title, style: AppText.display),
+        const SizedBox(height: AppSpacing.s12),
+        Text(intro, style: AppText.body),
+        const SizedBox(height: AppSpacing.s24),
       ],
     );
   }
 }
 
+/// "Questions? Contact us" card.
 class LegalContact extends StatelessWidget {
   const LegalContact({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s24),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.contact_support_outlined,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
+          const AppIconTile(Icons.contact_support_outlined,
+              background: AppColors.surface),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Questions? Contact us',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'info@nidusjob.com  •  +880 1750-575661',
-                  style: TextStyle(fontSize: 12, color: AppColors.black54),
+                  'info@nidusjob.com  ·  +880 1750-575661',
+                  style: AppText.caption.copyWith(color: AppColors.body),
                 ),
               ],
             ),
@@ -89,6 +68,7 @@ class LegalContact extends StatelessWidget {
   }
 }
 
+/// One numbered section: `title` heading, body, optional bullets + footer.
 class LegalSection extends StatelessWidget {
   final String title;
   final String body;
@@ -106,77 +86,41 @@ class LegalSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDark,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            body,
-            style: AppTextStyles.body,
-          ),
+          Text(title, style: AppText.title),
+          const SizedBox(height: AppSpacing.s8),
+          Text(body, style: AppText.body),
           if (bullets.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s8),
             ...bullets.map(
               (b) => Padding(
-                padding: const EdgeInsets.only(bottom: 6, left: 4),
+                padding: const EdgeInsets.only(
+                    bottom: AppSpacing.s4, left: AppSpacing.s4),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       width: 5,
                       height: 5,
-                      margin: const EdgeInsets.only(top: 8, right: 10),
+                      margin: const EdgeInsets.only(
+                          top: 8, right: AppSpacing.s12),
                       decoration: const BoxDecoration(
-                        color: AppColors.primary,
+                        color: AppColors.brand600,
                         shape: BoxShape.circle,
                       ),
                     ),
-                    Expanded(
-                      child: Text(
-                        b,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: AppColors.grey700,
-                          height: 1.55,
-                        ),
-                      ),
-                    ),
+                    Expanded(child: Text(b, style: AppText.body)),
                   ],
                 ),
               ),
             ),
           ],
           if (footer != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              footer!,
-              style: AppTextStyles.body,
-            ),
+            const SizedBox(height: AppSpacing.s8),
+            Text(footer!, style: AppText.body),
           ],
         ],
       ),
