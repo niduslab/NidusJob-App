@@ -209,7 +209,7 @@ class _Glass extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.glass,
               borderRadius: AppRadius.fullAll,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
+              border: Border.all(color: AppColors.surface.withValues(alpha: 0.9)),
             ),
             child: child,
           ),
@@ -340,7 +340,7 @@ class _ChatButton extends ConsumerWidget {
                     style: AppText.micro.copyWith(
                       color: AppColors.surface,
                       fontSize: 10,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       height: 1,
                     ),
                   ),

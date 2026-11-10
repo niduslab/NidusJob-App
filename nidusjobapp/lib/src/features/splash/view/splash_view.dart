@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/app_version/provider/app_version_provider.dart';
 import 'package:nidusjob_mobile/src/features/app_version/view/maintenance_view.dart';
 import 'package:nidusjob_mobile/src/features/app_version/view/update_dialog.dart';
@@ -29,42 +32,38 @@ class _SplashViewState extends ConsumerState<SplashView>
   late Animation<double> _logoFade;
   late Animation<double> _textFade;
   late Animation<Offset> _textSlide;
-  late Animation<double> _ringExpand;
 
   @override
   void initState() {
     super.initState();
+    // Quiet entrance (design system motion): fade + small scale, then the
+    // wordmark rises 8px. No bounce, no glow.
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 900),
     );
 
-    _logoScale = Tween<double>(begin: 0.55, end: 1.0).animate(
+    _logoScale = Tween<double>(begin: 0.96, end: 1.0).animate(
       CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.0, 0.5, curve: Curves.elasticOut)),
+          curve: const Interval(0.0, 0.45, curve: Curves.easeOutCubic)),
     );
     _logoFade = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.0, 0.35, curve: Curves.easeOut)),
+          curve: const Interval(0.0, 0.4, curve: Curves.easeOutCubic)),
     );
     _textFade = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
           parent: _ctrl,
-          curve: const Interval(0.45, 0.75, curve: Curves.easeOut)),
+          curve: const Interval(0.4, 0.8, curve: Curves.easeOutCubic)),
     );
     _textSlide =
-        Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(
+        Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(
             CurvedAnimation(
                 parent: _ctrl,
                 curve:
-                    const Interval(0.45, 0.75, curve: Curves.easeOutCubic)));
-    _ringExpand = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-          parent: _ctrl,
-          curve: const Interval(0.0, 0.6, curve: Curves.easeOut)),
-    );
+                    const Interval(0.4, 0.8, curve: Curves.easeOutCubic)));
 
     _ctrl.forward();
     Timer(const Duration(milliseconds: 2600), _navigate);
@@ -130,38 +129,12 @@ class _SplashViewState extends ConsumerState<SplashView>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.primaryDarkest,
-      body: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (_, _) => Stack(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.brand950,
+        body: Stack(
           children: [
-            // Background radial glow
-            Center(
-              child: Opacity(
-                opacity: _ringExpand.value * 0.25,
-                child: Container(
-                  width: 320 * _ringExpand.value,
-                  height: 320 * _ringExpand.value,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppColors.primary.withValues(alpha: 0.6),
-                        AppColors.primary.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Expanding rings
-            Center(
-              child: CustomPaint(
-                size: const Size(300, 300),
-                painter: _SplashRingPainter(_ringExpand.value),
-              ),
-            ),
             // Logo + wordmark
             Center(
               child: Column(
@@ -174,84 +147,40 @@ class _SplashViewState extends ConsumerState<SplashView>
                       child: Container(
                         width: 96,
                         height: 96,
-                        decoration: BoxDecoration(
-                          // Gradient: top-right highlight → bottom-left shadow
-                          // simulates a light source from the top-right
-                          gradient: const LinearGradient(
-                            begin: Alignment.topRight,
-                            end: Alignment.bottomLeft,
-                            colors: [
-                              Color(0xFF48E898), // bright highlight
-                              Color(0xFF2CB977), // AppColors.primary mid
-                              Color(0xFF1A8A58), // shadow side
-                            ],
-                            stops: [0.0, 0.45, 1.0],
-                          ),
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: [
-                            // Main directional shadow — light from top-right,
-                            // shadow falls to bottom-left
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              blurRadius: 22,
-                              spreadRadius: 1,
-                              offset: const Offset(-5, 10),
-                            ),
-                            // Soft ambient fill shadow
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              blurRadius: 44,
-                              spreadRadius: 6,
-                              offset: const Offset(0, 4),
-                            ),
-                            // Specular highlight on the top-right edge
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.22),
-                              blurRadius: 6,
-                              spreadRadius: 0,
-                              offset: const Offset(4, -4),
-                            ),
-                          ],
+                        padding: const EdgeInsets.all(AppSpacing.s12),
+                        decoration: const BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: AppRadius.lgAll,
+                          boxShadow: AppShadows.float,
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: Image.asset(
-                            'assets/images/logomini.png',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Center(
-                              child: Icon(Icons.work_outline,
-                                  color: Colors.black, size: 42),
-                            ),
+                        child: Image.asset(
+                          'assets/images/logomini.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(Icons.work_outline_rounded,
+                                color: AppColors.brand950, size: 42),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.s24),
                   FadeTransition(
                     opacity: _textFade,
                     child: SlideTransition(
                       position: _textSlide,
                       child: Column(
                         children: [
-                          const Text(
-                            'NidusJob',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 34,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
                           Text(
-                            'AI-Powered Job Hunting',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.55),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: 0.3,
-                            ),
+                            'NidusJob',
+                            style: AppText.display
+                                .copyWith(color: AppColors.surface),
+                          ),
+                          const SizedBox(height: AppSpacing.s4),
+                          Text(
+                            'AI-powered job hunting',
+                            style: AppText.label
+                                .copyWith(color: AppColors.mint200),
                           ),
                         ],
                       ),
@@ -262,7 +191,7 @@ class _SplashViewState extends ConsumerState<SplashView>
             ),
             // Bottom tagline
             Positioned(
-              bottom: 48,
+              bottom: AppSpacing.s32 + MediaQuery.paddingOf(context).bottom,
               left: 0,
               right: 0,
               child: FadeTransition(
@@ -270,10 +199,8 @@ class _SplashViewState extends ConsumerState<SplashView>
                 child: Text(
                   'Making careers happen',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.28),
-                    fontSize: 13,
-                    letterSpacing: 1.2,
+                  style: AppText.caption.copyWith(
+                    color: AppColors.surface.withValues(alpha: 0.6),
                   ),
                 ),
               ),
@@ -283,29 +210,4 @@ class _SplashViewState extends ConsumerState<SplashView>
       ),
     );
   }
-}
-
-class _SplashRingPainter extends CustomPainter {
-  final double progress;
-  _SplashRingPainter(this.progress);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    for (int i = 0; i < 3; i++) {
-      final t = (progress - i * 0.15).clamp(0.0, 1.0);
-      if (t <= 0) continue;
-      canvas.drawCircle(
-        center,
-        40 + t * (80 + i * 28),
-        Paint()
-          ..color = AppColors.primary.withValues(alpha: (1.0 - t) * 0.18)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SplashRingPainter old) => old.progress != progress;
 }

@@ -2,8 +2,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/support/model/support_ticket_model.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // Same limits as the web form.
@@ -45,7 +48,7 @@ String supportTimeAgo(DateTime dt) {
   if (diff.inHours < 24) return '${diff.inHours}h ago';
   if (diff.inDays == 1) return 'Yesterday';
   if (diff.inDays < 7) return '${diff.inDays}d ago';
-  return DateFormat('MMM d, y').format(dt);
+  return DateFormat('d MMM y').format(dt);
 }
 
 String formatFileSize(int bytes) {
@@ -75,6 +78,8 @@ IconData _fileIcon(String nameOrType) {
   return Icons.description_outlined;
 }
 
+/// Ticket status as a design-system status chip: open = brand,
+/// in progress = warning, resolved = success, closed / other = neutral.
 class SupportStatusBadge extends StatelessWidget {
   final String status;
   final String label;
@@ -85,32 +90,23 @@ class SupportStatusBadge extends StatelessWidget {
     required this.label,
   });
 
+  static AppTone toneFor(String status) => switch (status) {
+        'open' => AppTone.brand,
+        'in_progress' => AppTone.warning,
+        'resolved' => AppTone.success,
+        _ => AppTone.neutral,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final (Color fg, Color bg) = switch (status) {
-      'open' => (const Color(0xFF1D4ED8), const Color(0xFFDBEAFE)),
-      'in_progress' => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
-      'resolved' => (AppColors.primaryDark, const Color(0xFFDCFCE7)),
-      _ => (AppColors.grey600, AppColors.grey100),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label.isNotEmpty ? label : status,
-        style: TextStyle(
-          color: fg,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    return AppStatusChip(
+      label: label.isNotEmpty ? label : status,
+      tone: toneFor(status),
     );
   }
 }
 
+/// Category mark: `sunken` tile with a `brand950` icon.
 class SupportCategoryIcon extends StatelessWidget {
   final String category;
   final double size;
@@ -123,19 +119,7 @@ class SupportCategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(size * 0.27),
-      ),
-      child: Icon(
-        supportCategoryIcon(category),
-        size: size * 0.48,
-        color: AppColors.primaryDark,
-      ),
-    );
+    return AppIconTile(supportCategoryIcon(category), size: size);
   }
 }
 
@@ -149,23 +133,26 @@ class PickedFileChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: Icon(_fileIcon(file.name), size: 16, color: AppColors.grey600),
+      avatar: Icon(_fileIcon(file.name), size: 16, color: AppColors.muted),
       label: Text(
         '${file.name}  ${formatFileSize(file.size)}',
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12),
+        style: AppText.caption.copyWith(color: AppColors.body),
       ),
       onDeleted: onRemove,
-      deleteIconColor: AppColors.grey500,
-      backgroundColor: const Color(0xFFF4F6F9),
+      deleteIcon: const Icon(Icons.close_rounded, size: 16),
+      deleteIconColor: AppColors.muted,
+      deleteButtonTooltipMessage: 'Remove',
+      backgroundColor: AppColors.sunken,
       side: BorderSide.none,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
       visualDensity: VisualDensity.compact,
     );
   }
 }
 
 /// An uploaded attachment — tap opens it in the browser / viewer.
+/// [onDark] = inside a `brand950` bubble.
 class AttachmentTile extends StatelessWidget {
   final TicketAttachment attachment;
   final bool onDark;
@@ -185,49 +172,55 @@ class AttachmentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = onDark ? Colors.white : AppColors.black87;
-    return InkWell(
-      onTap: attachment.url == null ? null : () => _open(context),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        margin: const EdgeInsets.only(top: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: onDark
-              ? Colors.white.withValues(alpha: 0.12)
-              : const Color(0xFFF4F6F9),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              _fileIcon(attachment.contentType.isNotEmpty
-                  ? attachment.contentType
-                  : attachment.name),
-              size: 16,
-              color: fg.withValues(alpha: 0.8),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                attachment.name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
+    final fg = onDark ? AppColors.surface : AppColors.title;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s8),
+      child: Material(
+        color: onDark
+            ? AppColors.surface.withValues(alpha: 0.12)
+            : AppColors.sunken,
+        borderRadius: AppRadius.smAll,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: attachment.url == null ? null : () => _open(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _fileIcon(attachment.contentType.isNotEmpty
+                      ? attachment.contentType
+                      : attachment.name),
+                  size: 18,
+                  color: onDark ? AppColors.mint200 : AppColors.brand950,
                 ),
-              ),
+                const SizedBox(width: AppSpacing.s8),
+                Flexible(
+                  child: Text(
+                    attachment.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (attachment.sizeBytes > 0) ...[
+                  const SizedBox(width: AppSpacing.s8),
+                  Text(
+                    formatFileSize(attachment.sizeBytes),
+                    style: AppText.caption.copyWith(
+                      color: onDark
+                          ? AppColors.surface.withValues(alpha: 0.7)
+                          : AppColors.muted,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            if (attachment.sizeBytes > 0) ...[
-              const SizedBox(width: 6),
-              Text(
-                formatFileSize(attachment.sizeBytes),
-                style: TextStyle(fontSize: 11, color: fg.withValues(alpha: 0.6)),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

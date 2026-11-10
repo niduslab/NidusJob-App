@@ -14,13 +14,16 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/utils/save_feedback.dart';
 import 'package:nidusjob_mobile/src/widgets/report_sheet.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
@@ -200,7 +203,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppHeader(
-        title: 'Job Detail',
+        title: 'Job details',
         actions: [
           IconButton(
             tooltip: 'Share',
@@ -213,31 +216,29 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               Share.share(url, subject: '${job.title} at ${job.company}');
             },
           ),
-          GestureDetector(
-            onTap: () => context.push(NotificationsListView.routePath),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(Icons.notifications_none_rounded,
-                      size: 22, color: AppColors.title),
-                  if (unreadNotifs > 0)
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.surface, width: 1.5),
-                        ),
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.push(NotificationsListView.routePath),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none_rounded,
+                    size: 22, color: AppColors.title),
+                if (unreadNotifs > 0)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: AppColors.error,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.surface, width: 1.5),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
           IconButton(
@@ -255,16 +256,17 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
             onSelected: (value) {
               if (value == 'report') _showReportSheet(context);
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'report',
                 child: Row(
                   children: [
-                    Icon(Icons.flag_outlined,
-                        size: 18, color: AppColors.errorText),
-                    SizedBox(width: 8),
+                    const Icon(Icons.flag_outlined,
+                        size: 20, color: AppColors.errorText),
+                    const SizedBox(width: AppSpacing.s12),
                     Text('Report job',
-                        style: TextStyle(color: AppColors.errorText)),
+                        style: AppText.label
+                            .copyWith(color: AppColors.errorText)),
                   ],
                 ),
               ),
@@ -292,34 +294,34 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                     children: [
                       if (j.categoryName != null) ...[
                         _CategoryChip(category: j.categoryName!),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                       ],
                       Text(j.title, style: AppText.headline),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.s16),
                       _buildCompanyRow(j, logoUrl),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.s16),
                       _buildMetaRow(j),
                       if (j.applicationDeadline != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _buildDeadlineRow(j),
                       ],
                       if (j.numberOfPositions != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _buildPositionsRow(j),
                       ],
                       if (_hasSalaryData(j)) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _buildSalaryApplicantRow(j),
                       ],
                       if (matchPercent != null) ...[
-                        const SizedBox(height: 32),
+                        const SizedBox(height: AppSpacing.s32),
                         _MatchInsightCard(
                           matchPercent: matchPercent,
                           scoreBreakdown: scoreBreakdown,
                         ),
                       ],
                       // Key Insights — lazy-loaded on first expand
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.s24),
                       _KeyInsightsCard(
                         isOpen: _isInsightsOpen,
                         isLoading: _loadingInsights,
@@ -335,7 +337,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         onUnlock: () => context.push(PlansView.routePath),
                       ),
                       // Match Analysis — on-demand AI analysis
-                      const SizedBox(height: 24),
+                      const SizedBox(height: AppSpacing.s24),
                       _MatchAnalysisCard(
                         analysis: _matchAnalysis,
                         isLoading: _loadingAnalysis,
@@ -350,18 +352,18 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                         }),
                       ),
                       if (j.skills.isNotEmpty) ...[
-                        const SizedBox(height: 32),
+                        const SizedBox(height: AppSpacing.s32),
                         const Text('Required skills', style: AppText.title),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _buildSkillsSection(j.skills),
                       ],
                       if (j.educationFields.isNotEmpty) ...[
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpacing.s24),
                         const Text('Education requirements', style: AppText.title),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: AppSpacing.s8,
+                          runSpacing: AppSpacing.s8,
                           children: j.educationFields
                               .map((e) => _EduChip(field: e))
                               .toList(),
@@ -369,15 +371,15 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                       ],
                       if (j.description.isNotEmpty ||
                           j.rawDescription != null) ...[
-                        const SizedBox(height: 32),
+                        const SizedBox(height: AppSpacing.s32),
                         const Text('Job description', style: AppText.title),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _HtmlDescriptionWidget(
                           rawHtml: j.rawDescription,
                           fallbackText: j.description,
                         ),
                       ],
-                      const SizedBox(height: 32),
+                      const SizedBox(height: AppSpacing.s32),
                     ],
                   ),
                 ),
@@ -517,24 +519,8 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
           : null,
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.sunken,
-              borderRadius: AppRadius.smAll,
-              border: Border.all(color: AppColors.border),
-            ),
-            child: ClipRRect(
-              borderRadius: AppRadius.smAll,
-              child: logoUrl != null
-                  ? Image.network(logoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _logoFallback(j.company))
-                  : _logoFallback(j.company),
-            ),
-          ),
-          const SizedBox(width: 12),
+          JobCompanyLogo(url: logoUrl, name: j.company),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,12 +543,6 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     );
   }
 
-  Widget _logoFallback(String company) => Center(
-        child: Text(
-            company.isNotEmpty ? company[0].toUpperCase() : '?',
-            style: AppText.subtitle.copyWith(color: AppColors.brand950)),
-      );
-
   Widget _buildMetaRow(JobModel j) {
     final parts = <String>[j.jobType];
     if (j.workType != null) parts.add(j.workType!);
@@ -570,7 +550,7 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     return Wrap(
       // Center the separator dots on the text line.
       crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 4,
+      runSpacing: AppSpacing.s4,
       children: parts
           .expand((p) => [
                 Text(p, style: AppText.body.copyWith(color: AppColors.muted)),
@@ -647,21 +627,23 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AppSpacing.s8,
+          runSpacing: AppSpacing.s8,
           children: displayed.map((s) => _SkillChip(skill: s)).toList(),
         ),
         if (hasMore) ...[
-          const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () =>
+          const SizedBox(height: AppSpacing.s4),
+          TextButton(
+            onPressed: () =>
                 setState(() => _skillsExpanded = !_skillsExpanded),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 40),
+            ),
             child: Text(
               _skillsExpanded
                   ? 'See less'
                   : 'See ${skills.length - _skillsMax} more',
-              style: AppText.label.copyWith(
-                  color: AppColors.brand700, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -702,7 +684,7 @@ class _InfoRow extends StatelessWidget {
         Icon(icon, size: 18, color: AppColors.muted),
         const SizedBox(width: 10),
         Flexible(child: Text(text, style: AppText.body)),
-        if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        if (trailing != null) ...[const SizedBox(width: AppSpacing.s8), trailing!],
       ],
     );
   }
@@ -841,10 +823,10 @@ class _MatchInsightCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final score = matchPercent / 100.0;
     final label = matchPercent >= 85
-        ? 'Strong Match'
+        ? 'Strong match'
         : matchPercent >= 70
-            ? 'Good Match'
-            : 'Partial Match';
+            ? 'Good match'
+            : 'Partial match';
 
     final skillsPct = scoreBreakdown != null
         ? scoreBreakdown!['skills_score']!.round()
@@ -856,52 +838,48 @@ class _MatchInsightCard extends StatelessWidget {
         ? scoreBreakdown!['experience_score']!.round()
         : (matchPercent * 0.95).round();
 
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Match Insight',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 24),
+          const Text('Match insight', style: AppText.title),
+          const SizedBox(height: AppSpacing.s16),
           Row(
             children: [
               SizedBox(
-                width: 100,
-                height: 100,
+                width: 96,
+                height: 96,
                 child: CustomPaint(
                   painter: _MatchScorePainter(score),
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('$matchPercent%',
-                            style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600)),
-                        Text(label,
-                            style: TextStyle(
-                                fontSize: 8,
-                                color: AppColors.grey600)),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.s12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('$matchPercent%', style: AppText.title),
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(label, style: AppText.caption),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 24),
+              const SizedBox(width: AppSpacing.s24),
               Expanded(
                 child: Column(
                   children: [
-                    _row('Skills Match', '$skillsPct%'),
-                    const SizedBox(height: 12),
-                    _row('Education Match', '$educationPct%'),
-                    const SizedBox(height: 12),
-                    _row('Experience Match', '$experiencePct%'),
+                    _row('Skills match', '$skillsPct%'),
+                    const SizedBox(height: AppSpacing.s12),
+                    _row('Education match', '$educationPct%'),
+                    const SizedBox(height: AppSpacing.s12),
+                    _row('Experience match', '$experiencePct%'),
                   ],
                 ),
               ),
@@ -913,20 +891,17 @@ class _MatchInsightCard extends StatelessWidget {
   }
 
   Widget _row(String label, String value) => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Text(label,
-                style:
-                    TextStyle(fontSize: 13, color: AppColors.grey600)),
-          ),
+          Expanded(child: Text(label, style: AppText.label)),
+          const SizedBox(width: AppSpacing.s8),
           Text(value,
-              style: const TextStyle(
-                  fontSize: 13, color: AppColors.black87)),
+              style: AppText.label.copyWith(
+                  color: AppColors.title, fontWeight: FontWeight.w600)),
         ],
       );
 }
 
+/// Score ring: `border` track, `brand600` arc (a mark, never text).
 class _MatchScorePainter extends CustomPainter {
   final double percentage;
   const _MatchScorePainter(this.percentage);
@@ -939,18 +914,18 @@ class _MatchScorePainter extends CustomPainter {
         center,
         radius,
         Paint()
-          ..color = AppColors.grey200
+          ..color = AppColors.border
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0);
+          ..strokeWidth = 6.0);
     canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         -math.pi / 2,
-        2 * math.pi * percentage,
+        2 * math.pi * percentage.clamp(0.0, 1.0),
         false,
         Paint()
-          ..color = AppColors.black87
+          ..color = AppColors.brand600
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4.0
+          ..strokeWidth = 6.0
           ..strokeCap = StrokeCap.round);
   }
 
@@ -981,64 +956,52 @@ class _KeyInsightsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasApplied = insights?.hasApplied ?? false;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
+      padding: null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(12),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.s16),
               child: Row(
                 children: [
                   const Icon(Icons.bar_chart_rounded,
-                      size: 20, color: AppColors.primaryDark),
-                  const SizedBox(width: 8),
-                  const Text('Key Insights',
-                      style: TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w600)),
+                      size: 20, color: AppColors.brand950),
+                  const SizedBox(width: AppSpacing.s8),
+                  const Flexible(
+                    child: Text('Key insights', style: AppText.title),
+                  ),
                   if (hasApplied) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.successLight,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text('Applied',
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.successText)),
-                    ),
+                    const SizedBox(width: AppSpacing.s8),
+                    const AppStatusChip(
+                        label: 'Applied', tone: AppTone.success),
                   ],
                   const Spacer(),
                   AnimatedRotation(
                     turns: isOpen ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 250),
+                    duration: AppMotion.base,
+                    curve: AppMotion.enter,
                     child: const Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 22, color: AppColors.grey500),
+                        size: 24, color: AppColors.muted),
                   ),
                 ],
               ),
             ),
           ),
           if (isOpen) ...[
-            const Divider(height: 1, color: AppColors.grey200),
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.s16),
               child: isLoading
                   ? _buildSkeleton()
                   : isLocked
-                      ? _buildLocked()
+                      ? _LockedNotice(
+                          message:
+                              'Key insights are not included in your current plan.',
+                          onUnlock: onUnlock,
+                        )
                       : insights != null
                           ? _buildContent(insights!)
                           : const SizedBox.shrink(),
@@ -1050,49 +1013,16 @@ class _KeyInsightsCard extends StatelessWidget {
   }
 
   Widget _buildSkeleton() {
-    return Column(
-      children: List.generate(
-        3,
-        (_) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Container(
-            height: 14,
-            decoration: BoxDecoration(
-              color: AppColors.grey200,
-              borderRadius: BorderRadius.circular(7),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLocked() {
-    return Column(
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.lock_outline_rounded, size: 28, color: AppColors.grey400),
-        const SizedBox(height: 8),
-        Text(
-          'Key Insights are not included in your current plan.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.grey600),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          height: 40,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-            ),
-            onPressed: onUnlock,
-            child: const Text('Unlock Now →',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          ),
-        ),
+        SkeletonBox(width: 120, height: 14),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(height: 14),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(height: 14),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(width: 200, height: 14),
       ],
     );
   }
@@ -1106,9 +1036,9 @@ class _KeyInsightsCard extends StatelessWidget {
         if (ji != null) _buildJobOverview(ji),
         if (yi != null && data.hasApplied) ...[
           if (ji != null) ...[
-            const SizedBox(height: 20),
-            const Divider(height: 1, color: AppColors.grey200),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.s16),
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.s16),
           ],
           _buildYourProfile(yi, ji),
         ],
@@ -1120,8 +1050,8 @@ class _KeyInsightsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('Job Overview'),
-        const SizedBox(height: 10),
+        const _SectionLabel('Job overview'),
+        const SizedBox(height: AppSpacing.s8),
         _InsightTile(
           icon: Icons.local_fire_department_outlined,
           label: 'Competition',
@@ -1129,35 +1059,25 @@ class _KeyInsightsCard extends StatelessWidget {
         ),
         _InsightTile(
           icon: Icons.trending_up_rounded,
-          label: 'Applicants / Position',
-          trailing: Text(
-            ji.applicationsPerPosition.toStringAsFixed(1),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          ),
+          label: 'Applicants per position',
+          trailing: _Value(ji.applicationsPerPosition.toStringAsFixed(1)),
         ),
         if (ji.avgAtsScore > 0)
           _InsightTile(
             icon: Icons.gps_fixed_rounded,
-            label: 'Avg ATS Score',
-            trailing: Text(
-              '${ji.avgAtsScore}%',
-              style:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
+            label: 'Average ATS score',
+            trailing: _Value('${ji.avgAtsScore}%'),
           ),
         if (ji.avgApplicantExperience > 0)
           _InsightTile(
             icon: Icons.school_outlined,
-            label: 'Avg Experience',
-            trailing: Text(
-              '${ji.avgApplicantExperience.toStringAsFixed(1)} yrs',
-              style:
-                  const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-            ),
+            label: 'Average experience',
+            trailing: _Value(
+                '${ji.avgApplicantExperience.toStringAsFixed(1)} yrs'),
           ),
-        const SizedBox(height: 14),
-        const _SectionLabel('Applicant Counts'),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.s16),
+        const _SectionLabel('Applicant counts'),
+        const SizedBox(height: AppSpacing.s12),
         _ApplicantCountChart(ji: ji),
       ],
     );
@@ -1173,8 +1093,8 @@ class _KeyInsightsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionLabel('Your Profile'),
-        const SizedBox(height: 10),
+        const _SectionLabel('Your application'),
+        const SizedBox(height: AppSpacing.s8),
         _InsightTile(
           icon: Icons.electric_bolt_rounded,
           label: 'Status',
@@ -1182,56 +1102,46 @@ class _KeyInsightsCard extends StatelessWidget {
         ),
         _InsightTile(
           icon: Icons.calendar_month_outlined,
-          label: 'Applied On',
-          trailing: Text(
-            yi.appliedDate != null ? _fmtDate(yi.appliedDate!) : '—',
-            style:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          ),
+          label: 'Applied on',
+          trailing:
+              _Value(yi.appliedDate != null ? _fmtDate(yi.appliedDate!) : '—'),
         ),
         _InsightTile(
           icon: Icons.schedule_rounded,
-          label: 'Days Since Applied',
-          trailing: Text(
-            '${yi.daysSinceApplied} day${yi.daysSinceApplied == 1 ? '' : 's'}',
-            style:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          ),
+          label: 'Days since applied',
+          trailing: _Value(
+              '${yi.daysSinceApplied} day${yi.daysSinceApplied == 1 ? '' : 's'}'),
         ),
         _InsightTile(
           icon: Icons.visibility_outlined,
-          label: 'Profile Viewed',
+          label: 'Profile viewed',
           trailing: yi.profileViewed
-              ? const _SmallBadge('Yes', AppColors.successText, AppColors.mint50)
-              : const _SmallBadge('Not yet', AppColors.grey600, AppColors.grey100),
+              ? const AppStatusChip(label: 'Yes', tone: AppTone.success)
+              : const AppStatusChip(label: 'Not yet'),
         ),
         _InsightTile(
           icon: Icons.calendar_today_outlined,
-          label: 'Viewed At',
-          trailing: Text(
+          label: 'Viewed on',
+          trailing: _Value(
             yi.profileViewedAt != null ? _fmtDate(yi.profileViewedAt!) : '—',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: yi.profileViewedAt != null ? null : AppColors.grey400,
-            ),
+            muted: yi.profileViewedAt == null,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.s16),
         if (yi.yourAtsMatchScore > 0 || yi.avgAtsOfOthers > 0) ...[
           _ComparisonBars(
-            title: 'ATS Score (%)',
+            title: 'ATS score (%)',
             delta: yi.yourAtsVsAvg,
             deltaUnit: '% vs avg',
             rows: [
               if (yi.yourAtsMatchScore > 0)
                 _BarData('You', yi.yourAtsMatchScore.toDouble(), 100.0, true),
               if (yi.avgAtsOfOthers > 0)
-                _BarData('Others Avg', yi.avgAtsOfOthers.toDouble(), 100.0,
+                _BarData('Others avg', yi.avgAtsOfOthers.toDouble(), 100.0,
                     false),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s16),
         ],
         if (yi.yourExperienceYears > 0 ||
             (ji?.avgApplicantExperience ?? 0) > 0) ...[
@@ -1252,16 +1162,46 @@ class _KeyInsightsCard extends StatelessWidget {
     );
   }
 
+  /// "8 Nov 2026" (design system date format).
   static String _fmtDate(DateTime d) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
-    return '${months[d.month - 1]} ${d.day}, ${d.year}';
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 }
 
 // ── Key Insights helper widgets ───────────────────────────────────────────────
+
+/// "Not in your plan" block shared by Key insights and AI match analysis.
+class _LockedNotice extends StatelessWidget {
+  final String message;
+  final VoidCallback onUnlock;
+
+  const _LockedNotice({required this.message, required this.onUnlock});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Icon(Icons.lock_outline_rounded, size: 28, color: AppColors.muted),
+        const SizedBox(height: AppSpacing.s8),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: AppText.body.copyWith(color: AppColors.muted),
+        ),
+        const SizedBox(height: AppSpacing.s16),
+        FilledButton(
+          onPressed: onUnlock,
+          child: const Text('Unlock with a plan'),
+        ),
+      ],
+    );
+  }
+}
 
 class _SectionLabel extends StatelessWidget {
   final String text;
@@ -1270,11 +1210,25 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text,
-        style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.grey700));
+        style: AppText.label
+            .copyWith(color: AppColors.title, fontWeight: FontWeight.w600));
   }
+}
+
+/// Right-hand value of an insight row.
+class _Value extends StatelessWidget {
+  final String text;
+  final bool muted;
+  const _Value(this.text, {this.muted = false});
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text,
+        style: AppText.label.copyWith(
+          color: muted ? AppColors.subtle : AppColors.title,
+          fontWeight: FontWeight.w600,
+        ),
+      );
 }
 
 class _InsightTile extends StatelessWidget {
@@ -1291,16 +1245,13 @@ class _InsightTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4 + 2),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: AppColors.grey400),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(label,
-                style:
-                    const TextStyle(fontSize: 13, color: AppColors.grey600)),
-          ),
+          Icon(icon, size: 16, color: AppColors.muted),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(child: Text(label, style: AppText.label)),
+          const SizedBox(width: AppSpacing.s8),
           trailing,
         ],
       ),
@@ -1308,43 +1259,23 @@ class _InsightTile extends StatelessWidget {
   }
 }
 
+/// Application status — same tones as the Applications screens.
 class _StatusBadge extends StatelessWidget {
   final String status;
   const _StatusBadge({required this.status});
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, label) = switch (status.toLowerCase()) {
-      'shortlisted' => (AppColors.mint50, AppColors.successText, 'Shortlisted'),
-      'rejected' => (AppColors.errorSurface, AppColors.errorDark, 'Rejected'),
-      'interview_scheduled' => (AppColors.brand50, AppColors.brand950, 'Interview scheduled'),
-      'hired' => (AppColors.mint50, AppColors.successText, 'Hired'),
-      'under_review' => (AppColors.sunken, AppColors.body, 'Under review'),
-      'withdrawn' => (AppColors.warningSoft, AppColors.warningText, 'Withdrawn'),
-      _ => (AppColors.grey100, AppColors.grey600, 'Submitted'),
+    final (tone, label) = switch (status.toLowerCase()) {
+      'shortlisted' => (AppTone.brand, 'Shortlisted'),
+      'rejected' => (AppTone.error, 'Rejected'),
+      'interview_scheduled' => (AppTone.brand, 'Interview scheduled'),
+      'hired' || 'accepted' => (AppTone.success, 'Hired'),
+      'under_review' => (AppTone.brand, 'Under review'),
+      'withdrawn' => (AppTone.neutral, 'Withdrawn'),
+      _ => (AppTone.neutral, 'Submitted'),
     };
-    return _SmallBadge(label, fg, bg);
-  }
-}
-
-class _SmallBadge extends StatelessWidget {
-  final String label;
-  final Color fg;
-  final Color bg;
-  const _SmallBadge(this.label, this.fg, this.bg);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(label,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
-    );
+    return AppStatusChip(label: label, tone: tone);
   }
 }
 
@@ -1356,6 +1287,7 @@ class _BarData {
   const _BarData(this.label, this.value, this.max, this.isPrimary);
 }
 
+/// You vs others: `brand600` bar for you, `subtle` for the average.
 class _ComparisonBars extends StatelessWidget {
   final String title;
   final int delta;
@@ -1380,75 +1312,64 @@ class _ComparisonBars extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.grey700)),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: delta >= 0
-                    ? AppColors.successLight
-                    : AppColors.errorSurface,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text('$sign$delta$deltaUnit',
-                  style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: delta >= 0
-                          ? AppColors.success
-                          : AppColors.errorDark)),
+            Expanded(
+              child: Text(title,
+                  style: AppText.caption.copyWith(
+                      color: AppColors.title, fontWeight: FontWeight.w600)),
+            ),
+            AppStatusChip(
+              label: '$sign$delta$deltaUnit',
+              tone: delta >= 0 ? AppTone.success : AppTone.error,
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.s8),
         ...rows.map((r) {
           final fillRatio =
               (r.max > 0 ? r.value / r.max : 0.0).clamp(0.0, 1.0);
           return Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.s8),
             child: Row(
               children: [
                 SizedBox(
-                  width: 62,
+                  width: 72,
                   child: Text(r.label,
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.grey600)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: AppRadius.fullAll,
                     child: Container(
-                      height: 14,
-                      color: AppColors.grey100,
+                      height: 10,
+                      color: AppColors.sunken,
                       child: FractionallySizedBox(
                         widthFactor: fillRatio,
                         alignment: Alignment.centerLeft,
                         child: Container(
                           decoration: BoxDecoration(
                             color: r.isPrimary
-                                ? AppColors.primaryDark
+                                ? AppColors.brand600
                                 : AppColors.subtle,
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: AppRadius.fullAll,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 SizedBox(
-                  width: 52,
+                  width: 56,
                   child: Text(fmtVal(r.value),
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w600)),
+                      maxLines: 1,
+                      style: AppText.caption.copyWith(
+                          color: AppColors.title,
+                          fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -1459,6 +1380,7 @@ class _ComparisonBars extends StatelessWidget {
   }
 }
 
+/// Six small bars (total, views, shortlisted…), `brand600`.
 class _ApplicantCountChart extends StatelessWidget {
   final JobInsightsData ji;
   const _ApplicantCountChart({required this.ji});
@@ -1473,52 +1395,58 @@ class _ApplicantCountChart extends StatelessWidget {
       ('24 h', ji.recentApplications24h),
       ('7 days', ji.recentApplications7d),
     ];
-    final maxVal =
-        bars.map((b) => b.$2).reduce(math.max).toDouble();
+    final maxVal = bars.map((b) => b.$2).reduce(math.max).toDouble();
     final displayMax = maxVal < 1 ? 1.0 : maxVal;
     const chartH = 90.0;
 
-    return SizedBox(
-      height: chartH + 36,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: bars.map((b) {
-          final ratio = b.$2 / displayMax;
-          final barH =
-              math.max(ratio * chartH, b.$2 > 0 ? 4.0 : 0.0);
-          return Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (b.$2 > 0)
-                  Text('${b.$2}',
-                      style: const TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.body)),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: Container(
-                    height: barH,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryDark.withValues(alpha: 0.75),
-                      borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(4)),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: bars.map((b) {
+        final ratio = b.$2 / displayMax;
+        final barH = math.max(ratio * chartH, b.$2 > 0 ? 4.0 : 0.0);
+        return Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              SizedBox(
+                height: chartH + 18,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (b.$2 > 0)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('${b.$2}',
+                            style: AppText.micro
+                                .copyWith(color: AppColors.title)),
+                      ),
+                    const SizedBox(height: 2),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Container(
+                        height: barH,
+                        decoration: const BoxDecoration(
+                          color: AppColors.brand600,
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(4)),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(b.$1,
+              ),
+              const SizedBox(height: AppSpacing.s4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(b.$1,
+                    maxLines: 1,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 9, color: AppColors.grey500)),
-              ],
-            ),
-          );
-        }).toList(),
-      ),
+                    style: AppText.micro.copyWith(fontWeight: FontWeight.w500)),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }
@@ -1529,33 +1457,12 @@ class _CompetitionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color bg;
-    final Color fg;
-    final String label;
-    switch (level.toLowerCase()) {
-      case 'high':
-        bg = AppColors.errorSurface;
-        fg = AppColors.errorDark;
-        label = 'High';
-      case 'low':
-        bg = AppColors.successLight;
-        fg = AppColors.successText;
-        label = 'Low';
-      default:
-        bg = AppColors.warningSoft;
-        fg = AppColors.warningText;
-        label = 'Medium';
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(label,
-          style:
-              TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
-    );
+    final (tone, label) = switch (level.toLowerCase()) {
+      'high' => (AppTone.error, 'High'),
+      'low' => (AppTone.success, 'Low'),
+      _ => (AppTone.warning, 'Medium'),
+    };
+    return AppStatusChip(label: label, tone: tone);
   }
 }
 
@@ -1582,26 +1489,17 @@ class _MatchAnalysisCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               const Icon(Icons.auto_awesome_rounded,
-                  size: 20, color: AppColors.primaryDark),
-              const SizedBox(width: 8),
+                  size: 20, color: AppColors.brand950),
+              const SizedBox(width: AppSpacing.s8),
               const Expanded(
-                child: Text('AI Match Analysis',
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w600)),
+                child: Text('AI match analysis', style: AppText.title),
               ),
               if (analysis != null)
                 _MatchLevelBadge(
@@ -1610,11 +1508,15 @@ class _MatchAnalysisCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s16),
           if (isLoading)
             _buildLoading()
           else if (locked)
-            _buildLocked()
+            _LockedNotice(
+              message: error ??
+                  "You've used all your AI match analyses for this billing cycle.",
+              onUnlock: onUnlock,
+            )
           else if (error != null)
             _buildError()
           else if (analysis != null)
@@ -1626,72 +1528,29 @@ class _MatchAnalysisCard extends StatelessWidget {
     );
   }
 
-  Widget _buildLocked() {
-    return Column(
-      children: [
-        const Icon(Icons.lock_outline_rounded, size: 28, color: AppColors.grey400),
-        const SizedBox(height: 8),
-        Text(
-          error ?? "You've used all your AI Match Analysis for this billing cycle.",
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.grey600),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          height: 40,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryDark,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-            ),
-            onPressed: onUnlock,
-            child: const Text('Unlock Now →',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildPrompt() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Get a detailed AI analysis of how your profile and resume match this role — including strengths, gaps, and recommendations.',
-          style: TextStyle(fontSize: 13, color: AppColors.grey600, height: 1.5),
+          style: AppText.body,
         ),
-        const SizedBox(height: 8),
-        Text(
-          "Uses one Match Analysis from your plan's monthly allowance.",
-          style: TextStyle(fontSize: 12, color: AppColors.grey500, fontStyle: FontStyle.italic),
+        const SizedBox(height: AppSpacing.s8),
+        const Text(
+          "Uses one match analysis from your plan's monthly allowance.",
+          style: AppText.caption,
         ),
-        const SizedBox(height: 16),
-        GestureDetector(
-          onTap: onAnalyze,
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark,
-              borderRadius: BorderRadius.circular(40),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Analyze My Fit',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14)),
-                SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded,
-                    color: Colors.white, size: 18),
-              ],
-            ),
+        const SizedBox(height: AppSpacing.s16),
+        FilledButton(
+          onPressed: onAnalyze,
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Analyze my fit'),
+              SizedBox(width: AppSpacing.s8),
+              Icon(Icons.arrow_forward_rounded, size: 18),
+            ],
           ),
         ),
       ],
@@ -1699,16 +1558,22 @@ class _MatchAnalysisCard extends StatelessWidget {
   }
 
   Widget _buildLoading() {
-    return const Column(
-      children: [
-        SizedBox(height: 12),
-        CircularProgressIndicator(
-            color: AppColors.primaryDark, strokeWidth: 2.5),
-        SizedBox(height: 12),
-        Text('Analyzing your profile...',
-            style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-        SizedBox(height: 12),
-      ],
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.s12),
+        child: Column(
+          children: [
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                  color: AppColors.brand600, strokeWidth: 2.5),
+            ),
+            SizedBox(height: AppSpacing.s12),
+            Text('Analyzing your profile…', style: AppText.caption),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1717,24 +1582,12 @@ class _MatchAnalysisCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(error!,
-            style:
-                const TextStyle(fontSize: 13, color: AppColors.error)),
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: onAnalyze,
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark,
-              borderRadius: BorderRadius.circular(40),
-            ),
-            child: const Text('Retry',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13)),
-          ),
+            style: AppText.label.copyWith(color: AppColors.errorText)),
+        const SizedBox(height: AppSpacing.s12),
+        OutlinedButton.icon(
+          onPressed: onAnalyze,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Try again'),
         ),
       ],
     );
@@ -1751,109 +1604,77 @@ class _MatchAnalysisCard extends StatelessWidget {
               width: 80,
               height: 80,
               child: CustomPaint(
-                painter:
-                    _MatchScorePainter(a.matchScore / 100.0),
+                painter: _MatchScorePainter(a.matchScore / 100.0),
                 child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('${a.matchScore}%',
-                          style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  ),
+                  child: Text('${a.matchScore}%', style: AppText.subtitle),
                 ),
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpacing.s16),
             Expanded(
               child: Text(
                 _matchLevelLabel(a.matchLevel),
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: _matchLevelColor(a.matchLevel)),
+                style: AppText.subtitle
+                    .copyWith(color: _matchLevelTone(a.matchLevel).text),
               ),
             ),
           ],
         ),
         if (a.strengths.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('Strengths',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s16),
+          const _SectionLabel('Strengths'),
+          const SizedBox(height: AppSpacing.s8),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: AppSpacing.s8,
+            runSpacing: AppSpacing.s8,
             children: a.strengths
-                .map((s) => _AnalysisChip(
-                    text: s, color: AppColors.mint50,
-                    textColor: AppColors.successText))
+                .map((s) => _AnalysisChip(text: s, tone: AppTone.success))
                 .toList(),
           ),
         ],
         if (a.missingSkills.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('Missing Skills',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s16),
+          const _SectionLabel('Missing skills'),
+          const SizedBox(height: AppSpacing.s8),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: AppSpacing.s8,
+            runSpacing: AppSpacing.s8,
             children: a.missingSkills
-                .map((s) => _AnalysisChip(
-                    text: s, color: AppColors.errorSoft,
-                    textColor: AppColors.errorText))
+                .map((s) => _AnalysisChip(text: s, tone: AppTone.error))
                 .toList(),
           ),
         ],
         if (a.weaknesses.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('Areas to Improve',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s16),
+          const _SectionLabel('Areas to improve'),
+          const SizedBox(height: AppSpacing.s8),
           ...a.weaknesses.map(
             (w) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: AppSpacing.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: 8),
                     child: Container(
                       width: 5,
                       height: 5,
                       decoration: const BoxDecoration(
-                          color: AppColors.grey400,
-                          shape: BoxShape.circle),
+                          color: AppColors.muted, shape: BoxShape.circle),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(w,
-                        style: TextStyle(
-                            fontSize: 13, color: AppColors.grey700)),
-                  ),
+                  const SizedBox(width: AppSpacing.s8),
+                  Expanded(child: Text(w, style: AppText.body)),
                 ],
               ),
             ),
           ),
         ],
         if (a.recommendations.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('Recommendations',
-              style: TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Text(a.recommendations,
-              style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.grey700,
-                  height: 1.5)),
+          const SizedBox(height: AppSpacing.s16),
+          const _SectionLabel('Recommendations'),
+          const SizedBox(height: AppSpacing.s8),
+          Text(a.recommendations, style: AppText.body),
         ],
       ],
     );
@@ -1861,20 +1682,20 @@ class _MatchAnalysisCard extends StatelessWidget {
 
   static String _matchLevelLabel(String level) =>
       switch (level.toUpperCase()) {
-        'EXCELLENT' => 'Excellent Match',
-        'GOOD' => 'Good Match',
-        'PARTIAL' => 'Partial Match',
-        'LOW' => 'Low Match',
+        'EXCELLENT' => 'Excellent match',
+        'GOOD' => 'Good match',
+        'PARTIAL' => 'Partial match',
+        'LOW' => 'Low match',
         _ => level,
       };
 
-  static Color _matchLevelColor(String level) =>
+  static AppTone _matchLevelTone(String level) =>
       switch (level.toUpperCase()) {
-        'EXCELLENT' => AppColors.successText,
-        'GOOD' => AppColors.primaryDark,
-        'PARTIAL' => AppColors.warningText,
-        'LOW' => AppColors.error,
-        _ => AppColors.grey600,
+        'EXCELLENT' => AppTone.success,
+        'GOOD' => AppTone.brand,
+        'PARTIAL' => AppTone.warning,
+        'LOW' => AppTone.error,
+        _ => AppTone.neutral,
       };
 }
 
@@ -1885,49 +1706,34 @@ class _MatchLevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _MatchAnalysisCard._matchLevelColor(level);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text('$score%',
-          style: TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+    return AppStatusChip(
+      label: '$score%',
+      tone: _MatchAnalysisCard._matchLevelTone(level),
+      icon: Icons.bolt_rounded,
     );
   }
 }
 
+/// Strength / missing-skill phrase: soft status fill, wraps onto more lines
+/// when the phrase is long (unlike the one-line status chip).
 class _AnalysisChip extends StatelessWidget {
   final String text;
-  final Color color;
-  final Color textColor;
-  const _AnalysisChip(
-      {required this.text,
-      required this.color,
-      required this.textColor});
+  final AppTone tone;
+  const _AnalysisChip({required this.text, required this.tone});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: textColor)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: tone.soft, borderRadius: AppRadius.smAll),
+      child: Text(text, style: AppText.label.copyWith(color: tone.text)),
     );
   }
 }
 
 // ── Skill chip ────────────────────────────────────────────────────────────────
 
+/// Required skill: neutral chip (`sunken` fill, `body` text).
 class _SkillChip extends StatelessWidget {
   final String skill;
   const _SkillChip({required this.skill});
@@ -1935,18 +1741,12 @@ class _SkillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(20),
-        border:
-            Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
-      child: Text(skill,
-          style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: AppColors.primaryDark)),
+      child: Text(skill, style: AppText.label),
     );
   }
 }
@@ -1983,11 +1783,7 @@ class _HtmlDescriptionWidget extends StatelessWidget {
     required this.fallbackText,
   });
 
-  static const _bodyStyle = TextStyle(
-    fontSize: 15,
-    height: 1.7,
-    color: AppColors.body,
-  );
+  static const _bodyStyle = AppText.body;
 
   // These sections duplicate the skills chips / meta row — skip them.
   static const _skipSections = {'Skills', 'Experience Level'};
@@ -2007,7 +1803,8 @@ class _HtmlDescriptionWidget extends StatelessWidget {
     for (var i = 0; i < blocks.length; i++) {
       final block = blocks[i];
       if (i > 0) {
-        widgets.add(SizedBox(height: block is _HeadingBlock ? 20 : 10));
+        widgets.add(SizedBox(
+            height: block is _HeadingBlock ? AppSpacing.s24 : AppSpacing.s8));
       }
       widgets.add(_renderBlock(block));
     }
@@ -2019,12 +1816,7 @@ class _HtmlDescriptionWidget extends StatelessWidget {
 
   Widget _renderBlock(_DescBlock block) {
     if (block is _HeadingBlock) {
-      return Text(block.text,
-          style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: AppColors.black87,
-              height: 1.3));
+      return Text(block.text, style: AppText.subtitle);
     }
     if (block is _BulletBlock) {
       return Column(
@@ -2157,8 +1949,7 @@ class _RichText extends StatelessWidget {
         spans.add(TextSpan(
             text: t,
             style: base.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.black87)));
+                fontWeight: FontWeight.w600, color: AppColors.title)));
       }
       last = m.end;
     }
@@ -2198,7 +1989,7 @@ class _BulletRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s4 + 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2208,10 +1999,10 @@ class _BulletRow extends StatelessWidget {
               width: 5,
               height: 5,
               decoration: const BoxDecoration(
-                  color: AppColors.primary, shape: BoxShape.circle),
+                  color: AppColors.brand600, shape: BoxShape.circle),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(child: _RichText(html: html, style: style)),
         ],
       ),

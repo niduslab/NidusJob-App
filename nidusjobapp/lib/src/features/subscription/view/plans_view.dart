@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/checkout_mixin.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/checkout_view.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class PlansView extends ConsumerStatefulWidget {
   static const routePath = '/settings/plans';
@@ -44,31 +48,36 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Plans & Credits', showBell: false),
-      body: Column(
-        children: [
-          const SizedBox(height: 16),
-          // Live promo offer — best spot to convert (banner hides itself
-          // when there is none or the user closed it).
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: OfferBanner(),
-          ),
-          _MainToggle(
-            isPricing: _isPricingTab,
-            onPricing: () => setState(() => _isPricingTab = true),
-            onCredits: () => setState(() => _isPricingTab = false),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Plans & credits', showBell: false),
+      // Everything scrolls together: a pinned offer + toggle took ~40% of
+      // the screen with large system text.
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(0, AppSpacing.s16, 0,
+            AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Live promo offer — best spot to convert (banner hides itself
+            // when there is none or the user closed it).
+            const Padding(
+              padding: AppSpacing.screen,
+              child: OfferBanner(),
+            ),
+            _MainToggle(
+              isPricing: _isPricingTab,
+              onPricing: () => setState(() => _isPricingTab = true),
+              onCredits: () => setState(() => _isPricingTab = false),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 0),
               child: _isPricingTab
                   ? _buildPricingContent()
                   : _buildCreditsContent(),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -87,9 +96,9 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
           selected: _billingIndex,
           onSelect: (i) => setState(() => _billingIndex = i),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.s16),
         async.when(
-          loading: () => _PlansShimmer(),
+          loading: () => const _CardsSkeleton(height: 260),
           error: (err, _) => _RetryCard(
             message: err.toString(),
             onRetry: () => ref.read(plansProvider.notifier).refresh(),
@@ -100,7 +109,7 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
                 .toList();
             final display = filtered.isEmpty ? plans : filtered;
             if (display.isEmpty) {
-              return const _EmptyCard(message: 'No plans available.');
+              return const _EmptyCard(message: 'No plans available right now.');
             }
             // Current plan id (null = free/no paid sub) so cards can mark it.
             final activePlanId = ref
@@ -118,8 +127,8 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
                     ? plan.id == activePlanId
                     : plan.isFree;
                 return Padding(
-                  padding:
-                      EdgeInsets.only(bottom: i < display.length - 1 ? 16 : 0),
+                  padding: EdgeInsets.only(
+                      bottom: i < display.length - 1 ? AppSpacing.s12 : 0),
                   child: _PlanCard(
                     plan: plan,
                     isPopular: i == popularIndex && display.length > 1,
@@ -141,11 +150,11 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
   String get _cycleLabel {
     switch (_billingIndex) {
       case 1:
-        return '/ quarter';
+        return '/quarter';
       case 2:
-        return '/ year';
+        return '/year';
       default:
-        return '/ month';
+        return '/month';
     }
   }
 
@@ -173,26 +182,17 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 32),
-            const Text(
-              'Pay Per Job',
-              style: TextStyle(
-                color: AppColors.black87,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'One-time plans for individual job applications',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.s32),
+            Text('Pay per job', style: AppText.title),
+            const SizedBox(height: AppSpacing.s4),
+            Text('One-time plans for individual job applications',
+                style: AppText.caption),
+            const SizedBox(height: AppSpacing.s12),
             ...plans.asMap().entries.map((e) {
               final plan = e.value;
               return Padding(
                 padding: EdgeInsets.only(
-                    bottom: e.key < plans.length - 1 ? 12 : 0),
+                    bottom: e.key < plans.length - 1 ? AppSpacing.s12 : 0),
                 child: _PerJobPlanCard(
                   plan: plan,
                   purchasing: checkoutBusy,
@@ -221,22 +221,13 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Credit Packages',
-          style: TextStyle(
-            color: AppColors.black87,
-            fontWeight: FontWeight.bold,
-            fontSize: 15,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Use credits for individual AI features & applications',
-          style: TextStyle(color: AppColors.textMuted, fontSize: 13),
-        ),
-        const SizedBox(height: 20),
+        Text('Credit packages', style: AppText.title),
+        const SizedBox(height: AppSpacing.s4),
+        Text('Use credits for AI features and applications',
+            style: AppText.caption),
+        const SizedBox(height: AppSpacing.s16),
         async.when(
-          loading: () => _CreditsShimmer(),
+          loading: () => const _CardsSkeleton(height: 96),
           error: (err, _) => _RetryCard(
             message: err.toString(),
             onRetry: () => ref.read(creditPackagesProvider.notifier).refresh(),
@@ -244,7 +235,7 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
           data: (packages) {
             if (packages.isEmpty) {
               return const _EmptyCard(
-                  message: 'No credit packages available.');
+                  message: 'No credit packages available right now.');
             }
             final highlightIdx =
                 packages.length > 1 ? packages.length ~/ 2 : 0;
@@ -253,7 +244,7 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
                 final pkg = packages[i];
                 return Padding(
                   padding: EdgeInsets.only(
-                      bottom: i < packages.length - 1 ? 16 : 0),
+                      bottom: i < packages.length - 1 ? AppSpacing.s12 : 0),
                   child: _CreditPackageCard(
                     package: pkg,
                     isHighlighted: i == highlightIdx,
@@ -273,6 +264,35 @@ class _PlansViewState extends ConsumerState<PlansView> with SslCheckoutMixin {
     await context.push(
       CheckoutView.routePath,
       extra: CheckoutArgs.credits(pkg),
+    );
+  }
+}
+
+// ── Highlighted card shell ────────────────────────────────────────────────────
+
+/// Card for a plan or credit package. The recommended one gets the single
+/// allowed coloured edge: a `brand600` border.
+class _OptionCard extends StatelessWidget {
+  final bool highlighted;
+  final Widget child;
+
+  const _OptionCard({required this.highlighted, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: highlighted ? AppColors.brand600 : AppColors.border,
+          width: highlighted ? 1.5 : 1,
+        ),
+        boxShadow: AppShadows.card,
+      ),
+      child: child,
     );
   }
 }
@@ -300,226 +320,120 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFree = plan.isFree;
     // Current free plan / current paid plan → not a fresh purchase.
-    // Free-current & paid-current: free is disabled ("Current Plan"),
-    // paid-current is tappable ("Renew Plan").
+    // Free-current & paid-current: free is disabled ("Current plan"),
+    // paid-current is tappable ("Renew plan").
     final isCurrentFree = isCurrentPlan && isFree;
     final canBuy = !isCurrentFree && !purchasing;
     final buttonLabel = isCurrentFree
-        ? 'Current Plan'
-        : (isCurrentPlan ? 'Renew Plan' : 'Get Started');
+        ? 'Current plan'
+        : (isCurrentPlan ? 'Renew plan' : 'Get started');
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: EdgeInsets.fromLTRB(20, isPopular ? 28 : 20, 20, 20),
-          decoration: BoxDecoration(
-            color: isPopular ? AppColors.primaryDark : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-                color: isPopular
-                    ? AppColors.primaryDark
-                    : AppColors.cardBorder),
-            boxShadow: isPopular
-                ? [
-                    BoxShadow(
-                      color: AppColors.primaryDark.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    )
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    )
-                  ],
-          ),
-          child: Column(
+    final busyIndicator = SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: isFree ? AppColors.brand950 : AppColors.surface,
+      ),
+    );
+    final label = purchasing && !isCurrentFree ? busyIndicator : Text(buttonLabel);
+
+    return _OptionCard(
+      highlighted: isPopular,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isPopular || isCurrentPlan) ...[
+            Wrap(
+              spacing: AppSpacing.s8,
+              runSpacing: AppSpacing.s8,
+              children: [
+                if (isPopular)
+                  const AppStatusChip(
+                    label: 'Most popular',
+                    tone: AppTone.brand,
+                    icon: Icons.star_rounded,
+                  ),
+                if (isCurrentPlan)
+                  const AppStatusChip(
+                    label: 'Current plan',
+                    tone: AppTone.success,
+                    icon: Icons.check_circle_rounded,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.s12),
+          ],
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    plan.name.isNotEmpty ? plan.name : plan.tier,
-                    style: TextStyle(
-                      color: isPopular ? Colors.white : Colors.black87,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        isFree
-                            ? 'Free'
-                            : '৳ ${plan.finalPrice.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          color: isPopular ? Colors.white : Colors.black87,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (!isFree) ...[
-                        const SizedBox(width: 2),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            cycleLabel,
-                            style: TextStyle(
-                              color: isPopular
-                                  ? Colors.white60
-                                  : AppColors.textMuted,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+              Expanded(
+                child: Text(
+                  plan.name.isNotEmpty ? plan.name : plan.tier,
+                  style: AppText.title,
+                ),
               ),
-              if (plan.description.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  plan.description,
-                  style: TextStyle(
-                    color: isPopular
-                        ? Colors.white.withValues(alpha: 0.7)
-                        : AppColors.textMuted,
-                    fontSize: 12,
+              const SizedBox(width: AppSpacing.s8),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                    text: isFree ? 'Free' : taka(plan.finalPrice),
+                    style: AppText.headline,
                   ),
-                ),
-              ],
-              if (plan.discountPercentage > 0) ...[
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '${plan.discountPercentage.toStringAsFixed(0)}% OFF',
-                    style: TextStyle(
-                      color:
-                          isPopular ? AppColors.accent : AppColors.primary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              ...plan.features.take(6).map((f) =>
-                  _FeatureRow(text: f, isPopular: isPopular)),
-              if (plan.aiCredits > 0)
-                _FeatureRow(
-                    text: '${plan.aiCredits} AI Credits included',
-                    isPopular: isPopular),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 42,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isFree
-                        ? (isPopular
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : AppColors.grey100)
-                        : (isPopular ? AppColors.primary : Colors.white),
-                    foregroundColor: isFree
-                        ? (isPopular ? Colors.white38 : AppColors.grey400)
-                        : (isPopular ? Colors.white : AppColors.primaryDark),
-                    side: BorderSide(
-                      color: isFree
-                          ? Colors.transparent
-                          : (isPopular
-                              ? Colors.transparent
-                              : AppColors.primaryDark),
-                    ),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                    elevation: 0,
-                  ),
-                  onPressed: canBuy ? onBuy : null,
-                  child: purchasing && !isCurrentFree
-                      ? SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: isPopular
-                                ? Colors.white
-                                : AppColors.primaryDark,
-                          ),
-                        )
-                      : Text(
-                          buttonLabel,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                ),
+                  if (!isFree)
+                    TextSpan(text: ' $cycleLabel', style: AppText.caption),
+                ]),
               ),
             ],
           ),
-        ),
-        if (isPopular)
-          Positioned(
-            top: -11,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Most Popular',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
+          if (plan.description.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.s4),
+            Text(plan.description, style: AppText.label),
+          ],
+          if (plan.discountPercentage > 0) ...[
+            const SizedBox(height: AppSpacing.s8),
+            AppStatusChip(
+              label: '${plan.discountPercentage.toStringAsFixed(0)}% off',
+              tone: AppTone.brand,
             ),
+          ],
+          const SizedBox(height: AppSpacing.s16),
+          ...plan.features.take(6).map((f) => _FeatureRow(text: f)),
+          if (plan.aiCredits > 0)
+            _FeatureRow(text: '${plan.aiCredits} AI credits included'),
+          const SizedBox(height: AppSpacing.s8),
+          SizedBox(
+            width: double.infinity,
+            child: isFree
+                ? OutlinedButton(onPressed: canBuy ? onBuy : null, child: label)
+                : FilledButton(onPressed: canBuy ? onBuy : null, child: label),
           ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _FeatureRow extends StatelessWidget {
   final String text;
-  final bool isPopular;
-  const _FeatureRow({required this.text, required this.isPopular});
+  const _FeatureRow({required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_rounded,
-              color: AppColors.primary, size: 18),
-          const SizedBox(width: 10),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Icons.check_circle_rounded,
+                color: AppColors.success, size: 18),
+          ),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: isPopular ? Colors.white : Colors.black87,
-                fontSize: 13,
-              ),
-            ),
+            child: Text(text,
+                style: AppText.body.copyWith(color: AppColors.title)),
           ),
         ],
       ),
@@ -544,167 +458,89 @@ class _CreditPackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding:
-              EdgeInsets.fromLTRB(20, isHighlighted ? 26 : 18, 20, 18),
-          decoration: BoxDecoration(
-            color: isHighlighted ? AppColors.primaryDark : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-                color: isHighlighted
-                    ? AppColors.primaryDark
-                    : AppColors.cardBorder),
-            boxShadow: isHighlighted
-                ? [
-                    BoxShadow(
-                      color:
-                          AppColors.primaryDark.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    )
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    )
-                  ],
-          ),
-          child: Row(
+    return _OptionCard(
+      highlighted: isHighlighted,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isHighlighted) ...[
+            const AppStatusChip(
+              label: 'Best value',
+              tone: AppTone.brand,
+              icon: Icons.star_rounded,
+            ),
+            const SizedBox(height: AppSpacing.s12),
+          ],
+          Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isHighlighted
-                      ? Colors.white.withValues(alpha: 0.15)
-                      : AppColors.accentLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.bolt_rounded,
-                  color:
-                      isHighlighted ? Colors.white : AppColors.primary,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 14),
+              const AppIconTile(Icons.bolt_rounded),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${package.totalCredits} Credits',
-                      style: TextStyle(
-                        color:
-                            isHighlighted ? Colors.white : Colors.black87,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
+                    Text('${package.totalCredits} credits',
+                        style: AppText.subtitle),
                     if (package.bonusCredits > 0)
                       Text(
                         '+${package.bonusCredits} bonus',
-                        style: TextStyle(
-                          color: isHighlighted
-                              ? AppColors.accent
-                              : AppColors.primary,
-                          fontSize: 12,
+                        style: AppText.label.copyWith(
+                          color: AppColors.successText,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    Text(
-                      'AI search, resume tools & more',
-                      style: TextStyle(
-                        color: isHighlighted
-                            ? Colors.white60
-                            : AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
+                    Text('AI search, resume tools and more',
+                        style: AppText.caption),
                   ],
                 ),
               ),
+              const SizedBox(width: AppSpacing.s8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    '৳ ${package.finalPrice.toStringAsFixed(0)}',
-                    style: TextStyle(
-                      color:
-                          isHighlighted ? Colors.white : Colors.black87,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    height: 32,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isHighlighted
-                            ? AppColors.primary
-                            : AppColors.primaryDark,
-                        foregroundColor: Colors.white,
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 14),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        elevation: 0,
-                      ),
-                      onPressed: purchasing ? null : onBuy,
-                      child: purchasing
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text('Buy',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13)),
-                    ),
-                  ),
+                  Text(taka(package.finalPrice), style: AppText.subtitle),
+                  const SizedBox(height: AppSpacing.s4),
+                  _CompactBuyButton(purchasing: purchasing, onBuy: onBuy),
                 ],
               ),
             ],
           ),
-        ),
-        if (isHighlighted)
-          Positioned(
-            top: -11,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Best Value',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Small primary "Buy" button for list rows (40px tall, 48px hit area).
+class _CompactBuyButton extends StatelessWidget {
+  final bool purchasing;
+  final VoidCallback onBuy;
+  const _CompactBuyButton({required this.purchasing, required this.onBuy});
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: purchasing ? null : onBuy,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      child: purchasing
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: AppColors.surface),
+            )
+          : const Text('Buy'),
     );
   }
 }
 
 // ── Shared UI Widgets ─────────────────────────────────────────────────────────
 
+/// Pricing | Credits segmented control: `sunken` track, white thumb.
 class _MainToggle extends StatelessWidget {
   final bool isPricing;
   final VoidCallback onPricing;
@@ -719,26 +555,22 @@ class _MainToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: AppSpacing.screen,
       child: Container(
         height: 44,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.cardBorder),
+        padding: const EdgeInsets.all(AppSpacing.s4),
+        decoration: const BoxDecoration(
+          color: AppColors.sunken,
+          borderRadius: AppRadius.fullAll,
         ),
         child: Row(
           children: [
             Expanded(
                 child: _ToggleBtn(
-                    label: 'Pricing',
-                    active: isPricing,
-                    onTap: onPricing)),
+                    label: 'Pricing', active: isPricing, onTap: onPricing)),
             Expanded(
                 child: _ToggleBtn(
-                    label: 'Credits',
-                    active: !isPricing,
-                    onTap: onCredits)),
+                    label: 'Credits', active: !isPricing, onTap: onCredits)),
           ],
         ),
       ),
@@ -755,21 +587,27 @@ class _ToggleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? AppColors.primaryDark : Colors.transparent,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? Colors.white : AppColors.textMuted,
-            fontWeight:
-                active ? FontWeight.bold : FontWeight.normal,
-            fontSize: 13,
+    return Semantics(
+      selected: active,
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppMotion.base,
+          curve: AppMotion.enter,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? AppColors.surface : AppColors.sunken,
+            borderRadius: AppRadius.fullAll,
+            boxShadow: active ? AppShadows.card : null,
+          ),
+          child: Text(
+            label,
+            style: AppText.label.copyWith(
+              color: active ? AppColors.brand950 : AppColors.muted,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            ),
           ),
         ),
       ),
@@ -788,77 +626,42 @@ class _BillingCycleToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(cycles.length, (i) {
-        final active = selected == i;
-        return GestureDetector(
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: AppSpacing.s8,
+      runSpacing: AppSpacing.s8,
+      children: List.generate(
+        cycles.length,
+        (i) => FilterPill(
+          label: cycles[i],
+          selected: selected == i,
           onTap: () => onSelect(i),
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: active ? Colors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                  color: active
-                      ? AppColors.primary
-                      : AppColors.cardBorder),
-            ),
-            child: Text(
-              cycles[i],
-              style: TextStyle(
-                color: active
-                    ? AppColors.primaryDark
-                    : AppColors.textMuted,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        );
-      }),
+        ),
+      ),
     );
   }
 }
 
-class _PlansShimmer extends StatelessWidget {
+class _CardsSkeleton extends StatelessWidget {
+  final double height;
+  const _CardsSkeleton({required this.height});
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: List.generate(
-          3,
-          (i) => Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                height: 180,
-                decoration: BoxDecoration(
-                  color: AppColors.grey200,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              )),
+        3,
+        (i) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+          child: SkeletonBox(height: height, radius: AppRadius.lgAll),
+        ),
+      ),
     );
   }
 }
 
-class _CreditsShimmer extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: List.generate(
-          3,
-          (i) => Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                height: 80,
-                decoration: BoxDecoration(
-                  color: AppColors.grey200,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              )),
-    );
-  }
-}
-
+/// Inline error inside the scrolling tab (AppErrorState needs a bounded
+/// height, so this is its card-sized cousin).
 class _RetryCard extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
@@ -866,24 +669,23 @@ class _RetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.wifi_off_rounded,
-              size: 36, color: AppColors.grey400),
-          const SizedBox(height: 12),
-          Text(message,
-              textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 13, color: AppColors.black54)),
-          const SizedBox(height: 12),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          const AppIconTile(Icons.wifi_off_rounded,
+              color: AppColors.errorText, background: AppColors.errorSoft),
+          const SizedBox(height: AppSpacing.s12),
+          Text("Couldn't load this", style: AppText.subtitle),
+          const SizedBox(height: AppSpacing.s4),
+          Text(message, textAlign: TextAlign.center, style: AppText.label),
+          const SizedBox(height: AppSpacing.s8),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Try again'),
+          ),
         ],
       ),
     );
@@ -896,17 +698,9 @@ class _EmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Center(
-        child: Text(message,
-            style:
-                const TextStyle(fontSize: 14, color: AppColors.grey500)),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s24),
+      child: Center(child: Text(message, style: AppText.body)),
     );
   }
 }
@@ -926,39 +720,24 @@ class _PerJobPlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.grey200, width: 1.5),
-      ),
+    return AppCard(
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  plan.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.black87,
-                  ),
-                ),
+                Text(plan.name, style: AppText.subtitle),
                 const SizedBox(height: 2),
                 Text(
                   '${plan.jobLimit} job${plan.jobLimit == 1 ? '' : 's'} · ${plan.durationDays} days',
-                  style: const TextStyle(
-                      fontSize: 13, color: AppColors.textMuted),
+                  style: AppText.label.copyWith(color: AppColors.muted),
                 ),
                 if (plan.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.s4),
                   Text(
                     plan.description,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textMuted),
+                    style: AppText.caption,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -966,41 +745,13 @@ class _PerJobPlanCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.s12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '৳${plan.finalPrice.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryDark,
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 34,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                  ),
-                  onPressed: purchasing ? null : onBuy,
-                  child: purchasing
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text('Buy', style: TextStyle(fontSize: 13)),
-                ),
-              ),
+              Text(taka(plan.finalPrice), style: AppText.subtitle),
+              const SizedBox(height: AppSpacing.s4),
+              _CompactBuyButton(purchasing: purchasing, onBuy: onBuy),
             ],
           ),
         ],

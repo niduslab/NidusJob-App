@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/support/model/support_ticket_model.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_widgets.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class SupportView extends ConsumerStatefulWidget {
   const SupportView({super.key});
@@ -57,16 +61,12 @@ class _SupportViewState extends ConsumerState<SupportView> {
   Widget build(BuildContext context) {
     final state = ref.watch(supportTicketsProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Help & Support', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Help & support', showBell: false),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _newTicket,
-        backgroundColor: AppColors.primaryDark,
-        foregroundColor: Colors.white,
-        elevation: 3,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New Ticket',
-            style: TextStyle(fontWeight: FontWeight.w600)),
+        label: const Text('New ticket'),
       ),
       body: Column(
         children: [
@@ -82,59 +82,41 @@ class _SupportViewState extends ConsumerState<SupportView> {
   }
 
   Widget _buildBody(BackendPaginatedState<SupportTicketModel> state) {
-    if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+    if (state.isLoading) return const _TicketListSkeleton();
     if (state.error != null && state.items.isEmpty) {
-      return _Message(
-        icon: Icons.error_outline_rounded,
-        title: 'Could not load tickets',
-        subtitle: state.error!,
-        action: TextButton(
-          onPressed: () => ref.read(supportTicketsProvider.notifier).refresh(),
-          child: const Text('Retry'),
-        ),
+      return AppErrorState(
+        message: state.error!,
+        onRetry: () => ref.read(supportTicketsProvider.notifier).refresh(),
       );
     }
     if (state.items.isEmpty) {
       return state.filter == null
-          ? _Message(
+          ? AppEmptyState(
               icon: Icons.support_agent_rounded,
               title: 'Need help?',
-              subtitle: 'Create a ticket and our support team will get '
+              message: 'Create a ticket and our support team will get '
                   'back to you.',
-              action: TextButton(
-                onPressed: _newTicket,
-                child: const Text('Create a ticket'),
-              ),
+              actionLabel: 'Create a ticket',
+              onAction: _newTicket,
             )
-          : const _Message(
+          : const AppEmptyState(
               icon: Icons.inbox_outlined,
               title: 'No tickets here',
-              subtitle: 'No tickets with this status.',
+              message: 'No tickets with this status.',
             );
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: AppColors.brand950,
       onRefresh: () => ref.read(supportTicketsProvider.notifier).refresh(),
       child: ListView.builder(
         controller: _scrollCtrl,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+        padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s4,
+            AppSpacing.s16, 96 + MediaQuery.paddingOf(context).bottom),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
         itemBuilder: (ctx, i) {
-          if (i == state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.primary, strokeWidth: 2),
-              ),
-            );
-          }
+          if (i == state.items.length) return const _TicketCardSkeleton();
           final ticket = state.items[i];
           return _TicketCard(
             ticket: ticket,
@@ -158,32 +140,19 @@ class _StatusFilter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 60,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s8),
         itemCount: supportTicketStatuses.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.s8),
         itemBuilder: (_, i) {
           final s = supportTicketStatuses[i];
-          final isSelected = s.value == selected;
-          return ChoiceChip(
-            label: Text(s.label),
-            selected: isSelected,
-            onSelected: (_) => onSelected(s.value),
-            showCheckmark: false,
-            labelStyle: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : AppColors.grey600,
-            ),
-            selectedColor: AppColors.primaryDark,
-            backgroundColor: Colors.white,
-            side: BorderSide(
-              color: isSelected ? AppColors.primaryDark : AppColors.grey200,
-            ),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20)),
+          return FilterPill(
+            label: s.label,
+            selected: s.value == selected,
+            onTap: () => onSelected(s.value),
           );
         },
       ),
@@ -193,6 +162,8 @@ class _StatusFilter extends StatelessWidget {
 
 // ── Ticket card ──────────────────────────────────────────────────────────────
 
+/// One ticket. Unread: a `brand600` dot by the reference and the subject at
+/// `title` colour (no coloured border).
 class _TicketCard extends StatelessWidget {
   final SupportTicketModel ticket;
   final VoidCallback onTap;
@@ -201,132 +172,115 @@ class _TicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: ticket.unread
-                ? AppColors.primary.withValues(alpha: 0.5)
-                : AppColors.grey200,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SupportCategoryIcon(category: ticket.category),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        ticket.ref,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SupportCategoryIcon(category: ticket.category),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      ticket.ref,
+                      style: AppText.caption.copyWith(
+                        color: AppColors.brand700,
+                        fontWeight: FontWeight.w600,
                       ),
-                      if (ticket.unread) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
+                    ),
+                    if (ticket.unread) ...[
+                      const SizedBox(width: AppSpacing.s8),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: AppColors.brand600,
+                          shape: BoxShape.circle,
                         ),
-                      ],
-                      const Spacer(),
-                      SupportStatusBadge(
-                        status: ticket.status,
-                        label: ticket.statusDisplay,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    ticket.subject,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight:
-                          ticket.unread ? FontWeight.w800 : FontWeight.w600,
-                      color: AppColors.black87,
+                    const Spacer(),
+                    SupportStatusBadge(
+                      status: ticket.status,
+                      label: ticket.statusDisplay,
                     ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s4),
+                Text(
+                  ticket.subject,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.subtitle.copyWith(
+                    color: ticket.unread ? AppColors.title : AppColors.body,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    [
-                      ticket.categoryDisplay,
-                      if (ticket.replyCount > 0)
-                        '${ticket.replyCount} '
-                            '${ticket.replyCount == 1 ? 'reply' : 'replies'}',
-                      supportTimeAgo(ticket.lastActivity),
-                    ].where((s) => s.isNotEmpty).join(' · '),
-                    style: TextStyle(fontSize: 12, color: AppColors.grey500),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpacing.s4),
+                Text(
+                  [
+                    ticket.categoryDisplay,
+                    if (ticket.replyCount > 0)
+                      '${ticket.replyCount} '
+                          '${ticket.replyCount == 1 ? 'reply' : 'replies'}',
+                    supportTimeAgo(ticket.lastActivity),
+                  ].where((s) => s.isNotEmpty).join(' · '),
+                  style: AppText.caption,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Message extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? action;
-
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.action,
-  });
+class _TicketCardSkeleton extends StatelessWidget {
+  const _TicketCardSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: AppColors.grey300),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.black87,
-              ),
+    return const AppCard(
+      margin: EdgeInsets.only(bottom: AppSpacing.s12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonBox(width: 40, height: 40),
+          SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: 80, height: 12),
+                SizedBox(height: AppSpacing.s8),
+                SkeletonBox(height: 14),
+                SizedBox(height: AppSpacing.s8),
+                SkeletonBox(width: 160, height: 12),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.grey500),
-            ),
-            if (action != null) ...[const SizedBox(height: 8), action!],
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _TicketListSkeleton extends StatelessWidget {
+  const _TicketListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s4, AppSpacing.s16, 0),
+      itemCount: 4,
+      itemBuilder: (_, _) => const _TicketCardSkeleton(),
     );
   }
 }
@@ -394,37 +348,19 @@ class _NewTicketSheetState extends ConsumerState<_NewTicketSheet> {
 
   InputDecoration _decoration(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: AppColors.grey400, fontSize: 14),
         filled: true,
-        fillColor: const Color(0xFFF4F6F9),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.red.shade400, width: 1),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.red.shade400, width: 1.5),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
+        fillColor: AppColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16, vertical: AppSpacing.s12),
       );
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: AppSpacing.s8),
         child: Text(
           text,
-          style: const TextStyle(
-            fontSize: 13,
+          style: AppText.label.copyWith(
+            color: AppColors.title,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF3A4A5C),
           ),
         ),
       );
@@ -442,51 +378,46 @@ class _NewTicketSheetState extends ConsumerState<_NewTicketSheet> {
       expand: false,
       builder: (_, scrollCtrl) => Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          color: AppColors.surface,
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         ),
         child: Column(
           children: [
-            Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 4),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.grey300,
-                borderRadius: BorderRadius.circular(2),
-              ),
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.s12),
+              child: AppSheetHandle(),
             ),
             Expanded(
               child: SingleChildScrollView(
                 controller: scrollCtrl,
-                padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + bottomInset),
+                padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s16,
+                    AppSpacing.s24, AppSpacing.s24 + bottomInset),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'New Support Ticket',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0A1F24),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
+                      Text('New support ticket', style: AppText.headline),
+                      const SizedBox(height: AppSpacing.s24),
                       _label('Subject'),
                       TextFormField(
                         controller: _subjectCtrl,
                         textCapitalization: TextCapitalization.sentences,
+                        style: AppText.body.copyWith(color: AppColors.title),
                         decoration: _decoration('Brief summary of your issue'),
                         validator: _required,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.s16),
                       _label('Category'),
                       DropdownButtonFormField<String>(
                         initialValue: _category,
                         isExpanded: true,
                         decoration: _decoration('Select a category'),
+                        borderRadius: AppRadius.mdAll,
+                        dropdownColor: AppColors.surface,
+                        icon: const Icon(Icons.expand_more_rounded,
+                            color: AppColors.muted),
                         items: [
                           for (final c in supportTicketCategories)
                             DropdownMenuItem(
@@ -494,9 +425,16 @@ class _NewTicketSheetState extends ConsumerState<_NewTicketSheet> {
                               child: Row(
                                 children: [
                                   Icon(supportCategoryIcon(c.value),
-                                      size: 18, color: AppColors.grey600),
-                                  const SizedBox(width: 10),
-                                  Text(c.label),
+                                      size: 18, color: AppColors.muted),
+                                  const SizedBox(width: AppSpacing.s12),
+                                  Flexible(
+                                    child: Text(
+                                      c.label,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppText.body
+                                          .copyWith(color: AppColors.title),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -505,42 +443,34 @@ class _NewTicketSheetState extends ConsumerState<_NewTicketSheet> {
                         validator: (v) =>
                             v == null ? 'Please select a category' : null,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.s16),
                       _label('Description'),
                       TextFormField(
                         controller: _descCtrl,
                         minLines: 5,
                         maxLines: 10,
                         textCapitalization: TextCapitalization.sentences,
+                        style: AppText.body.copyWith(color: AppColors.title),
                         decoration:
                             _decoration('Describe your issue in detail…'),
                         validator: _required,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpacing.s16),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: OutlinedButton.icon(
                           onPressed: _isSubmitting ? null : _attach,
                           icon: const Icon(Icons.attach_file_rounded, size: 18),
                           label: const Text('Attach files'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.black87,
-                            side: BorderSide(color: AppColors.grey300),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        supportAttachHint,
-                        style: TextStyle(fontSize: 11, color: AppColors.grey500),
-                      ),
+                      const SizedBox(height: AppSpacing.s8),
+                      Text(supportAttachHint, style: AppText.caption),
                       if (_files.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.s8),
                         Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
+                          spacing: AppSpacing.s8,
+                          runSpacing: AppSpacing.s8,
                           children: [
                             for (final f in _files)
                               PickedFileChip(
@@ -553,59 +483,43 @@ class _NewTicketSheetState extends ConsumerState<_NewTicketSheet> {
                           ],
                         ),
                       ],
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpacing.s16),
                       Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF3),
-                          borderRadius: BorderRadius.circular(10),
+                        padding: const EdgeInsets.all(AppSpacing.s12),
+                        decoration: const BoxDecoration(
+                          color: AppColors.sunken,
+                          borderRadius: AppRadius.mdAll,
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.schedule_rounded,
-                                size: 16, color: AppColors.primaryDark),
-                            SizedBox(width: 8),
+                            const Icon(Icons.schedule_rounded,
+                                size: 18, color: AppColors.brand600),
+                            const SizedBox(width: AppSpacing.s8),
                             Expanded(
                               child: Text(
-                                'Once submitted, our support team typically '
-                                'replies within 24 hours.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.primaryDark,
-                                ),
+                                'Our support team usually replies within '
+                                '24 hours.',
+                                style: AppText.caption
+                                    .copyWith(color: AppColors.body),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.s24),
                       SizedBox(
                         height: 52,
-                        child: ElevatedButton(
-                          onPressed: _isSubmitting ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primaryDark,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor:
-                                AppColors.primaryDark.withValues(alpha: 0.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 0,
-                          ),
+                        child: FilledButton(
+                          onPressed: _isSubmitting ? () {} : _submit,
                           child: _isSubmitting
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2),
+                                      color: AppColors.surface,
+                                      strokeWidth: 2),
                                 )
-                              : const Text(
-                                  'Create Ticket',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600),
-                                ),
+                              : const Text('Create ticket'),
                         ),
                       ),
                     ],

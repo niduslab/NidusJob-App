@@ -4,16 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/referrals/model/referral_model.dart';
 import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/cashout_sheet.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/referral_extras.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:share_plus/share_plus.dart';
 
-const _teal = Color(0xFF004744);
 final _date = DateFormat('d MMM y');
 
 /// Refer & Earn (port of web /jobseeker/refer-earn).
@@ -41,37 +44,25 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
   Widget build(BuildContext context) {
     final async = ref.watch(referralDashboardProvider);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: const AppHeader(title: 'Refer & Earn', showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Failed to load your referral dashboard.',
-                style: TextStyle(color: AppColors.grey600),
-              ),
-              TextButton(
-                onPressed: () => ref.invalidate(referralDashboardProvider),
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
+        loading: () => const _DashboardSkeleton(),
+        error: (e, _) => AppErrorState(
+          message: "We couldn't load your referral dashboard. Check your "
+              'connection and try again.',
+          onRetry: () => ref.invalidate(referralDashboardProvider),
         ),
         data: (d) => RefreshIndicator(
-          color: AppColors.primary,
+          color: AppColors.brand950,
           onRefresh: () async => refreshReferralData(ref),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              32 + MediaQuery.viewPaddingOf(context).bottom,
+              AppSpacing.s16,
+              AppSpacing.s16,
+              AppSpacing.s16,
+              AppSpacing.s32 + MediaQuery.viewPaddingOf(context).bottom,
             ),
             children: _content(d),
           ),
@@ -85,6 +76,7 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
     if (!p.enabled) {
       return const [
         _Info(
+          icon: Icons.pause_circle_outline_rounded,
           title: 'Refer & Earn is paused',
           body:
               'The referral program is currently unavailable. Check back '
@@ -95,6 +87,7 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
     if (!d.canShare) {
       return const [
         _Info(
+          icon: Icons.lock_outline_rounded,
           title: 'Referral access is not enabled yet',
           body:
               "Your account doesn't have referral sharing enabled. Please "
@@ -104,11 +97,11 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
     }
     return [
       _Hero(program: p),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.s12),
       _InviteCard(d: d),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.s12),
       _StatsRow(d: d),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.s12),
       _WalletCard(
         d: d,
         onCashout: () async {
@@ -121,18 +114,18 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
           }
         },
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.s24),
       _Tabs(selected: _tab, onSelect: (i) => setState(() => _tab = i)),
-      const SizedBox(height: 8),
+      const SizedBox(height: AppSpacing.s12),
       switch (_tab) {
         0 => _ReferralsList(program: p),
         1 => const _EarningsList(),
         _ => const _CashoutsList(),
       },
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.s24),
       _HowItWorks(program: p),
       if (p.facebookPageUrl.isNotEmpty) ...[
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s12),
         FacebookPageShareCard(
           pageUrl: p.facebookPageUrl,
           shareCount: d.facebookShareCount,
@@ -144,52 +137,61 @@ class _ReferEarnViewState extends ConsumerState<ReferEarnView> {
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
 
+/// Flat `brand950` banner (no gradient): white text, amounts in `mint200`.
 class _Hero extends StatelessWidget {
   final ReferralProgram program;
   const _Hero({required this.program});
 
   @override
   Widget build(BuildContext context) {
+    final amount = AppText.label.copyWith(
+      color: AppColors.mint200,
+      fontWeight: FontWeight.w600,
+    );
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF003023), _teal, Color(0xFF0A655D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: const BoxDecoration(
+        color: AppColors.brand950,
+        borderRadius: AppRadius.lgAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Invite friends, earn money',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
+            style: AppText.title.copyWith(color: AppColors.surface),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Earn '),
+                TextSpan(text: taka(program.reward), style: amount),
+                const TextSpan(text: ' per job seeker · '),
+                TextSpan(text: taka(program.employerReward), style: amount),
+                const TextSpan(text: ' per employer · '),
+                TextSpan(text: taka(program.cSuiteReward), style: amount),
+                const TextSpan(text: ' per C-Suite executive.'),
+              ],
+            ),
+            style: AppText.label.copyWith(
+              color: AppColors.surface.withValues(alpha: 0.85),
+              fontWeight: FontWeight.w400,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Earn ${taka(program.reward)} per job seeker · '
-            '${taka(program.employerReward)} per employer · '
-            '${taka(program.cSuiteReward)} per C-Suite executive.',
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: Colors.white.withValues(alpha: 0.85),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Cash out to bKash or Nagad from ${taka(program.minCashout)}.',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFA8FBD3),
-            ),
+          const SizedBox(height: AppSpacing.s8),
+          Row(
+            children: [
+              const Icon(Icons.account_balance_wallet_outlined,
+                  size: 16, color: AppColors.mint200),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  'Cash out to bKash or Nagad from ${taka(program.minCashout)}.',
+                  style: amount,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -220,38 +222,29 @@ class _InviteCard extends ConsumerWidget {
             value: d.code,
             onCopy: () => _copy(context, d.code, 'Code'),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s8),
           _CopyRow(
             label: 'Link',
             value: d.link,
             onCopy: () => _copy(context, d.link, 'Link'),
           ),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
+          const SizedBox(height: AppSpacing.s12),
+          FilledButton.icon(
             onPressed: () => Share.share(
               'Join NidusJob — AI-powered job search. Sign up with my '
               'link: ${d.link}',
             ),
             icon: const Icon(Icons.share_rounded, size: 18),
             label: const Text('Share invite link'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _teal,
-              foregroundColor: Colors.white,
-              elevation: 0,
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s8),
           EqualGrid(
             perRow: 3,
             children: [
               ReferralActionTile(
                 icon: const FaIcon(FontAwesomeIcons.facebook),
                 label: 'Facebook',
-                color: const Color(0xFF1877F2),
+                color: kFacebookBlue,
                 onTap: () => shareOnFacebook(d.link),
               ),
               ReferralActionTile(
@@ -260,10 +253,8 @@ class _InviteCard extends ConsumerWidget {
                 onTap: () => _QrSheet.show(context, d.link),
               ),
               ReferralActionTile(
-                icon: const Icon(Icons.campaign_outlined),
+                icon: const Icon(Icons.rule_rounded),
                 label: 'Rules',
-                color: Colors.red.shade700,
-                background: Colors.red.shade50,
                 onTap: () => ReferralRulesSheet.show(context),
               ),
             ],
@@ -286,8 +277,7 @@ class _QrSheet extends ConsumerWidget {
         // Default sheet is capped at 9/16 of the screen — QR + button
         // overflowed on short phones. Let it size to content and scroll.
         isScrollControlled: true,
-        showDragHandle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         builder: (_) => _QrSheet(link: link),
       );
 
@@ -295,82 +285,67 @@ class _QrSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final qr = ref.watch(referralQrProvider);
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Your QR code',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Show it to a friend — they scan it with their phone camera '
-            'to open your invite link. Or share the image in any chat or '
-            'post. Anyone who signs up through it counts as your referral.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.grey500),
-          ),
-          const SizedBox(height: 16),
-          qr.when(
-            loading: () => const SizedBox(
-              height: 220,
-              child: Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.primary,
-                ),
-              ),
+      child: AppSheet(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Your QR code',
+                textAlign: TextAlign.center, style: AppText.title),
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              'Show it to a friend — they scan it with their phone camera '
+              'to open your invite link. Or share the image in any chat or '
+              'post. Anyone who signs up through it counts as your referral.',
+              textAlign: TextAlign.center,
+              style: AppText.caption,
             ),
-            error: (_, _) => SizedBox(
-              height: 120,
-              child: Center(
-                child: Text(
-                  "Couldn't load the QR code.",
-                  style: TextStyle(color: AppColors.grey600),
-                ),
+            const SizedBox(height: AppSpacing.s16),
+            qr.when(
+              loading: () => const Center(
+                child: SkeletonBox(
+                    width: 240, height: 240, radius: AppRadius.mdAll),
               ),
-            ),
-            data: (bytes) => Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.grey200),
-                  ),
-                  child: Image.memory(bytes, width: 220, height: 220),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: () => Share.shareXFiles([
-                    XFile.fromData(
-                      bytes,
-                      mimeType: 'image/png',
-                      name: 'nidusjob-referral-qr.png',
-                    ),
-                  ], text: 'Scan to join NidusJob: $link'),
-                  icon: const Icon(Icons.share_rounded, size: 18),
-                  label: const Text('Share or save QR'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _teal,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+              error: (_, _) => SizedBox(
+                height: 120,
+                child: Center(
+                  child: Text(
+                    "Couldn't load the QR code.",
+                    style: AppText.body,
                   ),
                 ),
-              ],
+              ),
+              data: (bytes) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.s12),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppRadius.mdAll,
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Image.memory(bytes, width: 220, height: 220),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s16),
+                  FilledButton.icon(
+                    onPressed: () => Share.shareXFiles([
+                      XFile.fromData(
+                        bytes,
+                        mimeType: 'image/png',
+                        name: 'nidusjob-referral-qr.png',
+                      ),
+                    ], text: 'Scan to join NidusJob: $link'),
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: const Text('Share or save QR'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -389,32 +364,33 @@ class _CopyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F6F9),
-        borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.only(left: AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
-          SizedBox(
-            width: 40,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, color: AppColors.grey500),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s12),
+            child: Text(label, maxLines: 1, style: AppText.caption),
           ),
           Expanded(
             child: Text(
               value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              style: AppText.body.copyWith(
+                color: AppColors.title,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           IconButton(
             tooltip: 'Copy',
             onPressed: onCopy,
-            icon: const Icon(Icons.copy_rounded, size: 18, color: _teal),
+            icon: const Icon(Icons.copy_rounded,
+                size: 18, color: AppColors.brand950),
           ),
         ],
       ),
@@ -431,42 +407,22 @@ class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 2×2 so labels never squeeze; icon + number + label on one line.
-    Widget tile(String label, int value, IconData icon, Color color) =>
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.grey200),
-          ),
+    Widget tile(String label, int value, IconData icon) => AppCard(
+          padding: const EdgeInsets.all(AppSpacing.s12),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 18, color: color),
-              ),
-              const SizedBox(width: 10),
+              AppIconTile(icon, size: 36),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$value',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: color,
-                      ),
-                    ),
+                    Text('$value', style: AppText.title),
                     Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                      style: AppText.caption,
                     ),
                   ],
                 ),
@@ -476,43 +432,25 @@ class _StatsRow extends StatelessWidget {
         );
     final p = d.program;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         EqualGrid(
           perRow: 2,
           children: [
-            tile(
-              'Invited',
-              d.total,
-              Icons.group_add_outlined,
-              AppColors.black87,
-            ),
-            tile(
-              'Pending',
-              d.pending,
-              Icons.hourglass_top_rounded,
-              const Color(0xFFB45309),
-            ),
-            tile(
-              'Verified',
-              d.verified,
-              Icons.verified_outlined,
-              const Color(0xFF15803D),
-            ),
-            tile(
-              'Rejected',
-              d.rejected,
-              Icons.block_rounded,
-              Colors.red.shade600,
-            ),
+            tile('Invited', d.total, Icons.group_add_outlined),
+            tile('Pending', d.pending, Icons.hourglass_top_rounded),
+            tile('Verified', d.verified, Icons.verified_outlined),
+            tile('Rejected', d.rejected, Icons.block_rounded),
           ],
         ),
         if (p.weeklyCapEnabled && p.weeklyCap > 0)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(
+                top: AppSpacing.s8, left: AppSpacing.s4),
             child: Text(
               '${d.verifiedThisWeek} of ${p.weeklyCap} rewards verified this '
               'week (weekly limit).',
-              style: TextStyle(fontSize: 11, color: AppColors.grey500),
+              style: AppText.caption,
             ),
           ),
       ],
@@ -536,17 +474,10 @@ class _WalletCard extends StatelessWidget {
         children: [
           Text(
             taka(d.balance),
-            style: const TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w900,
-              color: _teal,
-            ),
+            style: AppText.display.copyWith(color: AppColors.brand950),
           ),
-          Text(
-            'Available balance',
-            style: TextStyle(fontSize: 12, color: AppColors.grey500),
-          ),
-          const SizedBox(height: 12),
+          Text('Available balance', style: AppText.caption),
+          const SizedBox(height: AppSpacing.s12),
           EqualGrid(
             perRow: 2,
             children: [
@@ -555,78 +486,54 @@ class _WalletCard extends StatelessWidget {
                 ('Paid out', d.lifetimePaidOut),
               ])
                 Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF4F6F9),
-                    borderRadius: BorderRadius.circular(10),
+                  padding: const EdgeInsets.all(AppSpacing.s12),
+                  decoration: const BoxDecoration(
+                    color: AppColors.sunken,
+                    borderRadius: AppRadius.mdAll,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.grey500,
-                        ),
-                      ),
+                      Text(label, style: AppText.caption),
                       const SizedBox(height: 2),
-                      Text(
-                        taka(value),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                      Text(taka(value), style: AppText.subtitle),
                     ],
                   ),
                 ),
             ],
           ),
           if (!d.canCashout && !d.hasPendingCashout && min > 0) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: AppRadius.fullAll,
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 6,
-                color: AppColors.primary,
-                backgroundColor: AppColors.grey100,
+                color: AppColors.brand600,
+                backgroundColor: AppColors.sunken,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.s4),
             Text(
               '${taka((min - d.balance).clamp(0, double.infinity))} more to '
               'reach the ${taka(min)} minimum.',
-              style: TextStyle(fontSize: 11, color: AppColors.grey500),
+              style: AppText.caption,
             ),
           ],
           if (d.hasPendingCashout) ...[
-            const SizedBox(height: 10),
-            Text(
-              'You have a cashout in progress.',
-              style: TextStyle(fontSize: 12, color: Colors.orange.shade800),
+            const SizedBox(height: AppSpacing.s12),
+            const AppStatusChip(
+              label: 'You have a cashout in progress',
+              tone: AppTone.warning,
+              icon: Icons.schedule_rounded,
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: d.canCashout ? onCashout : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: AppColors.grey200,
-                elevation: 0,
-                minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'Request cashout',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              child: const Text('Request cashout'),
             ),
           ),
         ],
@@ -637,6 +544,7 @@ class _WalletCard extends StatelessWidget {
 
 // ── History tabs ─────────────────────────────────────────────────────────────
 
+/// Full-width segmented control — three equal parts, no wrapping.
 class _Tabs extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onSelect;
@@ -645,44 +553,43 @@ class _Tabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const labels = ['Referrals', 'Earnings', 'Cashouts'];
-    // Full-width segmented control — three equal parts, no wrapping.
     return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE9EEF2),
-        borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.all(AppSpacing.s4),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
           for (final (i, l) in labels.indexed)
             Expanded(
-              child: GestureDetector(
-                onTap: () => onSelect(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: selected == i ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: selected == i
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Center(
+              child: Semantics(
+                button: true,
+                selected: selected == i,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onSelect(i),
+                  child: AnimatedContainer(
+                    duration: AppMotion.base,
+                    curve: AppMotion.enter,
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected == i
+                          ? AppColors.surface
+                          : Colors.transparent,
+                      borderRadius: AppRadius.smAll,
+                      boxShadow: selected == i ? AppShadows.card : null,
+                    ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
                         l,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: selected == i ? _teal : AppColors.grey600,
+                        style: AppText.label.copyWith(
+                          color: selected == i
+                              ? AppColors.title
+                              : AppColors.muted,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -713,23 +620,21 @@ class _PagedList<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.isLoading) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AppColors.primary,
-          ),
-        ),
+      return const Column(
+        children: [_RowSkeleton(), _RowSkeleton(), _RowSkeleton()],
       );
     }
     if (state.items.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.s24, horizontal: AppSpacing.s16),
         child: Text(
           state.error ?? empty,
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.grey500),
+          style: AppText.label.copyWith(
+            color: state.error != null ? AppColors.errorText : AppColors.muted,
+            fontWeight: FontWeight.w400,
+          ),
         ),
       );
     }
@@ -764,28 +669,26 @@ class _ReferralsList extends ConsumerWidget {
       orElse: () => filters.first,
     );
     // One tab row only — status filter lives in a small dropdown, not a
-    // second chip row (two stacked tab rows confused users).
+    // second chip row (two stacked tab rows confused users). The trigger
+    // is the shared FilterPill so it reads as a filter.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text(
-              'People you invited',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600,
+            Expanded(
+              child: Text(
+                'People you invited',
+                style: AppText.label.copyWith(
+                  color: AppColors.title,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const Spacer(),
             PopupMenuButton<String?>(
               initialValue: state.filter,
               tooltip: 'Filter by status',
               position: PopupMenuPosition.under,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
               onSelected: (v) =>
                   ref.read(myReferralsProvider.notifier).setFilter(v),
               itemBuilder: (_) => [
@@ -794,58 +697,29 @@ class _ReferralsList extends ConsumerWidget {
                     value: value,
                     child: Row(
                       children: [
-                        Expanded(child: Text(label)),
+                        Expanded(child: Text(label, style: AppText.body)),
                         if (state.filter == value)
                           const Icon(
                             Icons.check_rounded,
                             size: 18,
-                            color: _teal,
+                            color: AppColors.brand950,
                           ),
                       ],
                     ),
                   ),
               ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: state.filter == null ? AppColors.grey200 : _teal,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.filter_list_rounded,
-                      size: 16,
-                      color: _teal,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      current.$2,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _teal,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_drop_down_rounded,
-                      size: 18,
-                      color: _teal,
-                    ),
-                  ],
+              child: IgnorePointer(
+                child: FilterPill(
+                  label: current.$2,
+                  icon: Icons.filter_list_rounded,
+                  selected: state.filter != null,
+                  onTap: () {},
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.s12),
         _referralItems(ref, state),
       ],
     );
@@ -859,14 +733,14 @@ class _ReferralsList extends ConsumerWidget {
       state: state,
       onMore: () => ref.read(myReferralsProvider.notifier).loadMore(),
       empty: state.filter == null
-          ? 'No one has joined through your link yet. Share it to get started!'
+          ? 'No one has joined through your link yet. Share it to get started.'
           : 'No referrals with this status.',
       itemBuilder: (r) {
-        final (Color fg, Color bg) = switch (r.status) {
-          'verified' => (const Color(0xFF15803D), const Color(0xFFDCFCE7)),
-          'eligible' => (const Color(0xFF1D4ED8), const Color(0xFFDBEAFE)),
-          'rejected' || 'revoked' => (Colors.red.shade700, Colors.red.shade50),
-          _ => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
+        final tone = switch (r.status) {
+          'verified' => AppTone.success,
+          'eligible' => AppTone.brand,
+          'rejected' || 'revoked' => AppTone.error,
+          _ => AppTone.warning,
         };
         final hint = r.hint(program);
         return _Row(
@@ -884,16 +758,15 @@ class _ReferralsList extends ConsumerWidget {
           trailing: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _Pill(r.status[0].toUpperCase() + r.status.substring(1), fg, bg),
+              AppStatusChip(label: _cap(r.status), tone: tone),
               if (r.status == 'verified' && r.reward != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: AppSpacing.s4),
                   child: Text(
                     '+${taka(r.reward!)}',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF15803D),
+                    style: AppText.label.copyWith(
+                      color: AppColors.successText,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -926,10 +799,9 @@ class _EarningsList extends ConsumerWidget {
           ].join(' · '),
           trailing: Text(
             '${credit ? '+' : '−'}${taka(t.amount.abs())}',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: credit ? const Color(0xFF15803D) : Colors.red.shade600,
+            style: AppText.label.copyWith(
+              color: credit ? AppColors.successText : AppColors.errorText,
+              fontWeight: FontWeight.w600,
             ),
           ),
         );
@@ -946,6 +818,8 @@ class _CashoutsList extends ConsumerWidget {
     WidgetRef ref,
     CashoutRequest c,
   ) async {
+    // Own dialog (not confirmDestructive): its "Cancel" button would sit
+    // next to "Yes, cancel it" and read backwards.
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -958,14 +832,13 @@ class _CashoutsList extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(foregroundColor: AppColors.title),
             child: const Text('Keep request'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Yes, cancel it',
-              style: TextStyle(color: Colors.red.shade600),
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+            child: const Text('Yes, cancel it'),
           ),
         ],
       ),
@@ -986,11 +859,12 @@ class _CashoutsList extends ConsumerWidget {
       onMore: () => ref.read(cashoutsProvider.notifier).loadMore(),
       empty: 'No cashout requests yet — your first one will show up here.',
       itemBuilder: (c) {
-        final (Color fg, Color bg) = switch (c.status) {
-          'paid' => (const Color(0xFF15803D), const Color(0xFFDCFCE7)),
-          'rejected' => (Colors.red.shade700, Colors.red.shade50),
-          'cancelled' => (AppColors.grey600, AppColors.grey100),
-          _ => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
+        final tone = switch (c.status) {
+          'paid' => AppTone.success,
+          'rejected' => AppTone.error,
+          'cancelled' => AppTone.neutral,
+          'processing' || 'approved' => AppTone.brand,
+          _ => AppTone.warning,
         };
         return _Row(
           title: '${taka(c.amount)} · ${payoutMethodLabel(c.method)}',
@@ -1006,13 +880,15 @@ class _CashoutsList extends ConsumerWidget {
           trailing: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _Pill(c.status[0].toUpperCase() + c.status.substring(1), fg, bg),
+              AppStatusChip(label: _cap(c.status), tone: tone),
               if (c.status == 'pending')
                 TextButton(
                   onPressed: () => _cancel(context, ref, c),
                   style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: Colors.red.shade600,
+                    foregroundColor: AppColors.errorText,
+                    minimumSize: const Size(44, 40),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
                   ),
                   child: const Text('Cancel'),
                 ),
@@ -1023,6 +899,9 @@ class _CashoutsList extends ConsumerWidget {
     );
   }
 }
+
+String _cap(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1).replaceAll('_', ' ')}';
 
 // ── How it works / Facebook ──────────────────────────────────────────────────
 
@@ -1059,66 +938,47 @@ class _HowItWorks extends StatelessWidget {
         children: [
           for (final (i, s) in steps.indexed)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: _teal,
-                    child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
+                  _StepNumber(i + 1),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           s.$1,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                          style: AppText.label.copyWith(
+                            color: AppColors.title,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Text(
-                          s.$2,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.grey600,
-                          ),
-                        ),
+                        Text(s.$2, style: AppText.caption),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-          const Divider(height: 20),
+          const Divider(height: AppSpacing.s24),
           for (final r in rules)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 14,
-                    color: AppColors.grey500,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      r,
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.info_outline_rounded,
+                      size: 15,
+                      color: AppColors.muted,
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.s8),
+                  Expanded(child: Text(r, style: AppText.caption)),
                 ],
               ),
             ),
@@ -1128,8 +988,31 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
+/// Small numbered circle for step lists: `brand950` with white number.
+class _StepNumber extends StatelessWidget {
+  final int n;
+  const _StepNumber(this.n);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 22,
+        height: 22,
+        margin: const EdgeInsets.only(top: 1),
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.brand950,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          '$n',
+          style: AppText.micro.copyWith(color: AppColors.surface),
+        ),
+      );
+}
+
 // ── Small shared widgets ─────────────────────────────────────────────────────
 
+/// One history row (referral, earning, cashout): a design-system card.
 class _Row extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -1147,14 +1030,9 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s8),
+      padding: const EdgeInsets.all(AppSpacing.s12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1166,30 +1044,26 @@ class _Row extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                  style: AppText.body.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
-                ),
+                Text(subtitle, style: AppText.caption),
                 if (hint != null) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.s4),
                   Text(
                     hint!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: hintRed ? Colors.red.shade600 : AppColors.grey600,
+                    style: AppText.caption.copyWith(
+                      color: hintRed ? AppColors.errorText : AppColors.body,
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.s8),
           trailing,
         ],
       ),
@@ -1197,38 +1071,61 @@ class _Row extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  final String text;
-  final Color fg;
-  final Color bg;
-  const _Pill(this.text, this.fg, this.bg);
+class _RowSkeleton extends StatelessWidget {
+  const _RowSkeleton();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: bg,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
-    ),
-  );
+  Widget build(BuildContext context) => const AppCard(
+        margin: EdgeInsets.only(bottom: AppSpacing.s8),
+        padding: EdgeInsets.all(AppSpacing.s12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 150, height: 14),
+                  SizedBox(height: AppSpacing.s8),
+                  SkeletonBox(width: 110, height: 12),
+                ],
+              ),
+            ),
+            SkeletonBox(width: 64, height: 20),
+          ],
+        ),
+      );
 }
 
+/// Program paused / not enabled: one calm card with an icon.
 class _Info extends StatelessWidget {
+  final IconData icon;
   final String title;
   final String body;
-  const _Info({required this.title, required this.body});
+  const _Info({required this.icon, required this.title, required this.body});
 
   @override
-  Widget build(BuildContext context) => _Card(
-    title: title,
-    child: Text(body, style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-  );
+  Widget build(BuildContext context) => AppCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppIconTile(icon),
+            const SizedBox(width: AppSpacing.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppText.subtitle),
+                  const SizedBox(height: AppSpacing.s4),
+                  Text(body, style: AppText.body),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
+/// Section card: `AppCard` with a `title` heading.
 class _Card extends StatelessWidget {
   final String title;
   final Widget child;
@@ -1236,24 +1133,54 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
+          Text(title, style: AppText.title),
+          const SizedBox(height: AppSpacing.s12),
           child,
         ],
       ),
+    );
+  }
+}
+
+/// Placeholder shaped like the dashboard while it loads.
+class _DashboardSkeleton extends StatelessWidget {
+  const _DashboardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: const [
+        SkeletonBox(height: 120, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 110, height: 18),
+              SizedBox(height: AppSpacing.s16),
+              SkeletonBox(height: 44, radius: AppRadius.mdAll),
+              SizedBox(height: AppSpacing.s8),
+              SkeletonBox(height: 44, radius: AppRadius.mdAll),
+              SizedBox(height: AppSpacing.s12),
+              SkeletonBox(height: 48, radius: AppRadius.mdAll),
+            ],
+          ),
+        ),
+        SizedBox(height: AppSpacing.s12),
+        Row(
+          children: [
+            Expanded(child: SkeletonBox(height: 64, radius: AppRadius.lgAll)),
+            SizedBox(width: AppSpacing.s8),
+            Expanded(child: SkeletonBox(height: 64, radius: AppRadius.lgAll)),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/checkout_mixin.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 enum CheckoutMode { subscription, credits }
 
@@ -180,7 +185,7 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Downgrade Scheduled'),
+            title: const Text('Downgrade scheduled'),
             content: Text(d.effectiveDate != null
                 ? '${d.message}\n\nEffective ${_fmtDate(d.effectiveDate!)}.'
                 : d.message),
@@ -201,32 +206,32 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   Widget build(BuildContext context) {
     final busy = checkoutBusy || _scheduling;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: const AppHeader(title: 'Checkout', showBell: false),
       body: _args.mode == CheckoutMode.subscription && _previewLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
+          ? const _CheckoutSkeleton()
           : SafeArea(
               child: Column(
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
+                          AppSpacing.s16, AppSpacing.s16, AppSpacing.s24),
                       children: [
                         if (_previewError != null) ...[
                           _PreviewErrorCard(
                               message: _previewError!, onRetry: _loadPreview),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.s12),
                         ],
                         _summaryCard(),
                         if (!_isDowngrade) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.s12),
                           _couponCard(),
                         ],
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.s12),
                         _priceCard(),
                         if (!_isDowngrade) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.s8),
                           _termsRow(),
                         ],
                       ],
@@ -249,47 +254,37 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
           ? _preview!.message
           : _plan.description;
     } else {
-      title = '${_pkg.totalCredits} Credits';
+      title = '${_pkg.totalCredits} credits';
       subtitle = _pkg.bonusCredits > 0
           ? '${_pkg.credits} + ${_pkg.bonusCredits} bonus credits'
           : 'One-time credit package';
     }
 
-    return _card(
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  _args.mode == CheckoutMode.subscription
-                      ? Icons.workspace_premium_outlined
-                      : Icons.auto_awesome_outlined,
-                  size: 20,
-                  color: AppColors.primary,
-                ),
+              AppIconTile(
+                _args.mode == CheckoutMode.subscription
+                    ? Icons.workspace_premium_outlined
+                    : Icons.auto_awesome_outlined,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.black87)),
+                    Text(title, style: AppText.subtitle),
                     if (_isDowngrade)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: _badge('Downgrade', Colors.orange),
+                      const Padding(
+                        padding: EdgeInsets.only(top: AppSpacing.s4),
+                        child: AppStatusChip(
+                          label: 'Downgrade',
+                          tone: AppTone.warning,
+                          icon: Icons.trending_down_rounded,
+                        ),
                       ),
                   ],
                 ),
@@ -297,9 +292,8 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
             ],
           ),
           if (subtitle.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(subtitle,
-                style: TextStyle(fontSize: 13, color: AppColors.grey600)),
+            const SizedBox(height: AppSpacing.s12),
+            Text(subtitle, style: AppText.body),
           ],
         ],
       ),
@@ -309,29 +303,26 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   // ── Coupon ─────────────────────────────────────────────────────────────────
   Widget _couponCard() {
     final applied = _coupon != null;
-    return _card(
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Have a coupon?',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.black87)),
-          const SizedBox(height: 10),
+          Text('Have a coupon?', style: AppText.subtitle),
+          const SizedBox(height: AppSpacing.s12),
           if (applied)
             Row(
               children: [
-                const Icon(Icons.check_circle,
-                    size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
+                const Icon(Icons.check_circle_rounded,
+                    size: 20, color: AppColors.success),
+                const SizedBox(width: AppSpacing.s8),
                 Expanded(
                   child: Text(
-                    'Applied${_coupon!.discountAmount > 0 ? ' — you save ৳${_coupon!.discountAmount.toStringAsFixed(0)}' : ''}',
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary),
+                    '${_coupon!.couponCode.isNotEmpty ? _coupon!.couponCode : 'Coupon'} applied'
+                    '${_coupon!.discountAmount > 0 ? ' — you save ${taka(_coupon!.discountAmount)}' : ''}',
+                    style: AppText.label.copyWith(
+                      color: AppColors.successText,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -340,38 +331,38 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
             )
           else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextField(
                     controller: _couponCtrl,
                     textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _applyCoupon(),
                     decoration: InputDecoration(
                       hintText: 'Enter code',
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8)),
+                          horizontal: AppSpacing.s12, vertical: 14),
                       errorText: _couponError,
+                      errorMaxLines: 2,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
+                const SizedBox(width: AppSpacing.s8),
+                OutlinedButton(
                   onPressed: _applyingCoupon ? null : _applyCoupon,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(80, 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
                   ),
                   child: _applyingCoupon
                       ? const SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
+                              strokeWidth: 2, color: AppColors.brand950))
                       : const Text('Apply'),
                 ),
               ],
@@ -384,38 +375,36 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   // ── Price breakdown ──────────────────────────────────────────────────────
   Widget _priceCard() {
     final proration = _preview?.prorationCredit ?? 0;
-    return _card(
+    return AppCard(
       child: Column(
         children: [
-          _priceRow('Price', '৳${_listPrice.toStringAsFixed(0)}'),
+          _priceRow('Price', taka(_listPrice)),
           if (_coupon != null && _coupon!.discountAmount > 0) ...[
-            const SizedBox(height: 8),
-            _priceRow('Coupon discount',
-                '- ৳${_coupon!.discountAmount.toStringAsFixed(0)}',
-                valueColor: AppColors.primary),
+            const SizedBox(height: AppSpacing.s8),
+            _priceRow('Coupon discount', '− ${taka(_coupon!.discountAmount)}',
+                saving: true),
           ],
           if (proration > 0) ...[
-            const SizedBox(height: 8),
-            _priceRow(
-                'Proration credit', '- ৳${proration.toStringAsFixed(0)}',
-                valueColor: AppColors.primary),
+            const SizedBox(height: AppSpacing.s8),
+            _priceRow('Proration credit', '− ${taka(proration)}',
+                saving: true),
           ],
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.s12),
             child: Divider(height: 1),
           ),
           _priceRow(
             _isDowngrade ? 'Due now' : 'Total',
-            _isDowngrade ? '৳0' : '৳${_payable.toStringAsFixed(0)}',
-            bold: true,
+            _isDowngrade ? taka(0) : taka(_payable),
+            total: true,
           ),
           if (_isDowngrade && _preview?.currentEndDate != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s8),
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 'Takes effect ${_fmtDate(_preview!.currentEndDate!)} (end of current period). No refund.',
-                style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                style: AppText.caption,
               ),
             ),
           ],
@@ -425,44 +414,47 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   }
 
   Widget _priceRow(String label, String value,
-      {bool bold = false, Color? valueColor}) {
+      {bool total = false, bool saving = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: bold ? 15 : 13,
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-                color: bold ? AppColors.black87 : AppColors.grey600)),
-        Text(value,
-            style: TextStyle(
-                fontSize: bold ? 17 : 13,
-                fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-                color: valueColor ?? AppColors.black87)),
+        Text(label, style: total ? AppText.subtitle : AppText.label),
+        Text(
+          value,
+          style: total
+              ? AppText.title
+              : AppText.label.copyWith(
+                  color: saving ? AppColors.successText : AppColors.title,
+                  fontWeight: FontWeight.w600,
+                ),
+        ),
       ],
     );
   }
 
   // ── Terms ──────────────────────────────────────────────────────────────────
   Widget _termsRow() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Checkbox(
-          value: _agreedTerms,
-          activeColor: AppColors.primary,
-          onChanged: (v) => setState(() => _agreedTerms = v ?? false),
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              'I agree to the Terms of Service, Privacy Policy and Refund Policy.',
-              style: TextStyle(fontSize: 12, color: AppColors.grey600),
+    return InkWell(
+      borderRadius: AppRadius.mdAll,
+      onTap: () => setState(() => _agreedTerms = !_agreedTerms),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Checkbox(
+            value: _agreedTerms,
+            onChanged: (v) => setState(() => _agreedTerms = v ?? false),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14, right: AppSpacing.s8),
+              child: Text(
+                'I agree to the Terms of Service, Privacy Policy and Refund Policy.',
+                style: AppText.caption.copyWith(color: AppColors.body),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -470,77 +462,34 @@ class _CheckoutViewState extends ConsumerState<CheckoutView>
   Widget _bottomBar(bool busy) {
     final canPay = _isDowngrade || _agreedTerms;
     final label = _isDowngrade
-        ? 'Schedule Downgrade'
+        ? 'Schedule downgrade'
         : _payable <= 0
             ? 'Confirm'
-            : 'Pay ৳${_payable.toStringAsFixed(0)}';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
+            : 'Pay ${taka(_payable)}';
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: ElevatedButton(
-          onPressed: (busy || !canPay) ? null : _onConfirm,
-          style: ElevatedButton.styleFrom(
-            backgroundColor:
-                _isDowngrade ? Colors.orange.shade700 : AppColors.primary,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: AppColors.grey300,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s16),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: (busy || !canPay) ? null : _onConfirm,
+            child: busy
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5, color: AppColors.surface))
+                : Text(label),
           ),
-          child: busy
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white))
-              : Text(label,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.bold)),
         ),
       ),
     );
   }
-
-  // ── Helpers ──────────────────────────────────────────────────────────────
-  Widget _card({required Widget child}) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: child,
-      );
-
-  Widget _badge(String text, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-      );
 }
 
 class _PreviewErrorCard extends StatelessWidget {
@@ -551,32 +500,58 @@ class _PreviewErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.errorSurface,
-        borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s12, AppSpacing.s8, AppSpacing.s4, AppSpacing.s8),
+      decoration: const BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 18, color: AppColors.error),
-          const SizedBox(width: 10),
+          const Icon(Icons.error_outline_rounded,
+              size: 20, color: AppColors.errorText),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
             child: Text(
-              'Could not load pricing preview. $message',
-              style: const TextStyle(fontSize: 12, color: AppColors.error),
+              "Couldn't load the price preview. $message",
+              style: AppText.caption.copyWith(color: AppColors.errorText),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('Retry')),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
+            child: const Text('Try again'),
+          ),
         ],
       ),
     );
   }
 }
 
+class _CheckoutSkeleton extends StatelessWidget {
+  const _CheckoutSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: const [
+        SkeletonBox(height: 120, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(height: 104, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s12),
+        SkeletonBox(height: 120, radius: AppRadius.lgAll),
+      ],
+    );
+  }
+}
+
+/// "8 Nov 2026".
 String _fmtDate(DateTime dt) {
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
-  return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+  return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }

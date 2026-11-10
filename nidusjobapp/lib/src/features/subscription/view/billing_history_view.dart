@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/subscription_model.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class BillingHistoryView extends ConsumerStatefulWidget {
   static const routePath = '/settings/billing';
@@ -26,25 +31,20 @@ class _BillingHistoryViewState extends ConsumerState<BillingHistoryView> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(billingHistoryProvider);
+    void retry() => ref.read(billingHistoryProvider.notifier).refresh();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Billing History', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Billing history', showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (err, _) => _ErrorBody(
-          message: err.toString(),
-          onRetry: () =>
-              ref.read(billingHistoryProvider.notifier).refresh(),
-        ),
+        loading: () => const _BillingSkeleton(),
+        error: (err, _) => AppErrorState(message: err.toString(), onRetry: retry),
         data: (model) {
           if (model == null) {
-            return _ErrorBody(
-              message: 'Could not load billing history.',
-              onRetry: () =>
-                  ref.read(billingHistoryProvider.notifier).refresh(),
+            return AppErrorState(
+              message: "We couldn't load your billing history. Check your "
+                  'connection and try again.',
+              onRetry: retry,
             );
           }
           return _buildContent(model);
@@ -54,61 +54,78 @@ class _BillingHistoryViewState extends ConsumerState<BillingHistoryView> {
   }
 
   Widget _buildContent(BillingHistoryModel model) {
+    if (model.payments.isEmpty && model.transactions.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: 'No payments yet',
+        message: 'Your receipts and plan changes will show up here.',
+      );
+    }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
       children: [
         // ── Payment Records ──────────────────────────────────────────────
-        _SectionLabel('Payment Records'),
+        const _SectionLabel('Payments'),
         if (model.payments.isEmpty)
-          _EmptyCard(message: 'No payment records found.')
+          const _EmptyCard(message: 'No payments yet.')
         else
           _Card(
-            children: model.payments
-                .asMap()
-                .entries
-                .map((entry) {
-                  final i = entry.key;
-                  final payment = entry.value;
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (i != 0) const Divider(height: 1, indent: 16),
-                      _PaymentTile(payment: payment),
-                    ],
-                  );
-                })
-                .toList(),
+            children: [
+              for (final (i, payment) in model.payments.indexed) ...[
+                if (i != 0) const Divider(height: 1, indent: _kRowIndent),
+                _PaymentTile(payment: payment),
+              ],
+            ],
           ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.s24),
 
         // ── Subscription Activity ─────────────────────────────────────────
-        _SectionLabel('Plan Activity'),
+        const _SectionLabel('Plan activity'),
         if (model.transactions.isEmpty)
-          _EmptyCard(message: 'No subscription activity yet.')
+          const _EmptyCard(message: 'No plan changes yet.')
         else
           _Card(
-            children: model.transactions
-                .asMap()
-                .entries
-                .map((entry) {
-                  final i = entry.key;
-                  final tx = entry.value;
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (i != 0) const Divider(height: 1, indent: 16),
-                      _TransactionTile(tx: tx),
-                    ],
-                  );
-                })
-                .toList(),
+            children: [
+              for (final (i, tx) in model.transactions.indexed) ...[
+                if (i != 0) const Divider(height: 1, indent: _kRowIndent),
+                _TransactionTile(tx: tx),
+              ],
+            ],
           ),
       ],
     );
   }
 }
 
+/// Row text start (padding + 40px tile + gap): dividers start here.
+const double _kRowIndent = AppSpacing.s16 + 40 + AppSpacing.s12;
+
+String _money(String raw) {
+  final v = double.tryParse(raw);
+  return v == null ? '৳$raw' : taka(v);
+}
+
 // ── Payment Tile ──────────────────────────────────────────────────────────────
+
+/// Gateway status → chip. "VALID" reads "Paid"; failures are errors.
+(String, AppTone) _paymentStatus(String raw) {
+  final s = raw.toUpperCase();
+  if (s == 'VALID' || s == 'VALIDATED' || s == 'SUCCESS' || s == 'COMPLETED') {
+    return ('Paid', AppTone.success);
+  }
+  if (s == 'PENDING' || s == 'PROCESSING') return ('Pending', AppTone.warning);
+  if (s == 'FAILED' || s == 'CANCELLED' || s == 'INVALID' || s == 'EXPIRED' ||
+      s == 'UNATTEMPTED') {
+    return (_sentence(raw), AppTone.error);
+  }
+  return (_sentence(raw), AppTone.neutral);
+}
+
+String _sentence(String raw) {
+  final t = raw.replaceAll('_', ' ').trim().toLowerCase();
+  return t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}';
+}
 
 class _PaymentTile extends StatelessWidget {
   final PaymentRecordModel payment;
@@ -116,81 +133,51 @@ class _PaymentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isValid = payment.status.toUpperCase() == 'VALID';
-    final statusColor = isValid ? AppColors.primary : AppColors.error;
-    final statusBg = isValid ? AppColors.background : AppColors.errorSurface;
+    final (label, tone) = _paymentStatus(payment.status);
+    final failed = tone == AppTone.error;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.all(AppSpacing.s16),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: statusBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              isValid ? Icons.receipt_long_outlined : Icons.error_outline,
-              size: 20,
-              color: statusColor,
-            ),
+          AppIconTile(
+            failed ? Icons.error_outline_rounded : Icons.receipt_long_outlined,
+            color: failed ? AppColors.errorText : AppColors.brand950,
+            background: failed ? AppColors.errorSoft : AppColors.sunken,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _fmtPurpose(payment.paymentPurpose),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.black87,
-                  ),
+                  _sentence(payment.paymentPurpose),
+                  style: AppText.body.copyWith(
+                      color: AppColors.title, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${_fmtDate(payment.createdAt)}${payment.cardIssuer != null ? ' · ${payment.cardIssuer}' : ''}',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                  style: AppText.caption,
                 ),
                 if (payment.tranId.isNotEmpty)
                   Text(
-                    'ID: ${payment.tranId}',
-                    style: TextStyle(fontSize: 11, color: AppColors.grey400),
+                    'ID ${payment.tranId}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption,
                   ),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.s8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '৳${payment.amount}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black87,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  payment.status,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: statusColor,
-                  ),
-                ),
-              ),
+              Text(_money(payment.amount), style: AppText.subtitle),
+              const SizedBox(height: AppSpacing.s4),
+              if (label.isNotEmpty) AppStatusChip(label: label, tone: tone),
             ],
           ),
         ],
@@ -207,71 +194,45 @@ class _TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final credit = double.tryParse(tx.prorationCredit) ?? 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.all(AppSpacing.s16),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.swap_horiz_rounded,
-                size: 20, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
+          const AppIconTile(Icons.swap_horiz_rounded),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   tx.transactionTypeDisplay,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.black87,
-                  ),
+                  style: AppText.body.copyWith(
+                      color: AppColors.title, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 2),
-                if (tx.fromPlanDisplay != null)
-                  Text(
-                    '${tx.fromPlanDisplay} → ${tx.toPlanDisplay}',
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.grey500),
-                  )
-                else
-                  Text(
-                    tx.toPlanDisplay,
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.grey500),
-                  ),
                 Text(
-                  _fmtDate(tx.createdAt),
-                  style:
-                      TextStyle(fontSize: 11, color: AppColors.grey400),
+                  tx.fromPlanDisplay != null
+                      ? '${tx.fromPlanDisplay} → ${tx.toPlanDisplay}'
+                      : tx.toPlanDisplay,
+                  style: AppText.label,
                 ),
+                Text(_fmtDate(tx.createdAt), style: AppText.caption),
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.s8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '৳${tx.amount}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black87,
-                ),
-              ),
-              if (double.tryParse(tx.prorationCredit) != null &&
-                  double.parse(tx.prorationCredit) > 0)
+              Text(_money(tx.amount), style: AppText.subtitle),
+              if (credit > 0)
                 Text(
-                  'Credit: ৳${tx.prorationCredit}',
-                  style: TextStyle(
-                      fontSize: 11, color: AppColors.primary),
+                  'Credit ${taka(credit)}',
+                  style: AppText.caption.copyWith(
+                      color: AppColors.successText,
+                      fontWeight: FontWeight.w600),
                 ),
             ],
           ),
@@ -283,6 +244,7 @@ class _TransactionTile extends StatelessWidget {
 
 // ── Shared widgets ────────────────────────────────────────────────────────────
 
+/// Tiny uppercase eyebrow above a group (`micro`, the one place for caps).
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -290,15 +252,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
       child: Text(
         text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.grey500,
-          letterSpacing: 0.8,
-        ),
+        style: AppText.micro.copyWith(letterSpacing: 0.6),
       ),
     );
   }
@@ -310,22 +267,9 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
+    return AppCard(
+      padding: null,
+      child: Column(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
 }
@@ -336,61 +280,55 @@ class _EmptyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Center(
-        child: Text(
-          message,
-          style: TextStyle(fontSize: 14, color: AppColors.grey500),
-        ),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s24),
+      child: Center(child: Text(message, style: AppText.body)),
     );
   }
 }
 
-class _ErrorBody extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorBody({required this.message, required this.onRetry});
+class _BillingSkeleton extends StatelessWidget {
+  const _BillingSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_rounded,
-                size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 16),
-            Text(message,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 14, color: Colors.black54)),
-            const SizedBox(height: 16),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
+    Widget row() => const Padding(
+          padding: EdgeInsets.all(AppSpacing.s16),
+          child: Row(
+            children: [
+              SkeletonBox(width: 40, height: 40),
+              SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 140, height: 14),
+                    SizedBox(height: AppSpacing.s8),
+                    SkeletonBox(width: 100, height: 12),
+                  ],
+                ),
+              ),
+              SkeletonBox(width: 56, height: 16),
+            ],
+          ),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: [
+        const SkeletonBox(width: 72, height: 10),
+        const SizedBox(height: AppSpacing.s8),
+        AppCard(padding: null, child: Column(children: [row(), row(), row()])),
+      ],
     );
   }
 }
 
+/// "8 Nov 2026".
 String _fmtDate(DateTime dt) {
   const months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
   ];
-  return '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+  return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }
-
-String _fmtPurpose(String raw) => raw
-    .replaceAll('_', ' ')
-    .split(' ')
-    .map((w) => w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}')
-    .join(' ');

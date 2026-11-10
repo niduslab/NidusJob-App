@@ -5,8 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/experiment/auto_login_post_otp/redacted_string.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/auth_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/reset_password_view.dart';
@@ -201,208 +204,115 @@ class _OtpViewState extends ConsumerState<OtpView> {
 
   @override
   Widget build(BuildContext context) {
+    final expired = _remainingSeconds == 0;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s24, AppSpacing.s16, AppSpacing.s24, AppSpacing.s32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: () => context.pop(),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.grey100,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back,
-                    color: AppColors.black87,
-                    size: 20,
-                  ),
-                ),
+              AuthBackButton(onPressed: () => context.pop()),
+              const SizedBox(height: AppSpacing.s24),
+              const AuthLogo(),
+              const SizedBox(height: AppSpacing.s32),
+              AuthHeading(
+                title: 'Enter your code',
+                subtitle:
+                    'Enter the 6-digit code sent to ${widget.args.email}',
               ),
-              const SizedBox(height: 40),
-
-              Center(
-                child: SizedBox(
-                  height: 80,
-                  width: 250,
-                  child: Image.asset(
-                    'assets/images/Nidusjob.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: Text(
-                        'NidusJob',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 60),
-
-              const Text(
-                'OTP Verification',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.black87,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Enter the 6-digit code sent to ${widget.args.email}',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.grey600,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 48),
+              const SizedBox(height: AppSpacing.s32),
 
               // 6-box OTP input
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(6, (i) {
                   final focused = _focusNodes[i].hasFocus;
-                  return Container(
-                    width: 45,
-                    height: 55,
+                  return AnimatedContainer(
+                    duration: AppMotion.fast,
+                    width: 46,
+                    height: 56,
                     decoration: BoxDecoration(
-                      color: AppColors.grey50,
-                      borderRadius: BorderRadius.circular(12),
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.mdAll,
                       border: Border.all(
                         color: focused
-                            ? AppColors.primary
-                            : AppColors.grey200,
-                        width: focused ? 2.0 : 1.5,
+                            ? AppColors.brand600
+                            : AppColors.borderStrong,
+                        width: focused ? 2 : 1,
                       ),
-                      boxShadow: focused
-                          ? [
-                              BoxShadow(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.2),
-                                blurRadius: 8,
-                                spreadRadius: 1,
-                              ),
-                            ]
-                          : null,
                     ),
+                    alignment: Alignment.center,
                     child: TextField(
                       controller: _controllers[i],
                       focusNode: _focusNodes[i],
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       maxLength: 1,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.black87,
-                      ),
-                      decoration: InputDecoration(
+                      style: AppText.title,
+                      decoration: const InputDecoration(
                         counterText: '',
                         border: InputBorder.none,
-                        hintStyle:
-                            const TextStyle(color: AppColors.grey400),
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
                       ),
                       onChanged: (v) => _onDigitChanged(v, i),
                     ),
                   );
                 }),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: AppSpacing.s16),
 
               // Timer + resend
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Time remaining: ${_formatTime(_remainingSeconds)}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: _remainingSeconds > 0
-                          ? AppColors.grey600
-                          : Colors.red,
+                  Expanded(
+                    child: Text(
+                      expired
+                          ? 'The code has expired.'
+                          : 'Code expires in ${_formatTime(_remainingSeconds)}',
+                      style: AppText.label.copyWith(
+                        color: expired ? AppColors.errorText : AppColors.muted,
+                      ),
                     ),
                   ),
-                  if (_remainingSeconds == 0)
-                    GestureDetector(
-                      onTap: _resendLoading ? null : _resend,
-                      child: _resendLoading
-                          ? const SizedBox(
+                  if (expired)
+                    _resendLoading
+                        ? const Padding(
+                            padding: EdgeInsets.all(AppSpacing.s12),
+                            child: SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: AppColors.primary,
+                                color: AppColors.brand600,
                               ),
-                            )
-                          : const Text(
-                              'Resend OTP',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 32),
-
-              // Verify button
-              GestureDetector(
-                onTap: _loading ? null : _submit,
-                child: Container(
-                  width: double.infinity,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryDark,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: _loading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Verify OTP',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
+                        : TextButton(
+                            onPressed: _resend,
+                            child: const Text('Resend code'),
                           ),
-                  ),
-                ),
+                ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.s24),
 
-              GestureDetector(
-                onTap: _pasteOtp,
-                child: const Center(
-                  child: Text(
-                    'Paste OTP Code',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+              AuthPrimaryButton(
+                label: 'Verify code',
+                loading: _loading,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: AppSpacing.s8),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _pasteOtp,
+                  icon: const Icon(Icons.content_paste_rounded, size: 18),
+                  label: const Text('Paste code'),
                 ),
               ),
             ],

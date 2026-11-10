@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
 class ChangePasswordView extends ConsumerStatefulWidget {
@@ -63,63 +66,52 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Change Password', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Change password', showBell: false),
       body: SingleChildScrollView(
         padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: 20 + MediaQuery.of(context).viewInsets.bottom,
+          left: AppSpacing.s16,
+          right: AppSpacing.s16,
+          top: AppSpacing.s16,
+          bottom: AppSpacing.s24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // ── Info banner ────────────────────────────────────────────
+              // ── Info note ──────────────────────────────────────────────
               Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.cardBorder),
+                padding: const EdgeInsets.all(AppSpacing.s12),
+                decoration: const BoxDecoration(
+                  color: AppColors.sunken,
+                  borderRadius: AppRadius.mdAll,
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline,
-                        size: 18, color: AppColors.primary),
-                    const SizedBox(width: 10),
-                    const Expanded(
+                    const Icon(Icons.info_outline_rounded,
+                        size: 18, color: AppColors.brand600),
+                    const SizedBox(width: AppSpacing.s8),
+                    Expanded(
                       child: Text(
                         'Use a strong password that you don\'t use elsewhere.',
-                        style: TextStyle(fontSize: 13, color: AppColors.black87),
+                        style: AppText.label.copyWith(
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.s16),
 
               // ── Fields card ────────────────────────────────────────────
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
+              AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _FieldLabel('Current Password'),
-                    const SizedBox(height: 6),
+                    const _FieldLabel('Current password'),
+                    const SizedBox(height: AppSpacing.s8),
                     _PasswordField(
                       controller: _oldCtrl,
                       hintText: 'Enter current password',
@@ -129,9 +121,9 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
                       validator: (v) =>
                           (v == null || v.isEmpty) ? 'Required' : null,
                     ),
-                    const SizedBox(height: 20),
-                    _FieldLabel('New Password'),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.s16),
+                    const _FieldLabel('New password'),
+                    const SizedBox(height: AppSpacing.s8),
                     Focus(
                       onFocusChange: (f) => setState(() => _newFocused = f),
                       child: _PasswordField(
@@ -148,7 +140,7 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
                         },
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.s8),
                     PasswordRules(
                       show: _newFocused || _newCtrl.text.isNotEmpty,
                       hasMinLength: _hasMinLength,
@@ -156,9 +148,9 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
                       hasLowercase: _hasLowercase,
                       hasNumber: _hasNumber,
                     ),
-                    const SizedBox(height: 20),
-                    _FieldLabel('Confirm New Password'),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.s16),
+                    const _FieldLabel('Confirm new password'),
+                    const SizedBox(height: AppSpacing.s8),
                     _PasswordField(
                       controller: _confirmCtrl,
                       hintText: 'Re-enter new password',
@@ -174,33 +166,20 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
                   ],
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: AppSpacing.s24),
 
               // ── Submit ─────────────────────────────────────────────────
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _loading ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
-                  child: _loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
-                        )
-                      : const Text(
-                          'Update Password',
-                          style: TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w600),
-                        ),
-                ),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        // Disabled while loading (light fill) → dark spinner.
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.muted),
+                      )
+                    : const Text('Update password'),
               ),
             ],
           ),
@@ -220,8 +199,10 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.black87),
+      style: AppText.label.copyWith(
+        color: AppColors.title,
+        fontWeight: FontWeight.w600,
+      ),
     );
   }
 }
@@ -250,34 +231,36 @@ class _PasswordField extends StatelessWidget {
       obscureText: !visible,
       onChanged: onChanged,
       validator: validator,
+      style: AppText.body.copyWith(color: AppColors.title),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(color: AppColors.grey400, fontSize: 14),
+        hintStyle: AppText.body.copyWith(color: AppColors.subtle),
         filled: true,
-        fillColor: const Color(0xFFF8F9FA),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.grey200),
+        fillColor: AppColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16, vertical: 14),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.borderStrong),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.grey200),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+        errorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
           borderSide: BorderSide(color: AppColors.error),
         ),
+        focusedErrorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: AppColors.error, width: 1.5),
+        ),
         suffixIcon: IconButton(
+          tooltip: visible ? 'Hide password' : 'Show password',
           icon: Icon(
             visible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
             size: 20,
-            color: AppColors.grey400,
+            color: AppColors.muted,
           ),
           onPressed: onToggleVisible,
         ),

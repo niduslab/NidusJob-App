@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/screening_question_model.dart';
@@ -15,8 +17,10 @@ import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/ai_resume_editor_screen.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:share_plus/share_plus.dart';
 
 enum _ResumeChoice { skip, ai, saved, upload }
@@ -122,8 +126,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   int get _maxStep => _hasScreeningQuestions ? 3 : 2;
 
   List<String> get _stepLabels => _hasScreeningQuestions
-      ? ['Resume', 'Cover Letter', 'Screening', 'Review']
-      : ['Resume', 'Cover Letter', 'Review'];
+      ? ['Resume', 'Cover letter', 'Screening', 'Review']
+      : ['Resume', 'Cover letter', 'Review'];
 
   bool get _canProceed {
     if (_step == 0) {
@@ -227,7 +231,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     await PdfViewerScreen.show(
       context,
       bytes: _aiResumeBytes!,
-      title: 'AI Resume — ${widget.job.title}.pdf',
+      title: 'AI resume — ${widget.job.title}.pdf',
     );
   }
 
@@ -463,150 +467,158 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
       snap: true,
       snapSizes: const [0.88, 0.95],
       builder: (ctx, scrollCtrl) => AnimatedPadding(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
+        duration: AppMotion.fast,
+        curve: AppMotion.enter,
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            color: AppColors.surface,
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
           ),
           child: Column(
             children: [
-              _Handle(),
+              const Padding(
+                padding: EdgeInsets.only(top: AppSpacing.s12),
+                child: AppSheetHandle(),
+              ),
               _SheetHeader(
                 job: widget.job,
                 step: _step,
                 labels: _stepLabels,
                 onClose: () => Navigator.pop(ctx, false),
               ),
-              const Divider(height: 1, color: Color(0xFFF0F3F8)),
+              const Divider(height: 1),
               Expanded(
                 child: SingleChildScrollView(
                   controller: scrollCtrl,
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  transitionBuilder: (child, anim) => FadeTransition(
-                    opacity: anim,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0.04, 0),
-                        end: Offset.zero,
-                      ).animate(anim),
-                      child: child,
+                  padding: const EdgeInsets.all(AppSpacing.s24),
+                  child: AnimatedSwitcher(
+                    duration: AppMotion.reduced(context)
+                        ? Duration.zero
+                        : AppMotion.base,
+                    switchInCurve: AppMotion.enter,
+                    switchOutCurve: AppMotion.exit,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: const Offset(0.04, 0),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
+                      ),
                     ),
-                  ),
-                  child: KeyedSubtree(
-                    key: ValueKey(_step),
-                    child: switch (_step) {
-                      2 when _hasScreeningQuestions => _ScreeningStep(
-                          questions: _screeningQuestions!,
-                          answers: _screeningAnswers,
-                          onAnswerChanged: (qId, answer) =>
-                              setState(() => _screeningAnswers[qId] = answer),
-                        ),
-                      0 => _ResumeStep(
-                          resumeChoice: _resumeChoice,
-                          selectedResume: _selectedResume,
-                          resumes: resumes,
-                          aiState: _aiResumeState,
-                          aiError: _aiResumeError,
-                          aiErrorCode: _aiResumeErrorCode,
-                          onChoiceChanged: (c) => setState(() {
-                            _resumeChoice = c;
-                            if (c != _ResumeChoice.saved) _selectedResume = null;
-                            if (c != _ResumeChoice.upload) {
+                    child: KeyedSubtree(
+                      key: ValueKey(_step),
+                      child: switch (_step) {
+                        2 when _hasScreeningQuestions => _ScreeningStep(
+                            questions: _screeningQuestions!,
+                            answers: _screeningAnswers,
+                            onAnswerChanged: (qId, answer) =>
+                                setState(() => _screeningAnswers[qId] = answer),
+                          ),
+                        0 => _ResumeStep(
+                            resumeChoice: _resumeChoice,
+                            selectedResume: _selectedResume,
+                            resumes: resumes,
+                            aiState: _aiResumeState,
+                            aiError: _aiResumeError,
+                            aiErrorCode: _aiResumeErrorCode,
+                            onChoiceChanged: (c) => setState(() {
+                              _resumeChoice = c;
+                              if (c != _ResumeChoice.saved) _selectedResume = null;
+                              if (c != _ResumeChoice.upload) {
+                                _uploadedResumeBytes = null;
+                                _uploadedResumeFilename = null;
+                              }
+                              if (c == _ResumeChoice.saved && _selectedResume == null && resumes.isNotEmpty) {
+                                _selectedResume = resumes.firstWhere(
+                                  (r) => r.isPrimary,
+                                  orElse: () => resumes.first,
+                                );
+                              }
+                            }),
+                            onResumeSelected: (r) =>
+                                setState(() => _selectedResume = r),
+                            uploadedFilename: _uploadedResumeFilename,
+                            onPickFile: _pickResumeFile,
+                            onClearFile: () => setState(() {
                               _uploadedResumeBytes = null;
                               _uploadedResumeFilename = null;
-                            }
-                            if (c == _ResumeChoice.saved && _selectedResume == null && resumes.isNotEmpty) {
-                              _selectedResume = resumes.firstWhere(
-                                (r) => r.isPrimary,
-                                orElse: () => resumes.first,
-                              );
-                            }
-                          }),
-                          onResumeSelected: (r) =>
-                              setState(() => _selectedResume = r),
-                          uploadedFilename: _uploadedResumeFilename,
-                          onPickFile: _pickResumeFile,
-                          onClearFile: () => setState(() {
-                            _uploadedResumeBytes = null;
-                            _uploadedResumeFilename = null;
-                          }),
-                          onGenerateAiResume: _generateAiResume,
-                          onViewAiResume: _viewAiResume,
-                          onDownloadAiResume: _downloadAiResume,
-                          onEditAiResume: _editAiResume,
-                        ),
-                      1 => _CoverLetterStep(
-                          coverChoice: _coverChoice,
-                          controller: _coverController,
-                          additionalInfoController: _additionalInfoController,
-                          aiState: _aiCoverState,
-                          aiError: _aiCoverError,
-                          aiErrorCode: _aiCoverErrorCode,
-                          onChoiceChanged: (c) => setState(() {
-                            final prev = _coverChoice;
-                            _coverChoice = c;
-                            final isAi = c == _CoverChoice.aiProfile ||
-                                c == _CoverChoice.aiUpload ||
-                                c == _CoverChoice.aiPrimary;
-                            if (isAi && prev != c) {
-                              _aiCoverState = _AiAssetState.idle;
-                              _aiCoverError = null;
-                              _aiCoverErrorCode = null;
-                              _coverController.clear();
-                            } else if (!isAi) {
-                              _aiCoverState = _AiAssetState.idle;
-                              _aiCoverError = null;
-                              _aiCoverErrorCode = null;
-                            }
-                          }),
-                          onGenerateAiCover: _generateAiCoverDispatch,
-                          uploadedCoverFilename: _uploadedCoverFilename,
-                          onPickCoverFile: _pickCoverFile,
-                          onClearCoverFile: () => setState(() {
-                            _uploadedCoverBytes = null;
-                            _uploadedCoverFilename = null;
-                          }),
-                          coverAiFilename: _coverAiFilename,
-                          onPickCoverAiFile: _pickCoverAiFile,
-                        ),
-                      _ => _ReviewStep(
-                          job: widget.job,
-                          resumeChoice: _resumeChoice,
-                          selectedResume: _selectedResume,
-                          uploadedResumeFilename: _uploadedResumeFilename,
-                          coverChoice: _coverChoice,
-                          coverText: _coverController.text,
-                          uploadedCoverFilename: _uploadedCoverFilename,
-                          resumeIsAiGenerated: _resumeChoice ==
-                                  _ResumeChoice.ai &&
-                              _aiResumeState == _AiAssetState.done,
-                          coverIsAiGenerated: (_coverChoice ==
-                                      _CoverChoice.aiProfile ||
-                                  _coverChoice == _CoverChoice.aiUpload ||
-                                  _coverChoice == _CoverChoice.aiPrimary) &&
-                              _aiCoverState == _AiAssetState.done,
-                        ),
-                    },
+                            }),
+                            onGenerateAiResume: _generateAiResume,
+                            onViewAiResume: _viewAiResume,
+                            onDownloadAiResume: _downloadAiResume,
+                            onEditAiResume: _editAiResume,
+                          ),
+                        1 => _CoverLetterStep(
+                            coverChoice: _coverChoice,
+                            controller: _coverController,
+                            additionalInfoController: _additionalInfoController,
+                            aiState: _aiCoverState,
+                            aiError: _aiCoverError,
+                            aiErrorCode: _aiCoverErrorCode,
+                            onChoiceChanged: (c) => setState(() {
+                              final prev = _coverChoice;
+                              _coverChoice = c;
+                              final isAi = c == _CoverChoice.aiProfile ||
+                                  c == _CoverChoice.aiUpload ||
+                                  c == _CoverChoice.aiPrimary;
+                              if (isAi && prev != c) {
+                                _aiCoverState = _AiAssetState.idle;
+                                _aiCoverError = null;
+                                _aiCoverErrorCode = null;
+                                _coverController.clear();
+                              } else if (!isAi) {
+                                _aiCoverState = _AiAssetState.idle;
+                                _aiCoverError = null;
+                                _aiCoverErrorCode = null;
+                              }
+                            }),
+                            onGenerateAiCover: _generateAiCoverDispatch,
+                            uploadedCoverFilename: _uploadedCoverFilename,
+                            onPickCoverFile: _pickCoverFile,
+                            onClearCoverFile: () => setState(() {
+                              _uploadedCoverBytes = null;
+                              _uploadedCoverFilename = null;
+                            }),
+                            coverAiFilename: _coverAiFilename,
+                            onPickCoverAiFile: _pickCoverAiFile,
+                          ),
+                        _ => _ReviewStep(
+                            job: widget.job,
+                            resumeChoice: _resumeChoice,
+                            selectedResume: _selectedResume,
+                            uploadedResumeFilename: _uploadedResumeFilename,
+                            coverChoice: _coverChoice,
+                            coverText: _coverController.text,
+                            uploadedCoverFilename: _uploadedCoverFilename,
+                            resumeIsAiGenerated: _resumeChoice ==
+                                    _ResumeChoice.ai &&
+                                _aiResumeState == _AiAssetState.done,
+                            coverIsAiGenerated: (_coverChoice ==
+                                        _CoverChoice.aiProfile ||
+                                    _coverChoice == _CoverChoice.aiUpload ||
+                                    _coverChoice == _CoverChoice.aiPrimary) &&
+                                _aiCoverState == _AiAssetState.done,
+                          ),
+                      },
+                    ),
                   ),
                 ),
               ),
-            ),
-            _BottomBar(
-              step: _step,
-              maxStep: _maxStep,
-              canProceed: _canProceed,
-              isSubmitting: _isSubmitting,
-              onBack: _step > 0 && !_isSubmitting ? _back : null,
-              onNext: _step < _maxStep ? (_canProceed ? _next : null) : null,
-              onSubmit: _step == _maxStep && !_isSubmitting ? _submit : null,
-            ),
+              _BottomBar(
+                step: _step,
+                maxStep: _maxStep,
+                canProceed: _canProceed,
+                isSubmitting: _isSubmitting,
+                onBack: _step > 0 && !_isSubmitting ? _back : null,
+                onNext: _step < _maxStep ? (_canProceed ? _next : null) : null,
+                onSubmit: _step == _maxStep && !_isSubmitting ? _submit : null,
+              ),
             ],
           ),
         ),
@@ -615,26 +627,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   }
 }
 
-// ── Handle ─────────────────────────────────────────────────────────────────────
-
-class _Handle extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
-      child: Container(
-        width: 40,
-        height: 4,
-        decoration: BoxDecoration(
-          color: const Color(0xFFDDE3EE),
-          borderRadius: BorderRadius.circular(2),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Sheet Header ───────────────────────────────────────────────────────────────
+// ── Sheet header ──────────────────────────────────────────────────────────────
 
 class _SheetHeader extends StatelessWidget {
   final JobModel job;
@@ -652,58 +645,49 @@ class _SheetHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 20, 20),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24, AppSpacing.s8, AppSpacing.s12, AppSpacing.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Apply for this Job',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                    letterSpacing: -0.3,
-                  ),
-                ),
+              Expanded(
+                child: Text('Apply for this job', style: AppText.headline),
               ),
-              GestureDetector(
-                onTap: onClose,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF4F6F8),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.close,
-                    size: 16,
-                    color: AppColors.grey500,
-                  ),
-                ),
+              IconButton(
+                onPressed: onClose,
+                tooltip: 'Close',
+                icon: const Icon(Icons.close_rounded,
+                    size: 22, color: AppColors.muted),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${job.title} · ${job.company}',
-            style: TextStyle(fontSize: 12, color: AppColors.grey500),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s12),
+            child: Text(
+              '${job.title} · ${job.company}',
+              style: AppText.caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          const SizedBox(height: 20),
-          _StepIndicator(step: step, labels: labels),
+          const SizedBox(height: AppSpacing.s16),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s12),
+            child: _StepIndicator(step: step, labels: labels),
+          ),
         ],
       ),
     );
   }
 }
 
-// ── Step Indicator ─────────────────────────────────────────────────────────────
+// ── Step indicator ────────────────────────────────────────────────────────────
 
+/// Equal-width steps: done = `brand600` with a check, current = `brand950`
+/// with its number, upcoming = outlined `borderStrong`. Connectors turn
+/// `brand600` once the step before them is done.
 class _StepIndicator extends StatelessWidget {
   final int step;
   final List<String> labels;
@@ -711,21 +695,56 @@ class _StepIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget line(bool done, bool visible) => Expanded(
+          child: Container(
+            height: 2,
+            color: !visible
+                ? Colors.transparent
+                : done
+                    ? AppColors.brand600
+                    : AppColors.border,
+          ),
+        );
+
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (int i = 0; i < labels.length; i++) ...[
-          if (i > 0)
-            Expanded(
-              child: Container(
-                height: 1.5,
-                margin: const EdgeInsets.only(bottom: 18),
-                color: step > i - 1
-                    ? AppColors.primary
-                    : const Color(0xFFE8EDF5),
-              ),
+        for (int i = 0; i < labels.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    line(step >= i, i > 0),
+                    _StepDot(index: i, current: step),
+                    line(step > i, i < labels.length - 1),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s4),
+                Padding(
+                  // Keeps a gap between neighbouring labels at large text.
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
+                  child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    labels[i],
+                    maxLines: 1,
+                    style: AppText.caption.copyWith(
+                      color: step == i
+                          ? AppColors.title
+                          : step > i
+                              ? AppColors.body
+                              : AppColors.muted,
+                      fontWeight:
+                          step == i ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+                ),
+              ],
             ),
-          _StepDot(index: i, current: step, label: labels[i]),
-        ],
+          ),
       ],
     );
   }
@@ -734,63 +753,71 @@ class _StepIndicator extends StatelessWidget {
 class _StepDot extends StatelessWidget {
   final int index;
   final int current;
-  final String label;
 
-  const _StepDot({
-    required this.index,
-    required this.current,
-    required this.label,
-  });
+  const _StepDot({required this.index, required this.current});
 
   @override
   Widget build(BuildContext context) {
-    final isCompleted = current > index;
-    final isActive = current == index;
-    final active = isActive || isCompleted;
+    final done = current > index;
+    final active = current == index;
 
+    return AnimatedContainer(
+      duration: AppMotion.base,
+      curve: AppMotion.enter,
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: done
+            ? AppColors.brand600
+            : active
+                ? AppColors.brand950
+                : AppColors.surface,
+        border: Border.all(
+          color: done
+              ? AppColors.brand600
+              : active
+                  ? AppColors.brand950
+                  : AppColors.borderStrong,
+          width: 1.5,
+        ),
+      ),
+      child: Center(
+        child: done
+            ? const Icon(Icons.check_rounded, size: 16, color: AppColors.surface)
+            : Text(
+                '${index + 1}',
+                style: AppText.caption.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: active ? AppColors.surface : AppColors.muted,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Step title + one line under it.
+class _StepTitle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  const _StepTitle(this.title, this.subtitle);
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: active ? AppColors.primary : Colors.transparent,
-            border: Border.all(
-              color: active ? AppColors.primary : const Color(0xFFD0D5DD),
-              width: 1.5,
-            ),
-          ),
-          child: Center(
-            child: isCompleted
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
-                : Text(
-                    '${index + 1}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isActive ? Colors.white : const Color(0xFFB0B8C8),
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 9.5,
-            fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-            color: active ? AppColors.primary : const Color(0xFFB0B8C8),
-            letterSpacing: 0.2,
-          ),
-        ),
+        Text(title, style: AppText.title),
+        const SizedBox(height: AppSpacing.s4),
+        Text(subtitle, style: AppText.body.copyWith(color: AppColors.muted)),
+        const SizedBox(height: AppSpacing.s16),
       ],
     );
   }
 }
 
-// ── Step 1: Resume ─────────────────────────────────────────────────────────────
+// ── Step 1: Resume ────────────────────────────────────────────────────────────
 
 class _ResumeStep extends StatelessWidget {
   final _ResumeChoice resumeChoice;
@@ -829,180 +856,88 @@ class _ResumeStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sorted = [...resumes]
+      ..sort((a, b) => a.isPrimary ? -1 : (b.isPrimary ? 1 : 0));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Choose Your Resume',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
+        const _StepTitle('Choose your resume',
+            'Pick the resume this employer will see.'),
+        _ChoiceCard(
+          selected: resumeChoice == _ResumeChoice.ai,
+          onTap: () => onChoiceChanged(_ResumeChoice.ai),
+          icon: Icons.auto_awesome_outlined,
+          title: 'AI tailored resume',
+          subtitle: 'Written for this job from your profile',
+          ai: true,
+          child: _AiResumeExpandedContent(
+            aiState: aiState,
+            aiError: aiError,
+            errorCode: aiErrorCode,
+            onGenerate: onGenerateAiResume,
+            onView: onViewAiResume,
+            onDownload: onDownloadAiResume,
+            onEdit: onEditAiResume,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Select or upload a resume to submit your application',
-          style: TextStyle(fontSize: 13, color: AppColors.grey500),
-        ),
-        const SizedBox(height: 20),
-        _AiResumeCard(
-          selected: resumeChoice == _ResumeChoice.ai,
-          aiState: aiState,
-          aiError: aiError,
-          aiErrorCode: aiErrorCode,
-          onTap: () => onChoiceChanged(_ResumeChoice.ai),
-          onGenerate: onGenerateAiResume,
-          onView: onViewAiResume,
-          onDownload: onDownloadAiResume,
-          onEdit: onEditAiResume,
-        ),
-        const SizedBox(height: 12),
-        _SavedResumeCard(
-          resumeChoice: resumeChoice,
-          selectedResume: selectedResume,
-          resumes: [...resumes]..sort((a, b) => a.isPrimary ? -1 : (b.isPrimary ? 1 : 0)),
+        const SizedBox(height: AppSpacing.s12),
+        _ChoiceCard(
+          selected: resumeChoice == _ResumeChoice.saved,
           onTap: () => onChoiceChanged(_ResumeChoice.saved),
-          onResumeSelected: onResumeSelected,
+          icon: Icons.description_outlined,
+          title: 'Use a saved resume',
+          subtitle: resumes.isEmpty
+              ? 'No resumes uploaded yet'
+              : 'Choose from your uploaded resumes',
+          childPadding: resumes.isEmpty
+              ? const EdgeInsets.all(AppSpacing.s16)
+              : const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+          child: resumes.isEmpty
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 18, color: AppColors.muted),
+                    const SizedBox(width: AppSpacing.s8),
+                    Expanded(
+                      child: Text(
+                        'No resumes found. Upload one from your profile, or '
+                        'upload a file below.',
+                        style: AppText.caption.copyWith(color: AppColors.body),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    for (final r in sorted)
+                      _ResumeListItem(
+                        resume: r,
+                        isSelected: selectedResume?.id == r.id,
+                        onTap: () => onResumeSelected(r),
+                      ),
+                  ],
+                ),
         ),
-        const SizedBox(height: 12),
-        _UploadResumeCard(
+        const SizedBox(height: AppSpacing.s12),
+        _ChoiceCard(
           selected: resumeChoice == _ResumeChoice.upload,
-          uploadedFilename: uploadedFilename,
           onTap: () => onChoiceChanged(_ResumeChoice.upload),
-          onPickFile: onPickFile,
-          onClearFile: onClearFile,
+          icon: Icons.upload_file_outlined,
+          title: 'Upload from device',
+          subtitle: 'PDF, DOC or DOCX',
+          child: _FilePickRow(
+            filename: uploadedFilename,
+            pickLabel: 'Choose file',
+            onPick: onPickFile,
+            onClear: onClearFile,
+          ),
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: AppSpacing.s16),
       ],
     );
   }
 }
-
-// ── AI Resume Card ─────────────────────────────────────────────────────────────
-
-class _AiResumeCard extends StatelessWidget {
-  final bool selected;
-  final _AiAssetState aiState;
-  final String? aiError;
-  final String? aiErrorCode;
-  final VoidCallback onTap;
-  final VoidCallback onGenerate;
-  final VoidCallback onView;
-  final VoidCallback onDownload;
-  final VoidCallback onEdit;
-
-  const _AiResumeCard({
-    required this.selected,
-    required this.aiState,
-    required this.aiError,
-    required this.aiErrorCode,
-    required this.onTap,
-    required this.onGenerate,
-    required this.onView,
-    required this.onDownload,
-    required this.onEdit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.auto_awesome,
-                          size: 20, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Flexible(
-                                child: Text(
-                                  'Generate AI Tailored Resume',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textDark,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const _AiBadge(),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Optimized specifically for this job',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9EA3AE),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _RadioDot(selected: selected),
-                  ],
-                ),
-              ),
-            ),
-            if (selected) ...[
-              Container(
-                height: 1,
-                color: AppColors.primary.withValues(alpha: 0.12),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: _AiResumeExpandedContent(
-                  aiState: aiState,
-                  aiError: aiError,
-                  errorCode: aiErrorCode,
-                  onGenerate: onGenerate,
-                  onView: onView,
-                  onDownload: onDownload,
-                  onEdit: onEdit,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 
 class _AiResumeExpandedContent extends StatelessWidget {
   final _AiAssetState aiState;
@@ -1029,85 +964,46 @@ class _AiResumeExpandedContent extends StatelessWidget {
       _AiAssetState.idle => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _AiFeatureNotice(
+            const _AiFeatureNotice(
               message:
-                  'AI will analyze this job and craft a tailored resume from your profile. This uses AI credits from your subscription.',
+                  'AI reads this job and writes a resume from your profile. '
+                  'This uses AI credits from your plan.',
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             _AiGenerateButton(
-              label: 'Generate Tailored Resume',
+              label: 'Generate tailored resume',
               onTap: onGenerate,
             ),
           ],
         ),
       _AiAssetState.loading => const _AiLoadingContent(
           message: 'Tailoring your resume for this job…',
-          subMessage: 'This may take up to 60 seconds',
+          subMessage: 'This can take up to 60 seconds',
         ),
       _AiAssetState.done => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(Icons.check_circle_rounded,
-                      color: Colors.green.shade600, size: 18),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'AI Resume Ready',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.green.shade700,
-                        ),
-                      ),
-                      Text(
-                        'Will be submitted with your application',
-                        style: TextStyle(fontSize: 11, color: AppColors.grey500),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            const _ReadyRow(
+              title: 'AI resume ready',
+              subtitle: 'It will be sent with your application',
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: onView,
-                    icon: const Icon(Icons.visibility_outlined, size: 16),
-                    label: const Text('View Resume'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: BorderSide(
-                          color: AppColors.primary.withValues(alpha: 0.5)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      textStyle: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: const Text('View resume'),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 _IconActionButton(
                   onPressed: onEdit,
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit',
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 _IconActionButton(
                   onPressed: onDownload,
                   icon: Icons.download_rounded,
@@ -1121,17 +1017,19 @@ class _AiResumeExpandedContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
             errorCode == 'INSUFFICIENT_CREDITS'
                 ? _AiGenerateButton(
-                    label: 'Upgrade Plan',
+                    label: 'Upgrade plan',
+                    icon: Icons.workspace_premium_outlined,
                     onTap: () {
                       Navigator.of(context).pop();
                       context.push(PlansView.routePath);
                     },
                   )
                 : _AiGenerateButton(
-                    label: 'Try Again',
+                    label: 'Try again',
+                    icon: Icons.refresh_rounded,
                     onTap: onGenerate,
                   ),
           ],
@@ -1140,294 +1038,7 @@ class _AiResumeExpandedContent extends StatelessWidget {
   }
 }
 
-
-class _SavedResumeCard extends StatelessWidget {
-  final _ResumeChoice resumeChoice;
-  final ResumeModel? selectedResume;
-  final List<ResumeModel> resumes;
-  final VoidCallback onTap;
-  final ValueChanged<ResumeModel> onResumeSelected;
-
-  const _SavedResumeCard({
-    required this.resumeChoice,
-    required this.selectedResume,
-    required this.resumes,
-    required this.onTap,
-    required this.onResumeSelected,
-  });
-
-  bool get _selected => resumeChoice == _ResumeChoice.saved;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: _selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: _selected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _selected
-                            ? AppColors.primary.withValues(alpha: 0.09)
-                            : const Color(0xFFF5F7FA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.description_outlined,
-                        size: 20,
-                        color: _selected
-                            ? AppColors.primary
-                            : AppColors.grey400,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Use a Saved Resume',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            resumes.isEmpty
-                                ? 'No resumes uploaded yet'
-                                : 'Choose from your uploaded resumes',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9EA3AE),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _RadioDot(selected: _selected),
-                  ],
-                ),
-              ),
-            ),
-            if (_selected) ...[
-              Container(
-                height: 1,
-                color: AppColors.primary.withValues(alpha: 0.12),
-              ),
-              if (resumes.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline,
-                          size: 16, color: Colors.orange.shade400),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'No resumes found. Upload one from your Profile.',
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.grey600),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                ...resumes.map(
-                  (r) => _ResumeListItem(
-                    resume: r,
-                    isSelected: selectedResume?.id == r.id,
-                    onTap: () => onResumeSelected(r),
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Upload Resume Card ─────────────────────────────────────────────────────────
-
-class _UploadResumeCard extends StatelessWidget {
-  final bool selected;
-  final String? uploadedFilename;
-  final VoidCallback onTap;
-  final VoidCallback onPickFile;
-  final VoidCallback onClearFile;
-
-  const _UploadResumeCard({
-    required this.selected,
-    required this.uploadedFilename,
-    required this.onTap,
-    required this.onPickFile,
-    required this.onClearFile,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasFile = uploadedFilename != null;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.09)
-                            : const Color(0xFFF5F7FA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.upload_file_outlined,
-                        size: 20,
-                        color: selected ? AppColors.primary : AppColors.grey400,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Upload from Device',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'PDF, DOC or DOCX',
-                            style: const TextStyle(
-                                fontSize: 12, color: Color(0xFF9EA3AE)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _RadioDot(selected: selected),
-                  ],
-                ),
-              ),
-            ),
-            if (selected) ...[
-              Container(
-                  height: 1,
-                  color: AppColors.primary.withValues(alpha: 0.12)),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: hasFile
-                    ? Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.insert_drive_file_outlined,
-                                size: 18, color: AppColors.primary),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              uploadedFilename!,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF2D3A50),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: onPickFile,
-                            child: Text(
-                              'Change',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          GestureDetector(
-                            onTap: onClearFile,
-                            child: Icon(Icons.close_rounded,
-                                size: 18, color: AppColors.grey400),
-                          ),
-                        ],
-                      )
-                    : SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: onPickFile,
-                          icon: const Icon(Icons.attach_file_rounded, size: 16),
-                          label: const Text('Choose File'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: BorderSide(
-                                color: AppColors.primary.withValues(alpha: 0.4)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            textStyle: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
+/// One saved resume inside the "Use a saved resume" card.
 class _ResumeListItem extends StatelessWidget {
   final ResumeModel resume;
   final bool isSelected;
@@ -1443,64 +1054,45 @@ class _ResumeListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Icon(
-              Icons.insert_drive_file_outlined,
-              size: 18,
-              color: isSelected ? AppColors.primary : AppColors.grey400,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    resume.displayName,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
-                      color: isSelected
-                          ? AppColors.primary
-                          : const Color(0xFF2D3A50),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (resume.isPrimary) ...[
-                    const SizedBox(height: 3),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Primary',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: AppSpacing.s8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.insert_drive_file_outlined,
+                size: 20,
+                color: isSelected ? AppColors.brand950 : AppColors.muted,
               ),
-            ),
-            _RadioDot(selected: isSelected),
-          ],
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Text(
+                  resume.displayName,
+                  style: AppText.label.copyWith(
+                    color: isSelected ? AppColors.brand950 : AppColors.title,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (resume.isPrimary) ...[
+                const SizedBox(width: AppSpacing.s8),
+                const AppStatusChip(label: 'Primary', tone: AppTone.brand),
+              ],
+              const SizedBox(width: AppSpacing.s12),
+              _RadioDot(selected: isSelected),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ── Step 2: Cover Letter ───────────────────────────────────────────────────────
+// ── Step 2: Cover letter ──────────────────────────────────────────────────────
 
 class _CoverLetterStep extends StatelessWidget {
   final _CoverChoice coverChoice;
@@ -1533,458 +1125,131 @@ class _CoverLetterStep extends StatelessWidget {
     required this.onPickCoverAiFile,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Add a Cover Letter',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Optional — cover letters increase your interview chances',
-          style: TextStyle(fontSize: 13, color: AppColors.grey500),
-        ),
-        const SizedBox(height: 20),
-        _OptionCard(
-          selected: coverChoice == _CoverChoice.skip,
-          onTap: () => onChoiceChanged(_CoverChoice.skip),
-          leadingBg: coverChoice == _CoverChoice.skip
-              ? AppColors.primary.withValues(alpha: 0.09)
-              : const Color(0xFFF5F7FA),
-          leadingIcon: Icons.remove_circle_outline,
-          leadingIconColor: coverChoice == _CoverChoice.skip
-              ? AppColors.primary
-              : AppColors.grey400,
-          title: 'Skip for now',
-          subtitle: 'Submit without a cover letter',
-        ),
-        const SizedBox(height: 12),
-        _UploadCoverCard(
-          selected: coverChoice == _CoverChoice.upload,
-          uploadedFilename: uploadedCoverFilename,
-          onTap: () => onChoiceChanged(_CoverChoice.upload),
-          onPickFile: onPickCoverFile,
-          onClearFile: onClearCoverFile,
-        ),
-        const SizedBox(height: 12),
-        _AiCoverCard(
-          coverChoice: coverChoice,
-          aiState: aiState,
-          aiError: aiError,
-          aiErrorCode: aiErrorCode,
-          controller: controller,
-          additionalInfoController: additionalInfoController,
-          onTapCard: () => onChoiceChanged(_CoverChoice.aiProfile),
-          onSubChoiceChanged: onChoiceChanged,
-          onGenerate: onGenerateAiCover,
-          coverAiFilename: coverAiFilename,
-          onPickCoverAiFile: onPickCoverAiFile,
-        ),
-        const SizedBox(height: 12),
-        _ManualCoverCard(
-          selected: coverChoice == _CoverChoice.manual,
-          controller: controller,
-          onTap: () => onChoiceChanged(_CoverChoice.manual),
-        ),
-        const SizedBox(height: 32),
-      ],
-    );
-  }
-}
-
-// ── Upload Cover Card ──────────────────────────────────────────────────────────
-
-class _UploadCoverCard extends StatelessWidget {
-  final bool selected;
-  final String? uploadedFilename;
-  final VoidCallback onTap;
-  final VoidCallback onPickFile;
-  final VoidCallback onClearFile;
-
-  const _UploadCoverCard({
-    required this.selected,
-    required this.uploadedFilename,
-    required this.onTap,
-    required this.onPickFile,
-    required this.onClearFile,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasFile = uploadedFilename != null;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.09)
-                            : const Color(0xFFF5F7FA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.upload_file_outlined,
-                        size: 20,
-                        color: selected ? AppColors.primary : AppColors.grey400,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Upload Cover Letter',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'PDF, DOC or DOCX · max 5 MB',
-                            style: const TextStyle(
-                                fontSize: 12, color: Color(0xFF9EA3AE)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _RadioDot(selected: selected),
-                  ],
-                ),
-              ),
-            ),
-            if (selected) ...[
-              Container(
-                  height: 1,
-                  color: AppColors.primary.withValues(alpha: 0.12)),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: hasFile
-                    ? Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.insert_drive_file_outlined,
-                                size: 18, color: AppColors.primary),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              uploadedFilename!,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Color(0xFF2D3A50),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          GestureDetector(
-                            onTap: onPickFile,
-                            child: Text('Change',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary)),
-                          ),
-                          const SizedBox(width: 12),
-                          GestureDetector(
-                            onTap: onClearFile,
-                            child: Icon(Icons.close_rounded,
-                                size: 18, color: AppColors.grey400),
-                          ),
-                        ],
-                      )
-                    : SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: onPickFile,
-                          icon: const Icon(Icons.attach_file_rounded, size: 16),
-                          label: const Text('Choose File'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: BorderSide(
-                                color: AppColors.primary.withValues(alpha: 0.4)),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            textStyle: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                        ),
-                      ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── AI Cover Letter Card ───────────────────────────────────────────────────────
-
-class _AiCoverCard extends StatelessWidget {
-  final _CoverChoice coverChoice;
-  final _AiAssetState aiState;
-  final String? aiError;
-  final String? aiErrorCode;
-  final TextEditingController controller;
-  final TextEditingController additionalInfoController;
-  final VoidCallback onTapCard;
-  final ValueChanged<_CoverChoice> onSubChoiceChanged;
-  final VoidCallback onGenerate;
-  final String? coverAiFilename;
-  final VoidCallback onPickCoverAiFile;
-
-  const _AiCoverCard({
-    required this.coverChoice,
-    required this.aiState,
-    required this.aiError,
-    required this.aiErrorCode,
-    required this.controller,
-    required this.additionalInfoController,
-    required this.onTapCard,
-    required this.onSubChoiceChanged,
-    required this.onGenerate,
-    required this.coverAiFilename,
-    required this.onPickCoverAiFile,
-  });
-
-  bool get _isSelected =>
+  bool get _aiSelected =>
       coverChoice == _CoverChoice.aiProfile ||
       coverChoice == _CoverChoice.aiUpload ||
       coverChoice == _CoverChoice.aiPrimary;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: _isSelected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: _isSelected ? 1.5 : 1,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _StepTitle('Add a cover letter',
+            'Optional. A short letter improves your chance of an interview.'),
+        _ChoiceCard(
+          selected: coverChoice == _CoverChoice.skip,
+          onTap: () => onChoiceChanged(_CoverChoice.skip),
+          icon: Icons.remove_circle_outline_rounded,
+          title: 'Skip for now',
+          subtitle: 'Apply without a cover letter',
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: _isSelected ? null : onTapCard,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.09),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.auto_awesome,
-                          size: 20, color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Flexible(
-                                child: Text(
-                                  'Generate with AI',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textDark,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const _AiBadge(),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Tailored to this job and your profile',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9EA3AE),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _RadioDot(selected: _isSelected),
-                  ],
-                ),
+        const SizedBox(height: AppSpacing.s12),
+        _ChoiceCard(
+          selected: coverChoice == _CoverChoice.upload,
+          onTap: () => onChoiceChanged(_CoverChoice.upload),
+          icon: Icons.upload_file_outlined,
+          title: 'Upload cover letter',
+          subtitle: 'PDF, DOC or DOCX · up to 5 MB',
+          child: _FilePickRow(
+            filename: uploadedCoverFilename,
+            pickLabel: 'Choose file',
+            onPick: onPickCoverFile,
+            onClear: onClearCoverFile,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s12),
+        _ChoiceCard(
+          selected: _aiSelected,
+          // Tapping the header again must not reset the chosen AI source.
+          onTap: _aiSelected
+              ? null
+              : () => onChoiceChanged(_CoverChoice.aiProfile),
+          icon: Icons.auto_awesome_outlined,
+          title: 'Write it with AI',
+          subtitle: 'Tailored to this job and your profile',
+          ai: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Write it from',
+                  style: AppText.label.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
+                  )),
+              const SizedBox(height: AppSpacing.s8),
+              _AiCoverSubOption(
+                selected: coverChoice == _CoverChoice.aiProfile,
+                label: 'My profile',
+                subtitle: 'Uses the information on your profile',
+                onTap: () => onChoiceChanged(_CoverChoice.aiProfile),
               ),
-            ),
-            if (_isSelected) ...[
-              Container(
-                height: 1,
-                color: AppColors.primary.withValues(alpha: 0.12),
+              const SizedBox(height: AppSpacing.s8),
+              _AiCoverSubOption(
+                selected: coverChoice == _CoverChoice.aiPrimary,
+                label: 'My primary resume',
+                subtitle: 'Uses your primary saved resume',
+                onTap: () => onChoiceChanged(_CoverChoice.aiPrimary),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Sub-mode selector
-                    _AiCoverSubOption(
-                      selected: coverChoice == _CoverChoice.aiProfile,
-                      label: 'From My Profile',
-                      subtitle: 'Uses your saved profile information',
-                      onTap: () => onSubChoiceChanged(_CoverChoice.aiProfile),
-                    ),
-                    const SizedBox(height: 8),
-                    _AiCoverSubOption(
-                      selected: coverChoice == _CoverChoice.aiPrimary,
-                      label: 'From My Primary Resume',
-                      subtitle: 'Uses your primary saved resume',
-                      onTap: () => onSubChoiceChanged(_CoverChoice.aiPrimary),
-                    ),
-                    const SizedBox(height: 8),
-                    _AiCoverSubOption(
-                      selected: coverChoice == _CoverChoice.aiUpload,
-                      label: 'From an Uploaded Resume',
-                      subtitle: 'Upload a resume file to generate from',
-                      onTap: () => onSubChoiceChanged(_CoverChoice.aiUpload),
-                    ),
-                    if (coverChoice == _CoverChoice.aiUpload) ...[
-                      const SizedBox(height: 10),
-                      coverAiFilename != null
-                          ? Row(
-                              children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(
-                                      Icons.insert_drive_file_outlined,
-                                      size: 16,
-                                      color: AppColors.primary),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    coverAiFilename!,
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: Color(0xFF2D3A50)),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: onPickCoverAiFile,
-                                  child: Text('Change',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary)),
-                                ),
-                              ],
-                            )
-                          : OutlinedButton.icon(
-                              onPressed: onPickCoverAiFile,
-                              icon: const Icon(Icons.attach_file_rounded,
-                                  size: 15),
-                              label: const Text('Upload Resume File'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                side: BorderSide(
-                                    color:
-                                        AppColors.primary.withValues(alpha: 0.4)),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 10),
-                                textStyle: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                            ),
-                    ],
-                    const SizedBox(height: 14),
-                    // Additional Information field
-                    _AdditionalInfoField(
-                      controller: additionalInfoController,
-                      enabled: aiState != _AiAssetState.loading,
-                    ),
-                    const SizedBox(height: 14),
-                    // Generation state content
-                    _AiCoverStateContent(
-                      aiState: aiState,
-                      aiError: aiError,
-                      errorCode: aiErrorCode,
-                      controller: controller,
-                      onGenerate: onGenerate,
-                      canGenerate: coverChoice != _CoverChoice.aiUpload ||
-                          coverAiFilename != null,
-                    ),
-                  ],
+              const SizedBox(height: AppSpacing.s8),
+              _AiCoverSubOption(
+                selected: coverChoice == _CoverChoice.aiUpload,
+                label: 'A resume file',
+                subtitle: 'Upload a resume to write from',
+                onTap: () => onChoiceChanged(_CoverChoice.aiUpload),
+              ),
+              if (coverChoice == _CoverChoice.aiUpload) ...[
+                const SizedBox(height: AppSpacing.s12),
+                _FilePickRow(
+                  filename: coverAiFilename,
+                  pickLabel: 'Upload resume file',
+                  onPick: onPickCoverAiFile,
                 ),
+              ],
+              const SizedBox(height: AppSpacing.s16),
+              _AdditionalInfoField(
+                controller: additionalInfoController,
+                enabled: aiState != _AiAssetState.loading,
+              ),
+              const SizedBox(height: AppSpacing.s16),
+              _AiCoverStateContent(
+                aiState: aiState,
+                aiError: aiError,
+                errorCode: aiErrorCode,
+                controller: controller,
+                onGenerate: onGenerateAiCover,
+                canGenerate: coverChoice != _CoverChoice.aiUpload ||
+                    coverAiFilename != null,
               ),
             ],
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: AppSpacing.s12),
+        _ChoiceCard(
+          selected: coverChoice == _CoverChoice.manual,
+          onTap: () => onChoiceChanged(_CoverChoice.manual),
+          icon: Icons.edit_outlined,
+          title: 'Write it yourself',
+          subtitle: 'Type your own cover letter',
+          child: TextField(
+            controller: controller,
+            maxLines: 6,
+            minLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            style: AppText.body.copyWith(color: AppColors.title),
+            decoration: const InputDecoration(
+              hintText: 'Dear hiring manager,\n\nI am excited to apply for…',
+              contentPadding: EdgeInsets.all(AppSpacing.s12),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s16),
+      ],
     );
   }
 }
 
-// ── Additional Information field ──────────────────────────────────────────────
+// ── Additional information field ──────────────────────────────────────────────
 
 class _AdditionalInfoField extends StatelessWidget {
   final TextEditingController controller;
@@ -2002,70 +1267,41 @@ class _AdditionalInfoField extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Flexible(
+            Flexible(
               child: Text(
-                'Additional Information',
-                style: TextStyle(
-                  fontSize: 13,
+                'Anything to add?',
+                style: AppText.label.copyWith(
+                  color: AppColors.title,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const SizedBox(width: 6),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.grey200,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text(
-                'Optional',
-                style: TextStyle(fontSize: 10, color: AppColors.grey500),
-              ),
-            ),
+            const SizedBox(width: AppSpacing.s8),
+            const AppStatusChip(label: 'Optional'),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.s8),
         TextField(
           controller: controller,
           enabled: enabled,
           maxLines: 3,
           minLines: 2,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            hintText:
-                'Any extra context you\'d like included in your cover letter…',
-            hintStyle:
-                const TextStyle(fontSize: 12, color: AppColors.grey400),
-            filled: true,
-            fillColor: const Color(0xFFF8FAFC),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
-            ),
+          style: AppText.body.copyWith(color: AppColors.title),
+          decoration: const InputDecoration(
+            hintText: 'Extra context for the letter: a project, a reason '
+                'you want this job…',
+            contentPadding: EdgeInsets.all(AppSpacing.s12),
           ),
-          style: const TextStyle(fontSize: 13, color: AppColors.textDark),
         ),
       ],
     );
   }
 }
 
+/// One source for the AI cover letter: a compact selectable row.
 class _AiCoverSubOption extends StatelessWidget {
   final bool selected;
   final String label;
@@ -2081,47 +1317,40 @@ class _AiCoverSubOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.06)
-              : const Color(0xFFF8FAFC),
-          border: Border.all(
-            color: selected
-                ? AppColors.primary.withValues(alpha: 0.3)
-                : const Color(0xFFE8EDF5),
-          ),
-        ),
-        child: Row(
-          children: [
-            _RadioDot(selected: selected),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.primary : AppColors.textDark,
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(
+            color: selected ? AppColors.brand600 : AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+          child: Row(
+            children: [
+              _RadioDot(selected: selected),
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppText.label.copyWith(
+                        color: selected ? AppColors.brand950 : AppColors.title,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                        fontSize: 11, color: Color(0xFF9EA3AE)),
-                  ),
-                ],
+                    Text(subtitle, style: AppText.caption),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2154,69 +1383,48 @@ class _AiCoverStateContent extends StatelessWidget {
               children: [
                 const _AiFeatureNotice(
                   message:
-                      'AI will write a tailored cover letter from your resume/profile. This uses AI credits from your subscription.',
+                      'AI writes a cover letter for this job from the source '
+                      'you picked. This uses AI credits from your plan.',
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.s12),
                 _AiGenerateButton(
-                  label: 'Generate Cover Letter',
+                  label: 'Write cover letter',
                   onTap: onGenerate,
                 ),
               ],
             )
           : const SizedBox.shrink(),
       _AiAssetState.loading => const _AiLoadingContent(
-          message: 'Generating your cover letter…',
-          subMessage: 'This may take up to 60 seconds',
+          message: 'Writing your cover letter…',
+          subMessage: 'This can take up to 60 seconds',
         ),
       _AiAssetState.done => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
-                const SizedBox(width: 6),
+                const Icon(Icons.auto_awesome_outlined,
+                    size: 16, color: AppColors.brand600),
+                const SizedBox(width: AppSpacing.s8),
                 Flexible(
                   child: Text(
-                    'AI generated — you may edit before submitting',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.primary.withValues(alpha: 0.8),
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    'Written by AI. Edit it before you apply.',
+                    style: AppText.caption.copyWith(color: AppColors.brand700),
+                    maxLines: 2,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s8),
             TextField(
               controller: controller,
               maxLines: 8,
               minLines: 5,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textDark,
-                height: 1.5,
-              ),
-              decoration: InputDecoration(
+              textCapitalization: TextCapitalization.sentences,
+              style: AppText.body.copyWith(color: AppColors.title),
+              decoration: const InputDecoration(
                 hintText: 'Your cover letter will appear here…',
-                hintStyle: TextStyle(
-                    fontSize: 13, color: AppColors.grey400, height: 1.5),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFFE8EDF5)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide:
-                      const BorderSide(color: AppColors.primary, width: 1.5),
-                ),
-                contentPadding: const EdgeInsets.all(12),
+                contentPadding: EdgeInsets.all(AppSpacing.s12),
               ),
             ),
           ],
@@ -2225,152 +1433,28 @@ class _AiCoverStateContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
             errorCode == 'INSUFFICIENT_CREDITS'
                 ? _AiGenerateButton(
-                    label: 'Upgrade Plan',
+                    label: 'Upgrade plan',
+                    icon: Icons.workspace_premium_outlined,
                     onTap: () {
                       Navigator.of(context).pop();
                       context.push(PlansView.routePath);
                     },
                   )
-                : _AiGenerateButton(label: 'Try Again', onTap: onGenerate),
+                : _AiGenerateButton(
+                    label: 'Try again',
+                    icon: Icons.refresh_rounded,
+                    onTap: onGenerate,
+                  ),
           ],
         ),
     };
   }
 }
 
-// ── Manual Cover Letter Card ───────────────────────────────────────────────────
-
-class _ManualCoverCard extends StatelessWidget {
-  final bool selected;
-  final TextEditingController controller;
-  final VoidCallback onTap;
-
-  const _ManualCoverCard({
-    required this.selected,
-    required this.controller,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary.withValues(alpha: 0.09)
-                            : const Color(0xFFF5F7FA),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        Icons.edit_outlined,
-                        size: 20,
-                        color:
-                            selected ? AppColors.primary : AppColors.grey400,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Write Manually',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Type your own cover letter',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF9EA3AE),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _RadioDot(selected: selected),
-                  ],
-                ),
-              ),
-            ),
-            if (selected) ...[
-              Container(
-                  height: 1, color: AppColors.primary.withValues(alpha: 0.12)),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextField(
-                  controller: controller,
-                  maxLines: 6,
-                  minLines: 4,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textDark,
-                    height: 1.5,
-                  ),
-                  decoration: InputDecoration(
-                    hintText:
-                        'Dear Hiring Manager,\n\nI am excited to apply for...',
-                    hintStyle: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.grey400,
-                      height: 1.5,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide:
-                          const BorderSide(color: Color(0xFFE8EDF5)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide:
-                          const BorderSide(color: Color(0xFFE8EDF5)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                          color: AppColors.primary, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.all(12),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Step 3: Screening Questions ────────────────────────────────────────────────
+// ── Step 3: Screening questions ───────────────────────────────────────────────
 
 class _ScreeningStep extends StatelessWidget {
   final List<ScreeningQuestion> questions;
@@ -2388,26 +1472,15 @@ class _ScreeningStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Screening Questions',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'The employer requires answers to these questions',
-          style: TextStyle(fontSize: 13, color: AppColors.grey500),
-        ),
-        const SizedBox(height: 20),
+        const _StepTitle('Screening questions',
+            'The employer asks these before reviewing your application.'),
         ...questions.map((q) => _QuestionCard(
+              key: ValueKey('q-${q.id}'),
               question: q,
               answer: answers[q.id] ?? '',
               onChanged: (v) => onAnswerChanged(q.id, v),
             )),
-        const SizedBox(height: 32),
+        const SizedBox(height: AppSpacing.s16),
       ],
     );
   }
@@ -2419,6 +1492,7 @@ class _QuestionCard extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   const _QuestionCard({
+    super.key,
     required this.question,
     required this.answer,
     required this.onChanged,
@@ -2426,14 +1500,8 @@ class _QuestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8F9FB),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2443,30 +1511,19 @@ class _QuestionCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   question.questionText,
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: AppText.body.copyWith(
+                    color: AppColors.title,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                    height: 1.4,
                   ),
                 ),
               ),
-              if (question.isRequired)
-                Container(
-                  margin: const EdgeInsets.only(left: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'Required',
-                    style: TextStyle(fontSize: 10, color: Colors.red),
-                  ),
-                ),
+              if (question.isRequired) ...[
+                const SizedBox(width: AppSpacing.s8),
+                const AppStatusChip(label: 'Required'),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           _buildInput(),
         ],
       ),
@@ -2493,36 +1550,39 @@ class _QuestionCard extends StatelessWidget {
   }
 }
 
-class _TextInput extends StatelessWidget {
+/// Free-text answer. Keeps ONE controller for its lifetime (a new controller
+/// on every rebuild used to reset the cursor while typing).
+class _TextInput extends StatefulWidget {
   final String answer;
   final ValueChanged<String> onChanged;
   const _TextInput({required this.answer, required this.onChanged});
 
   @override
+  State<_TextInput> createState() => _TextInputState();
+}
+
+class _TextInputState extends State<_TextInput> {
+  late final TextEditingController _ctrl =
+      TextEditingController(text: widget.answer);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextField(
-      controller: TextEditingController(text: answer),
-      onChanged: onChanged,
+      controller: _ctrl,
+      onChanged: widget.onChanged,
       maxLines: 3,
       minLines: 2,
-      style: const TextStyle(fontSize: 13, color: AppColors.textDark),
-      decoration: InputDecoration(
+      textCapitalization: TextCapitalization.sentences,
+      style: AppText.body.copyWith(color: AppColors.title),
+      decoration: const InputDecoration(
         hintText: 'Type your answer…',
-        hintStyle: TextStyle(fontSize: 13, color: AppColors.grey400),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.grey300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: AppColors.grey300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: AppColors.primary),
-        ),
+        contentPadding: EdgeInsets.all(AppSpacing.s12),
       ),
     );
   }
@@ -2536,39 +1596,19 @@ class _YesNoInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: ['Yes', 'No'].map((opt) {
-        final selected = answer == opt;
-        return Padding(
-          padding: const EdgeInsets.only(right: 10),
-          child: GestureDetector(
-            onTap: () => onChanged(opt),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.primary.withValues(alpha: 0.1)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: selected ? AppColors.primary : AppColors.grey300,
-                  width: selected ? 1.5 : 1,
-                ),
-              ),
-              child: Text(
-                opt,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight:
-                      selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? AppColors.primary : AppColors.grey600,
-                ),
-              ),
+      children: [
+        for (final opt in const ['Yes', 'No']) ...[
+          SizedBox(
+            height: 44,
+            child: FilterPill(
+              label: opt,
+              selected: answer == opt,
+              onTap: () => onChanged(opt),
             ),
           ),
-        );
-      }).toList(),
+          const SizedBox(width: AppSpacing.s8),
+        ],
+      ],
     );
   }
 }
@@ -2595,74 +1635,78 @@ class _ChoiceInput extends StatelessWidget {
     return Column(
       children: options.map((opt) {
         final isSelected = selected.contains(opt);
-        return GestureDetector(
-          onTap: () {
-            if (multiSelect) {
-              final next = Set<String>.from(selected);
-              if (isSelected) {
-                next.remove(opt);
-              } else {
-                next.add(opt);
-              }
-              onChanged(next.join(', '));
-            } else {
-              onChanged(opt);
-            }
-          },
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? AppColors.primary.withValues(alpha: 0.08)
-                  : Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color:
-                    isSelected ? AppColors.primary : AppColors.grey300,
-                width: isSelected ? 1.5 : 1,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+          child: Material(
+            color: isSelected ? AppColors.brand50 : AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.mdAll,
+              side: BorderSide(
+                color: isSelected ? AppColors.brand600 : AppColors.borderStrong,
               ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: multiSelect
-                        ? BoxShape.rectangle
-                        : BoxShape.circle,
-                    borderRadius:
-                        multiSelect ? BorderRadius.circular(4) : null,
-                    color: isSelected ? AppColors.primary : Colors.white,
-                    border: Border.all(
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.grey400,
-                    ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                if (multiSelect) {
+                  final next = Set<String>.from(selected);
+                  if (isSelected) {
+                    next.remove(opt);
+                  } else {
+                    next.add(opt);
+                  }
+                  onChanged(next.join(', '));
+                } else {
+                  onChanged(opt);
+                }
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
+                  child: Row(
+                    children: [
+                      multiSelect
+                          ? Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(4),
+                                color: isSelected
+                                    ? AppColors.brand950
+                                    : AppColors.surface,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.brand950
+                                      : AppColors.borderStrong,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: isSelected
+                                  ? const Icon(Icons.check_rounded,
+                                      size: 14, color: AppColors.surface)
+                                  : null,
+                            )
+                          : _RadioDot(selected: isSelected),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(
+                        child: Text(
+                          opt,
+                          style: AppText.label.copyWith(
+                            color: isSelected
+                                ? AppColors.brand950
+                                : AppColors.title,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: isSelected
-                      ? const Icon(Icons.check,
-                          size: 12, color: Colors.white)
-                      : null,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    opt,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.textDark,
-                      fontWeight: isSelected
-                          ? FontWeight.w500
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         );
@@ -2671,7 +1715,7 @@ class _ChoiceInput extends StatelessWidget {
   }
 }
 
-// ── Step 4: Review ─────────────────────────────────────────────────────────────
+// ── Step 4: Review ────────────────────────────────────────────────────────────
 
 class _ReviewStep extends StatelessWidget {
   final JobModel job;
@@ -2699,37 +1743,37 @@ class _ReviewStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resumeLabel = switch (resumeChoice) {
-      _ResumeChoice.skip => 'Using Profile Information',
+      _ResumeChoice.skip => 'Using your profile information',
       _ResumeChoice.ai =>
-        resumeIsAiGenerated ? 'AI Tailored Resume' : 'AI Resume (pending)',
+        resumeIsAiGenerated ? 'AI tailored resume' : 'AI resume (not ready)',
       _ResumeChoice.saved => selectedResume?.displayName ?? '—',
       _ResumeChoice.upload => uploadedResumeFilename ?? '—',
     };
     final resumeSub = switch (resumeChoice) {
       _ResumeChoice.skip => 'No resume attached',
-      _ResumeChoice.ai => 'Generated specifically for this job',
+      _ResumeChoice.ai => 'Written for this job',
       _ResumeChoice.saved => 'Your saved resume',
-      _ResumeChoice.upload => 'Uploaded from device',
+      _ResumeChoice.upload => 'Uploaded from your device',
     };
 
     final coverLabel = switch (coverChoice) {
-      _CoverChoice.skip => 'No Cover Letter',
-      _CoverChoice.upload => uploadedCoverFilename ?? 'Uploaded File',
+      _CoverChoice.skip => 'No cover letter',
+      _CoverChoice.upload => uploadedCoverFilename ?? 'Uploaded file',
       _CoverChoice.manual => coverText.isNotEmpty
           ? '"${coverText.substring(0, coverText.length.clamp(0, 55))}…"'
-          : 'Manual (empty)',
+          : 'Written by you (empty)',
       _CoverChoice.aiProfile ||
       _CoverChoice.aiUpload ||
       _CoverChoice.aiPrimary =>
-        coverIsAiGenerated ? 'AI Generated Cover Letter' : 'AI (pending)',
+        coverIsAiGenerated ? 'AI cover letter' : 'AI cover letter (not ready)',
     };
     final coverSub = switch (coverChoice) {
       _CoverChoice.skip => 'Skipped',
       _CoverChoice.upload => 'Uploaded file',
-      _CoverChoice.manual => 'Written manually',
-      _CoverChoice.aiProfile => 'Generated from your profile',
-      _CoverChoice.aiUpload => 'Generated from uploaded resume',
-      _CoverChoice.aiPrimary => 'Generated from primary resume',
+      _CoverChoice.manual => 'Written by you',
+      _CoverChoice.aiProfile => 'Written from your profile',
+      _CoverChoice.aiUpload => 'Written from the resume you uploaded',
+      _CoverChoice.aiPrimary => 'Written from your primary resume',
     };
 
     final bool hasAiContent = resumeIsAiGenerated || coverIsAiGenerated;
@@ -2737,63 +1781,27 @@ class _ReviewStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Review Your Application',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textDark,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Check the details before submitting',
-          style: TextStyle(fontSize: 13, color: AppColors.grey500),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EDF5)),
-          ),
+        const _StepTitle('Review your application',
+            'Check the details, then send it.'),
+        AppCard(
           child: Row(
             children: [
-              if (job.companyLogoUrl != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    job.companyLogoUrl!,
-                    width: 46,
-                    height: 46,
-                    fit: BoxFit.cover,
-                    errorBuilder: (ctx, err, stack) =>
-                        _FallbackLogo(name: job.company),
-                  ),
-                )
-              else
-                _FallbackLogo(name: job.company),
-              const SizedBox(width: 14),
+              JobCompanyLogo(url: job.companyLogoUrl, name: job.company),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       job.title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                      maxLines: 1,
+                      style: AppText.subtitle,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       '${job.company} · ${job.location}',
-                      style: TextStyle(
-                          fontSize: 12, color: AppColors.grey500),
+                      style: AppText.caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2803,108 +1811,36 @@ class _ReviewStep extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.s12),
         _ReviewRow(
           icon: Icons.description_outlined,
-          label: 'RESUME',
+          label: 'Resume',
           value: resumeLabel,
           subtitle: resumeSub,
           showAiBadge: resumeIsAiGenerated,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.s12),
         _ReviewRow(
           icon: Icons.mail_outline_rounded,
-          label: 'COVER LETTER',
+          label: 'Cover letter',
           value: coverLabel,
           subtitle: coverSub,
           showAiBadge: coverIsAiGenerated,
         ),
+        const SizedBox(height: AppSpacing.s16),
         if (hasAiContent) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF8E6),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFFFD166).withValues(alpha: 0.5)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.auto_awesome,
-                    size: 14, color: Color(0xFFB87A00)),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'This application includes AI-generated content',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF7A5300),
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          const _NoteRow(
+            icon: Icons.auto_awesome_outlined,
+            text: 'This application includes content written by AI.',
           ),
+          const SizedBox(height: AppSpacing.s8),
         ],
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(12),
-            border:
-                Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded,
-                  size: 16, color: AppColors.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'You can track your application status from your profile page.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.primary.withValues(alpha: 0.85),
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        const _NoteRow(
+          icon: Icons.info_outline_rounded,
+          text: 'Track this application any time in Applied jobs.',
         ),
-        const SizedBox(height: 32),
+        const SizedBox(height: AppSpacing.s16),
       ],
-    );
-  }
-}
-
-class _FallbackLogo extends StatelessWidget {
-  final String name;
-  const _FallbackLogo({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.primary,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2926,65 +1862,40 @@ class _ReviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
-      ),
+    return AppCard(
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF0F4FF),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 18, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
+          AppIconTile(icon),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Color(0xFFB0B8C8),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                  ),
+                  label.toUpperCase(),
+                  style: AppText.micro.copyWith(letterSpacing: 0.6),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Row(
                   children: [
                     Flexible(
                       child: Text(
                         value,
-                        style: const TextStyle(
-                          fontSize: 13,
+                        style: AppText.label.copyWith(
+                          color: AppColors.title,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textDark,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (showAiBadge) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.s8),
                       const _AiBadge(),
                     ],
                   ],
                 ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF9EA3AE),
-                  ),
-                ),
+                Text(subtitle, style: AppText.caption),
               ],
             ),
           ),
@@ -2994,8 +1905,32 @@ class _ReviewRow extends StatelessWidget {
   }
 }
 
-// ── Bottom Bar ─────────────────────────────────────────────────────────────────
+/// Quiet note under the review: muted icon + caption, no box.
+class _NoteRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _NoteRow({required this.icon, required this.text});
 
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 16, color: AppColors.muted),
+        ),
+        const SizedBox(width: AppSpacing.s8),
+        Expanded(child: Text(text, style: AppText.caption)),
+      ],
+    );
+  }
+}
+
+// ── Bottom bar ────────────────────────────────────────────────────────────────
+
+/// One primary action per step: "Next" (disabled until the step is done)
+/// or "Submit application"; "Back" is the secondary button.
 class _BottomBar extends StatelessWidget {
   final int step;
   final int maxStep;
@@ -3017,213 +1952,48 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFF0F3F8))),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-        child: Row(
-          children: [
-            if (step > 0)
-              GestureDetector(
-                onTap: onBack,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.arrow_back_ios_rounded,
-                        size: 13, color: AppColors.grey500),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Back',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.grey600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const Spacer(),
-            if (step < maxStep)
-              GestureDetector(
-                onTap: canProceed ? onNext : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 28, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: canProceed
-                        ? AppColors.primaryDark
-                        : const Color(0xFFE0E5EE),
-                    borderRadius: BorderRadius.circular(40),
-                    boxShadow: canProceed
-                        ? [
-                            BoxShadow(
-                              color:
-                                  AppColors.primaryDark.withValues(alpha: 0.25),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
-                            ),
-                          ]
-                        : [],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Next',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: canProceed
-                              ? Colors.white
-                              : AppColors.grey400,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 15,
-                        color: canProceed
-                            ? Colors.white
-                            : AppColors.grey400,
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else
-              GestureDetector(
-                onTap: onSubmit,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 28, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryDark,
-                    borderRadius: BorderRadius.circular(40),
-                    boxShadow: isSubmitting
-                        ? []
-                        : [
-                            BoxShadow(
-                              color: AppColors.primaryDark
-                                  .withValues(alpha: 0.28),
-                              blurRadius: 18,
-                              offset: const Offset(0, 7),
-                            ),
-                          ],
-                  ),
-                  child: isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Submit Application',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: 8),
-                            Icon(Icons.check_circle_outline_rounded,
-                                size: 16, color: Colors.white),
-                          ],
-                        ),
-                ),
-              ),
-          ],
-        ),
+    final isLast = step >= maxStep;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
-    );
-  }
-}
-
-// ── Shared Option Card ─────────────────────────────────────────────────────────
-
-class _OptionCard extends StatelessWidget {
-  final bool selected;
-  final VoidCallback onTap;
-  final Color leadingBg;
-  final IconData leadingIcon;
-  final Color leadingIconColor;
-  final String title;
-  final String subtitle;
-
-  const _OptionCard({
-    required this.selected,
-    required this.onTap,
-    required this.leadingBg,
-    required this.leadingIcon,
-    required this.leadingIconColor,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE8EDF5),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+      child: SafeArea(
+        top: false,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, AppSpacing.s12),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: leadingBg,
-                  borderRadius: BorderRadius.circular(10),
+              if (step > 0) ...[
+                OutlinedButton(
+                  onPressed: onBack,
+                  child: const Text('Back'),
                 ),
-                child: Icon(leadingIcon, size: 20, color: leadingIconColor),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s12),
+              ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textDark,
+                child: isLast
+                    ? FilledButton(
+                        onPressed: onSubmit,
+                        child: isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: AppColors.surface,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Submit application'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: canProceed ? onNext : null,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                        label: const Text('Next'),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF9EA3AE),
-                      ),
-                    ),
-                  ],
-                ),
               ),
-              const SizedBox(width: 8),
-              _RadioDot(selected: selected),
             ],
           ),
         ),
@@ -3232,7 +2002,216 @@ class _OptionCard extends StatelessWidget {
   }
 }
 
-// ── Radio Dot ──────────────────────────────────────────────────────────────────
+// ── Choice card ───────────────────────────────────────────────────────────────
+
+/// A selectable option (design system: selected = `brand50` header,
+/// `brand600` border, `brand950` text). When selected, [child] opens below
+/// the header on `surface`.
+class _ChoiceCard extends StatelessWidget {
+  final bool selected;
+  final VoidCallback? onTap;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool ai;
+  final Widget? child;
+  final EdgeInsetsGeometry childPadding;
+
+  const _ChoiceCard({
+    required this.selected,
+    required this.onTap,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.ai = false,
+    this.child,
+    this.childPadding = const EdgeInsets.all(AppSpacing.s16),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: AppMotion.base,
+      curve: AppMotion.enter,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: selected ? AppColors.brand600 : AppColors.border,
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.lgAll,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: selected ? AppColors.brand50 : AppColors.surface,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.s16),
+                  child: Row(
+                    children: [
+                      AppIconTile(
+                        icon,
+                        background:
+                            selected ? AppColors.surface : AppColors.sunken,
+                      ),
+                      const SizedBox(width: AppSpacing.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    style: AppText.body.copyWith(
+                                      color: selected
+                                          ? AppColors.brand950
+                                          : AppColors.title,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (ai) ...[
+                                  const SizedBox(width: AppSpacing.s8),
+                                  const _AiBadge(),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: AppText.caption,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.s8),
+                      _RadioDot(selected: selected),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (selected && child != null) ...[
+              const Divider(height: 1),
+              Padding(padding: childPadding, child: child),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Picked-file row (file tile, name, Change, remove) or a "Choose file"
+/// outlined button when nothing is picked yet.
+class _FilePickRow extends StatelessWidget {
+  final String? filename;
+  final String pickLabel;
+  final VoidCallback onPick;
+  final VoidCallback? onClear;
+
+  const _FilePickRow({
+    required this.filename,
+    required this.pickLabel,
+    required this.onPick,
+    this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (filename == null) {
+      return OutlinedButton.icon(
+        onPressed: onPick,
+        icon: const Icon(Icons.attach_file_rounded, size: 18),
+        label: Text(pickLabel),
+      );
+    }
+    return Row(
+      children: [
+        const AppIconTile(Icons.insert_drive_file_outlined),
+        const SizedBox(width: AppSpacing.s12),
+        Expanded(
+          child: Text(
+            filename!,
+            style: AppText.label.copyWith(color: AppColors.title),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton(
+          onPressed: onPick,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+          ),
+          child: const Text('Change'),
+        ),
+        if (onClear != null)
+          IconButton(
+            onPressed: onClear,
+            tooltip: 'Remove file',
+            icon: const Icon(Icons.close_rounded,
+                size: 20, color: AppColors.muted),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Ready" line: success check in a `mint50` circle + title + caption.
+class _ReadyRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  const _ReadyRow({required this.title, required this.subtitle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: const BoxDecoration(
+            color: AppColors.mint50,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.check_rounded,
+              color: AppColors.success, size: 20),
+        ),
+        const SizedBox(width: AppSpacing.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppText.label.copyWith(
+                  color: AppColors.successText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(subtitle, style: AppText.caption),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Radio dot ─────────────────────────────────────────────────────────────────
 
 class _RadioDot extends StatelessWidget {
   final bool selected;
@@ -3241,35 +2220,24 @@ class _RadioDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
+      duration: AppMotion.fast,
       width: 20,
       height: 20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? AppColors.primary : Colors.transparent,
+        color: AppColors.surface,
         border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFD0D5DD),
-          width: 1.5,
+          color: selected ? AppColors.brand950 : AppColors.borderStrong,
+          width: selected ? 6 : 1.5,
         ),
       ),
-      child: selected
-          ? Center(
-              child: Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-              ),
-            )
-          : null,
     );
   }
 }
 
-// ── AI Shared Widgets ──────────────────────────────────────────────────────────
+// ── AI shared widgets ─────────────────────────────────────────────────────────
 
+/// 48×48 secondary icon button (outlined, like the theme's OutlinedButton).
 class _IconActionButton extends StatelessWidget {
   final VoidCallback onPressed;
   final IconData icon;
@@ -3283,57 +2251,46 @@ class _IconActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 40,
-      width: 40,
-      decoration: BoxDecoration(
-        border:
-            Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: IconButton(
+    return Tooltip(
+      message: tooltip,
+      child: OutlinedButton(
         onPressed: onPressed,
-        icon: Icon(icon, size: 18, color: AppColors.primary),
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          maximumSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+        ),
+        child: Icon(icon, size: 20, color: AppColors.title),
       ),
     );
   }
 }
 
+/// Small "AI" tag: `brand950` with `mint200` text (mint only on teal).
 class _AiBadge extends StatelessWidget {
   const _AiBadge();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF4D6),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: const Color(0xFFFFD166).withValues(alpha: 0.6)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: const BoxDecoration(
+        color: AppColors.brand950,
+        borderRadius: AppRadius.smAll,
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.auto_awesome, size: 9, color: Color(0xFFB87A00)),
-          SizedBox(width: 3),
-          Text(
-            'AI',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFFB87A00),
-              letterSpacing: 0.2,
-            ),
-          ),
+          const Icon(Icons.auto_awesome, size: 10, color: AppColors.mint200),
+          const SizedBox(width: 2),
+          Text('AI', style: AppText.micro.copyWith(color: AppColors.mint200)),
         ],
       ),
     );
   }
 }
 
+/// What the AI will do and that it costs credits: neutral note.
 class _AiFeatureNotice extends StatelessWidget {
   final String message;
   const _AiFeatureNotice({required this.message});
@@ -3341,26 +2298,24 @@ class _AiFeatureNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E6),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-            color: const Color(0xFFFFD166).withValues(alpha: 0.5)),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.auto_awesome, size: 14, color: Color(0xFFB87A00)),
-          const SizedBox(width: 8),
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Icons.auto_awesome_outlined,
+                size: 16, color: AppColors.brand600),
+          ),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFF7A5300),
-                height: 1.4,
-              ),
+              style: AppText.caption.copyWith(color: AppColors.body),
             ),
           ),
         ],
@@ -3369,45 +2324,24 @@ class _AiFeatureNotice extends StatelessWidget {
   }
 }
 
+/// The step's main AI action: themed primary button with an icon.
 class _AiGenerateButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
+  final IconData icon;
 
-  const _AiGenerateButton({required this.label, required this.onTap});
+  const _AiGenerateButton({
+    required this.label,
+    required this.onTap,
+    this.icon = Icons.auto_awesome,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.primaryDark,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primaryDark.withValues(alpha: 0.22),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.auto_awesome, size: 15, color: Colors.white),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return FilledButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon, size: 18),
+      label: Text(label),
     );
   }
 }
@@ -3423,33 +2357,31 @@ class _AiLoadingContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: AppColors.primary,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+      child: Column(
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: AppColors.brand600,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          message,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textDark,
+          const SizedBox(height: AppSpacing.s12),
+          Text(
+            message,
+            style: AppText.label.copyWith(
+              color: AppColors.title,
+              fontWeight: FontWeight.w600,
+            ),
+            textAlign: TextAlign.center,
           ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subMessage,
-          style: TextStyle(fontSize: 11, color: AppColors.grey500),
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: 2),
+          Text(subMessage, style: AppText.caption, textAlign: TextAlign.center),
+        ],
+      ),
     );
   }
 }
@@ -3460,26 +2392,36 @@ class _AiErrorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.error_outline, size: 16, color: Colors.red.shade400),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.red.shade600,
-              height: 1.4,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Icons.error_outline_rounded,
+                size: 18, color: AppColors.errorText),
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Text(
+              message,
+              style: AppText.caption.copyWith(color: AppColors.errorText),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
+/// Error toast shown over the sheet when submitting fails (design system:
+/// Toast — `surface`, `radius-md`, `shadow-float`, status icon in a soft
+/// circle). Slides up 12px and fades; stays 3.5 s.
 class _ErrorOverlay extends StatefulWidget {
   final String message;
   final VoidCallback onRemove;
@@ -3499,11 +2441,10 @@ class _ErrorOverlayState extends State<_ErrorOverlay>
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 280));
-    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _slide = Tween(begin: const Offset(0, 0.3), end: Offset.zero)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
+    _ctrl = AnimationController(vsync: this, duration: AppMotion.slow);
+    _opacity = CurvedAnimation(parent: _ctrl, curve: AppMotion.enter);
+    _slide = Tween(begin: const Offset(0, 0.25), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _ctrl, curve: AppMotion.enter));
     _ctrl.forward();
     Future.delayed(const Duration(milliseconds: 3500), _dismiss);
   }
@@ -3521,11 +2462,11 @@ class _ErrorOverlayState extends State<_ErrorOverlay>
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom + 24;
+    final bottom = MediaQuery.paddingOf(context).bottom + AppSpacing.s24;
     return Positioned(
       bottom: bottom,
-      left: 16,
-      right: 16,
+      left: AppSpacing.s16,
+      right: AppSpacing.s16,
       child: FadeTransition(
         opacity: _opacity,
         child: SlideTransition(
@@ -3533,22 +2474,32 @@ class _ErrorOverlayState extends State<_ErrorOverlay>
           child: Material(
             color: Colors.transparent,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.red.shade600,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 10,
-                      offset: Offset(0, 4)),
-                ],
+              padding: const EdgeInsets.all(AppSpacing.s12),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadius.mdAll,
+                boxShadow: AppShadows.float,
               ),
-              child: Text(
-                widget.message,
-                style:
-                    const TextStyle(color: Colors.white, fontSize: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: const BoxDecoration(
+                      color: AppColors.errorSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.priority_high_rounded,
+                        size: 18, color: AppColors.errorText),
+                  ),
+                  const SizedBox(width: AppSpacing.s12),
+                  Expanded(
+                    child: Text(
+                      widget.message,
+                      style: AppText.label.copyWith(color: AppColors.title),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

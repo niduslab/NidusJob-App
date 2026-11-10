@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/auth/view/auth_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/login_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/password_rules.dart';
@@ -42,15 +44,11 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
       _newPasswordController.text.contains(RegExp(r'[0-9]'));
   bool get _passwordValid =>
       _hasMinLength && _hasUppercase && _hasLowercase && _hasNumber;
-  bool get _canSubmit => _passwordValid && !_loading;
 
   @override
   void initState() {
     super.initState();
     _newPasswordController.addListener(() => setState(() {}));
-    for (final fn in [_newPasswordFocusNode, _confirmFocusNode]) {
-      fn.addListener(() => setState(() {}));
-    }
   }
 
   @override
@@ -109,96 +107,41 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 40,
-            bottom: 40 + MediaQuery.of(context).viewInsets.bottom,
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.s24,
+            AppSpacing.s16,
+            AppSpacing.s24,
+            AppSpacing.s32 + MediaQuery.of(context).viewInsets.bottom,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: () => context.go(LoginView.routePath),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.grey100,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back,
-                    color: AppColors.black87,
-                    size: 20,
-                  ),
-                ),
+              AuthBackButton(onPressed: () => context.go(LoginView.routePath)),
+              const SizedBox(height: AppSpacing.s24),
+              const AuthLogo(),
+              const SizedBox(height: AppSpacing.s32),
+              const AuthHeading(
+                title: 'Set a new password',
+                subtitle: 'Your new password must be different from '
+                    'passwords you used before.',
               ),
-              const SizedBox(height: 40),
-
-              Center(
-                child: SizedBox(
-                  height: 80,
-                  width: 250,
-                  child: Image.asset(
-                    'assets/images/Nidusjob.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: Text(
-                        'NidusJob',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 60),
-
-              const Text(
-                'Set New Password',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.black87,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Your new password must be different from previously used passwords.',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.grey600,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 48),
-
-              const Text(
-                'New Password',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildPasswordField(
+              const SizedBox(height: AppSpacing.s32),
+              const AuthLabel('New password'),
+              AuthTextField(
                 controller: _newPasswordController,
                 focusNode: _newPasswordFocusNode,
                 hint: '••••••••',
-                visible: _newVisible,
-                onToggle: () => setState(() => _newVisible = !_newVisible),
-                textInputAction: TextInputAction.next,
+                icon: Icons.lock_outline_rounded,
+                obscureText: !_newVisible,
+                suffix: PasswordVisibilityButton(
+                  visible: _newVisible,
+                  onPressed: () => setState(() => _newVisible = !_newVisible),
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.s8),
               PasswordRules(
                 hasMinLength: _hasMinLength,
                 hasUppercase: _hasUppercase,
@@ -206,131 +149,31 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 hasNumber: _hasNumber,
                 show: _newPasswordController.text.isNotEmpty,
               ),
-              const SizedBox(height: 24),
-
-              const Text(
-                'Confirm Password',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _buildPasswordField(
+              const SizedBox(height: AppSpacing.s16),
+              const AuthLabel('Confirm password'),
+              AuthTextField(
                 controller: _confirmController,
                 focusNode: _confirmFocusNode,
                 hint: '••••••••',
-                visible: _confirmVisible,
-                onToggle: () =>
-                    setState(() => _confirmVisible = !_confirmVisible),
+                icon: Icons.lock_outline_rounded,
+                obscureText: !_confirmVisible,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: 40),
-
-              GestureDetector(
-                onTap: _canSubmit ? _submit : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: double.infinity,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: _canSubmit
-                        ? AppColors.primaryDark
-                        : AppColors.grey300,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: _loading
-                        ? const SizedBox(
-                            height: 22,
-                            width: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Reset Password',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                  ),
+                suffix: PasswordVisibilityButton(
+                  visible: _confirmVisible,
+                  onPressed: () =>
+                      setState(() => _confirmVisible = !_confirmVisible),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.s32),
+              AuthPrimaryButton(
+                label: 'Reset password',
+                loading: _loading,
+                onPressed: _passwordValid ? _submit : null,
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildPasswordField({
-    required TextEditingController controller,
-    required FocusNode focusNode,
-    required String hint,
-    required bool visible,
-    required VoidCallback onToggle,
-    TextInputAction textInputAction = TextInputAction.next,
-    ValueChanged<String>? onSubmitted,
-  }) {
-    final focused = focusNode.hasFocus;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.grey50,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: focused ? AppColors.primary : AppColors.grey200,
-          width: focused ? 2.0 : 1.5,
-        ),
-        boxShadow: focused
-            ? [
-                BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.lock_outline,
-            color: focused ? AppColors.primary : AppColors.grey500,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              obscureText: !visible,
-              textInputAction: textInputAction,
-              onSubmitted: onSubmitted,
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(color: AppColors.grey400),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              style: const TextStyle(fontSize: 16, color: AppColors.black87),
-            ),
-          ),
-          GestureDetector(
-            onTap: onToggle,
-            child: Icon(
-              visible ? Icons.visibility_off : Icons.visibility,
-              color: focused ? AppColors.primary : AppColors.grey500,
-              size: 22,
-            ),
-          ),
-        ],
       ),
     );
   }

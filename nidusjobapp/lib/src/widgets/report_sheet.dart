@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
 /// Backend report reason codes — same list for job posts and employer
 /// profiles (web `ReportReason` / `JobReportReason`).
@@ -92,54 +95,46 @@ class _ReportSheetState extends State<ReportSheet> {
               MediaQuery.viewInsetsOf(context).bottom,
         ),
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          color: AppColors.surface,
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              20, 20, 20, 20 + MediaQuery.viewPaddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s12,
+              AppSpacing.s24, AppSpacing.s24 + MediaQuery.viewPaddingOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.title,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text('Help us keep the platform safe',
-                  style: TextStyle(fontSize: 13, color: AppColors.grey500)),
-              const SizedBox(height: 16),
+              const Center(child: AppSheetHandle()),
+              const SizedBox(height: AppSpacing.s16),
+              Text(widget.title, style: AppText.headline),
+              const SizedBox(height: AppSpacing.s4),
+              Text('Help us keep the platform safe', style: AppText.body),
+              const SizedBox(height: AppSpacing.s16),
+              Text(
+                'Reason',
+                style: AppText.label.copyWith(
+                  color: AppColors.title,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.s8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AppSpacing.s8,
+                runSpacing: AppSpacing.s8,
                 children: [
                   for (final r in reportReasons)
-                    ChoiceChip(
-                      label: Text(r.label),
+                    FilterPill(
+                      label: r.label,
                       selected: _reason == r.value,
-                      onSelected: _loading
-                          ? null
-                          : (_) => setState(() => _reason = r.value),
-                      showCheckmark: false,
-                      selectedColor: AppColors.primaryDark,
-                      backgroundColor: AppColors.grey100,
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        color: _reason == r.value
-                            ? Colors.white
-                            : AppColors.grey700,
-                      ),
-                      side: BorderSide(
-                        color: _reason == r.value
-                            ? AppColors.primaryDark
-                            : AppColors.grey200,
-                      ),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20)),
+                      onTap: _loading
+                          ? () {}
+                          : () => setState(() => _reason = r.value),
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s16),
               TextField(
                 controller: _ctrl,
                 enabled: !_loading,
@@ -147,58 +142,45 @@ class _ReportSheetState extends State<ReportSheet> {
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
+                style: AppText.body.copyWith(color: AppColors.title),
+                decoration: const InputDecoration(
                   hintText: 'Describe the problem (at least $_minDescription '
                       'characters)',
-                  hintStyle: TextStyle(color: AppColors.grey400, fontSize: 13),
                   filled: true,
-                  fillColor: const Color(0xFFF4F6F9),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+                  fillColor: AppColors.surface,
                   counterText: '',
                 ),
               ),
               if (_ctrl.text.trim().isNotEmpty && !_descOk)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.only(top: AppSpacing.s4),
                   child: Text(
                     '${_minDescription - _ctrl.text.trim().length} more '
                     'characters needed',
-                    style: TextStyle(fontSize: 11, color: AppColors.grey500),
+                    style: AppText.caption,
                   ),
                 ),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpacing.s8),
                   child: Text(_error!,
                       style:
-                          TextStyle(fontSize: 12, color: Colors.red.shade700)),
+                          AppText.caption.copyWith(color: AppColors.errorText)),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s24),
               SizedBox(
                 width: double.infinity,
                 height: 48,
-                child: ElevatedButton(
-                  onPressed: canSubmit ? _submit : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade600,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.grey200,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
+                child: FilledButton(
+                  onPressed: canSubmit ? _submit : (_loading ? () {} : null),
                   child: _loading
                       ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                              strokeWidth: 2, color: AppColors.surface),
                         )
-                      : const Text('Submit Report',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      : const Text('Submit report'),
                 ),
               ),
             ],

@@ -775,12 +775,12 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
             height: 52,
             padding: EdgeInsets.only(left: t * 16),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: t),
+              color: AppColors.surface.withValues(alpha: t),
               borderRadius: BorderRadius.circular(26),
               boxShadow: t > 0.1
                   ? [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12 * t),
+                        color: AppColors.title.withValues(alpha: 0.12 * t),
                         blurRadius: 16 * t,
                         offset: Offset(0, 4 * t),
                       ),
@@ -841,7 +841,7 @@ class _ProfileRingMenuState extends State<_ProfileRingMenu>
                         width: 40,
                         height: 40,
                         decoration: const BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           shape: BoxShape.circle,
                         ),
                         child: widget.photoUrl != null

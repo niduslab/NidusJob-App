@@ -47,12 +47,12 @@
 
 ---
 
-### Design system rollout 🟡 IN PROGRESS (2026-11-09)
+### Design system rollout ✅ DONE (2026-11-10, Batch D not merged yet)
 Goal: no "AI vibe" — one palette, type scale and component set, same as nidusjob.com. Rules + previews: https://claude.ai/artifact/7v6EMkvn3m1D4TRSuUdqEQ
-- ✅ Step 1 — design system page (web teal `#004744` + mint `#A8FBD3`, Satoshi/Inter, 8 text styles, spacing, radii, shadows, motion rules).
-- ✅ Step 2 — foundation (`feature/design_system_foundation`): bundled fonts, tokens (`app_colors` / `app_text` / `app_tokens`), Material theme (`app_theme.dart`); old colour names are aliases to tokens; `google_fonts` removed; `flutter_animate` added.
-- 🟡 Step 3 — screens in batches with screenshots: ✅ A Home, bottom bar (icon-only pill), Jobs, Job detail, job card, toast, shared headers (`feature/ds_batch_a`) · ✅ B Companies (list, detail, saved, following), Profile, Resume + ATS sheet, shared `SaveIconButton`, logo tile, field-label theme (`feature/ds_batch_b`, merged PR #22) · ✅ C Applications (list, detail, tracker), interview invitations, Chat (inbox, thread), Notifications (list, settings), Saved jobs + shared `app_blocks.dart` (`feature/ds_batch_c`, not merged yet) · D Settings, Subscription, Referrals, rest. Replace the 173 hard-coded colours + 1,036 hand-written TextStyles; remove gradients (e.g. Follow button, toasts' coloured edge).
-- ⏳ Step 4 — guard test (no hard-coded `Color(0x…)` / fontSize in views), remove legacy aliases. Shared widgets still to lift into `widgets/`: `FilterPill` (applied_jobs_view; Jobs has a private `_FilterChip`), sheet shell (handle + surface + radius + safe area, duplicated across sheets — or `showDragHandle` in the theme), `ChatAvatar` (chat_thread_view), `ApplicationStatusChip`/status→tone helpers (application_detail_view), profile's field + add-button row.
+- ✅ Step 1 — design system page. ✅ Step 2 — foundation (fonts, tokens, theme; PR #20).
+- ✅ Step 3 — every screen: A Home/bar/Jobs/Job detail (PR #21) · B Companies/Profile/Resume (PR #22) · C Applications/Invitations/Chat/Notifications/Saved jobs (PR #23) · D apply sheet, job detail/search, subscription/offers, referrals/verification/settings, auth/onboarding/splash/support/legal (`feature/ds_batch_d`).
+- ✅ Step 4 — legacy aliases + `AppTextStyles` removed; guard tests in `test/const/app_theme_test.dart` block raw colours / font sizes / heavy weights / retired palette.
+- Next: check every screen on a real phone (renders can't show plugins, the logo images or the ৳ glyph). Optional shared widgets still private: selectable choice card (apply sheet), segmented toggle (plans), section eyebrow (3 copies), labelled form field, bell-with-dot action; one shared `taka()` (offers has separators, referrals' doesn't); scrollable `AppSheet` variant; `confirmDestructive` `cancelLabel` param.
 
 ## 🟡 MEDIUM — clear gaps vs web
 

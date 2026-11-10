@@ -2,11 +2,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/support/model/support_ticket_model.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_widgets.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class SupportTicketView extends ConsumerWidget {
   final int ticketId;
@@ -23,41 +27,27 @@ class SupportTicketView extends ConsumerWidget {
     final title = async.asData?.value.ref ?? 'Ticket';
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: AppHeader(title: title, showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline_rounded,
-                  size: 52, color: AppColors.grey300),
-              const SizedBox(height: 10),
-              Text(e.toString(),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.grey600)),
-              TextButton(
-                onPressed: () => ref.invalidate(provider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
+        loading: () => const _ThreadSkeleton(),
+        error: (e, _) => AppErrorState(
+          message: e.toString(),
+          onRetry: () => ref.invalidate(provider),
         ),
         data: (ticket) => Column(
           children: [
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.primary,
+                color: AppColors.brand950,
                 onRefresh: () => ref.refresh(provider.future),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
+                      AppSpacing.s12, AppSpacing.s16, AppSpacing.s16),
                   children: [
                     _Header(ticket: ticket),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpacing.s16),
                     // The ticket description is the first message.
                     _MessageBubble(
                       authorName: ticket.user.name,
@@ -97,48 +87,38 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
-      ),
+    return AppCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SupportCategoryIcon(category: ticket.category, size: 42),
-          const SizedBox(width: 12),
+          SupportCategoryIcon(category: ticket.category),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  ticket.subject,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.black87,
-                  ),
-                ),
-                const SizedBox(height: 4),
+                Text(ticket.subject, style: AppText.subtitle),
+                const SizedBox(height: 2),
                 Text(
                   '${ticket.categoryDisplay} · opened '
                   '${supportTimeAgo(ticket.createdAt)}',
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                  style: AppText.caption,
                 ),
+                const SizedBox(height: AppSpacing.s8),
+                SupportStatusBadge(
+                    status: ticket.status, label: ticket.statusDisplay),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          SupportStatusBadge(status: ticket.status, label: ticket.statusDisplay),
         ],
       ),
     );
   }
 }
 
-/// User messages on the right (brand color), support team on the left.
+/// Same bubbles as Chat: your messages `brand950` with white text on the
+/// right; the support team's `surface` + border with `title` text on the
+/// left. 16px corners, 4px on the tail side.
 class _MessageBubble extends StatelessWidget {
   final String authorName;
   final bool isAdmin;
@@ -157,24 +137,28 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mine = !isAdmin;
-    final fg = mine ? Colors.white : AppColors.black87;
+    final fg = mine ? AppColors.surface : AppColors.title;
+    final meta = mine
+        ? AppColors.surface.withValues(alpha: 0.7)
+        : AppColors.muted;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+          maxWidth: MediaQuery.sizeOf(context).width * 0.8,
         ),
         child: Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s12, AppSpacing.s8, AppSpacing.s12, AppSpacing.s12),
           decoration: BoxDecoration(
-            color: mine ? AppColors.primaryDark : Colors.white,
-            border: mine ? null : Border.all(color: AppColors.grey200),
+            color: mine ? AppColors.brand950 : AppColors.surface,
+            border: mine ? null : Border.all(color: AppColors.border),
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(14),
-              topRight: const Radius.circular(14),
-              bottomLeft: Radius.circular(mine ? 14 : 4),
-              bottomRight: Radius.circular(mine ? 4 : 14),
+              topLeft: const Radius.circular(AppRadius.lg),
+              topRight: const Radius.circular(AppRadius.lg),
+              bottomLeft: Radius.circular(mine ? AppRadius.lg : 4),
+              bottomRight: Radius.circular(mine ? 4 : AppRadius.lg),
             ),
           ),
           child: Column(
@@ -185,39 +169,28 @@ class _MessageBubble extends StatelessWidget {
                 children: [
                   if (isAdmin) ...[
                     const Icon(Icons.support_agent_rounded,
-                        size: 14, color: AppColors.primary),
-                    const SizedBox(width: 4),
+                        size: 14, color: AppColors.brand600),
+                    const SizedBox(width: AppSpacing.s4),
                   ],
                   Flexible(
                     child: Text(
                       isAdmin ? 'NidusJob Support' : 'You',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: mine
-                            ? Colors.white.withValues(alpha: 0.85)
-                            : AppColors.primary,
+                      style: AppText.caption.copyWith(
+                        color: mine ? AppColors.mint200 : AppColors.brand700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.s8),
                   Text(
                     supportTimeAgo(createdAt),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: mine
-                          ? Colors.white.withValues(alpha: 0.6)
-                          : AppColors.grey500,
-                    ),
+                    style: AppText.caption.copyWith(color: meta),
                   ),
                 ],
               ),
               if (body.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                SelectableText(
-                  body,
-                  style: TextStyle(fontSize: 14, height: 1.45, color: fg),
-                ),
+                const SizedBox(height: AppSpacing.s4),
+                SelectableText(body, style: AppText.body.copyWith(color: fg)),
               ],
               for (final a in attachments)
                 AttachmentTile(attachment: a, onDark: mine),
@@ -238,22 +211,23 @@ class _ClosedBanner extends StatelessWidget {
       top: false,
       child: Container(
         width: double.infinity,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.grey100,
-          borderRadius: BorderRadius.circular(12),
+        margin: const EdgeInsets.fromLTRB(
+            AppSpacing.s16, 0, AppSpacing.s16, AppSpacing.s12),
+        padding: const EdgeInsets.all(AppSpacing.s12),
+        decoration: const BoxDecoration(
+          color: AppColors.sunken,
+          borderRadius: AppRadius.mdAll,
         ),
         child: Row(
           children: [
-            Icon(Icons.lock_outline_rounded,
-                size: 18, color: AppColors.grey600),
-            const SizedBox(width: 10),
+            const Icon(Icons.lock_outline_rounded,
+                size: 18, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.s8),
             Expanded(
               child: Text(
-                'This ticket is closed. If you still need help, please open '
-                'a new ticket.',
-                style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                'This ticket is closed. If you still need help, open a new '
+                'ticket.',
+                style: AppText.label,
               ),
             ),
           ],
@@ -287,21 +261,23 @@ class _ResolvedBannerState extends ConsumerState<_ResolvedBanner> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
-        border: Border.all(color: const Color(0xFFFDE68A)),
-        borderRadius: BorderRadius.circular(12),
+      margin: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, 0, AppSpacing.s16, AppSpacing.s8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s12, AppSpacing.s4, AppSpacing.s4, AppSpacing.s4),
+      decoration: const BoxDecoration(
+        color: AppColors.mint50,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
         children: [
-          const Icon(Icons.replay_rounded, size: 18, color: Color(0xFFD97706)),
-          const SizedBox(width: 10),
-          const Expanded(
+          const Icon(Icons.check_circle_outline_rounded,
+              size: 18, color: AppColors.success),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
             child: Text(
               'This ticket is resolved. Reply below or reopen it.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+              style: AppText.caption.copyWith(color: AppColors.successText),
             ),
           ),
           TextButton(
@@ -310,12 +286,10 @@ class _ResolvedBannerState extends ConsumerState<_ResolvedBanner> {
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: AppColors.brand600),
                   )
-                : const Text('Reopen',
-                    style: TextStyle(
-                        color: Color(0xFFB45309),
-                        fontWeight: FontWeight.bold)),
+                : const Text('Reopen'),
           ),
         ],
       ),
@@ -369,24 +343,26 @@ class _ReplyComposerState extends ConsumerState<_ReplyComposer> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.grey200)),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4, AppSpacing.s8, AppSpacing.s12, AppSpacing.s8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (_files.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s12, 0, 0, AppSpacing.s8),
                   child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: AppSpacing.s8,
+                    runSpacing: AppSpacing.s8,
                     children: [
                       for (final f in _files)
                         PickedFileChip(
@@ -405,8 +381,8 @@ class _ReplyComposerState extends ConsumerState<_ReplyComposer> {
                   IconButton(
                     tooltip: 'Attach files',
                     onPressed: _sending ? null : _attach,
-                    icon: Icon(Icons.attach_file_rounded,
-                        color: AppColors.grey600),
+                    icon: const Icon(Icons.attach_file_rounded,
+                        color: AppColors.muted),
                   ),
                   Expanded(
                     child: TextField(
@@ -416,39 +392,68 @@ class _ReplyComposerState extends ConsumerState<_ReplyComposer> {
                       maxLines: 5,
                       textCapitalization: TextCapitalization.sentences,
                       onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
+                      style: AppText.body.copyWith(color: AppColors.title),
+                      decoration: const InputDecoration(
                         hintText: 'Write a reply…',
-                        hintStyle:
-                            TextStyle(color: AppColors.grey400, fontSize: 14),
                         filled: true,
-                        fillColor: const Color(0xFFF4F6F9),
+                        fillColor: AppColors.sunken,
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                        contentPadding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.s16, vertical: 12),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: AppRadius.lgAll,
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.lgAll,
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.lgAll,
+                          borderSide: BorderSide.none,
+                        ),
+                        disabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.lgAll,
                           borderSide: BorderSide.none,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Send',
-                    onPressed: _canSend ? _send : null,
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: AppColors.primary),
-                          )
-                        : Icon(
-                            Icons.send_rounded,
-                            color: _canSend
-                                ? AppColors.primaryDark
-                                : AppColors.grey400,
+                  const SizedBox(width: AppSpacing.s8),
+                  // 44px send button, like Chat's composer.
+                  Material(
+                    color: _canSend || _sending
+                        ? AppColors.brand950
+                        : AppColors.sunken,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _canSend ? _send : null,
+                      child: Tooltip(
+                        message: 'Send',
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: _sending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.surface),
+                                  )
+                                : Icon(
+                                    Icons.send_rounded,
+                                    size: 20,
+                                    color: _canSend
+                                        ? AppColors.surface
+                                        : AppColors.subtle,
+                                  ),
                           ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -456,6 +461,51 @@ class _ReplyComposerState extends ConsumerState<_ReplyComposer> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Header card + three bubble shapes while the ticket loads.
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bubble(double w, double h, {bool right = false}) => Align(
+          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s12),
+            child: SkeletonBox(width: w, height: h, radius: AppRadius.lgAll),
+          ),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      children: [
+        const AppCard(
+          child: Row(
+            children: [
+              SkeletonBox(width: 40, height: 40),
+              SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 180, height: 14),
+                    SizedBox(height: AppSpacing.s8),
+                    SkeletonBox(width: 120, height: 12),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.s16),
+        bubble(240, 72, right: true),
+        bubble(220, 56),
+        bubble(180, 48, right: true),
+      ],
     );
   }
 }

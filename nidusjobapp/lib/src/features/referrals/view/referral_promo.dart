@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/referrals/model/referral_model.dart';
 import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _teal = AppColors.brand950;
-const _green = AppColors.success;
 
 // ── Home banner ──────────────────────────────────────────────────────────────
 
@@ -27,17 +29,18 @@ class ReferEarnBanner extends ConsumerWidget {
         : 'Earn ${taka(d.program.reward)} for every friend who joins';
 
     return Padding(
-      padding: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.only(top: AppSpacing.s24),
       child: Material(
         color: AppColors.mint50,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lgAll,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lgAll,
           onTap: () => context.push(ReferEarnView.routePath),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s16, AppSpacing.s16, AppSpacing.s12, AppSpacing.s16),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.lgAll,
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
@@ -45,58 +48,50 @@ class ReferEarnBanner extends ConsumerWidget {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     color: AppColors.mint50,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.mdAll,
                   ),
                   child: const Icon(
                     Icons.card_giftcard_rounded,
-                    color: _green,
+                    color: AppColors.successText,
                     size: 24,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Refer & Earn',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _teal,
-                        ),
+                        style: AppText.subtitle.copyWith(color: _teal),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.grey700,
-                        ),
+                        style: AppText.caption.copyWith(color: AppColors.body),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.s8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: AppSpacing.s12,
                     vertical: 7,
                   ),
-                  decoration: BoxDecoration(
-                    color: _green,
-                    borderRadius: BorderRadius.circular(10),
+                  decoration: const BoxDecoration(
+                    color: AppColors.brand950,
+                    borderRadius: AppRadius.mdAll,
                   ),
-                  child: const Text(
+                  child: Text(
                     'Invite',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                    style: AppText.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.surface,
                     ),
                   ),
                 ),
@@ -139,16 +134,19 @@ Future<void> maybeShowReferEarnPromo(
     await showDialog<void>(
       context: context,
       useRootNavigator: true,
-      builder: (_) => _ReferEarnPromoDialog(program: d.program),
+      builder: (_) => ReferEarnPromoDialog(program: d.program),
     );
   } catch (_) {
     // Promo is optional — never break Home over it.
   }
 }
 
-class _ReferEarnPromoDialog extends StatelessWidget {
+/// The promo itself: one brand treatment — calm white dialog, a flat
+/// `brand950` reward banner, and four steps with the same neutral tile.
+@visibleForTesting
+class ReferEarnPromoDialog extends StatelessWidget {
   final ReferralProgram program;
-  const _ReferEarnPromoDialog({required this.program});
+  const ReferEarnPromoDialog({super.key, required this.program});
 
   Future<void> _never(BuildContext context) async {
     try {
@@ -167,32 +165,24 @@ class _ReferEarnPromoDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final threshold = program.completionThreshold;
-    final steps = <(IconData, Color, Color, String, String)>[
+    final steps = <(IconData, String, String)>[
       (
         Icons.person_add_alt_1_outlined,
-        _green,
-        AppColors.mint50,
         'Sign up',
         'Complete your job seeker profile.',
       ),
       (
         Icons.link_rounded,
-        const Color(0xFF2563EB),
-        const Color(0xFFDBEAFE),
         'Get your link',
         'Open Refer & Earn to get your link.',
       ),
       (
         Icons.share_outlined,
-        const Color(0xFFF59E0B),
-        const Color(0xFFFEF3C7),
         'Share & invite',
         'Share your link with your peers.',
       ),
       (
         Icons.emoji_events_outlined,
-        const Color(0xFF7C3AED),
-        const Color(0xFFEDE9FE),
         'Earn',
         threshold > 0
             ? 'Get paid when they complete $threshold% of their profile.'
@@ -201,140 +191,73 @@ class _ReferEarnPromoDialog extends StatelessWidget {
     ];
 
     return Dialog(
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s24, vertical: AppSpacing.s24),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
       child: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s24, AppSpacing.s24, AppSpacing.s24, AppSpacing.s12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Brand
-                Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/logomini.png',
-                        width: 20,
-                        height: 20,
-                      ),
-                      const SizedBox(width: 6),
-                      const Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Nidus',
-                              style: TextStyle(color: AppColors.textDark),
-                            ),
-                            TextSpan(
-                              text: 'Job',
-                              style: TextStyle(color: _green),
-                            ),
-                          ],
-                        ),
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                // Badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.groups_outlined, size: 14, color: _green),
-                      SizedBox(width: 4),
-                      Text(
-                        'REFER & EARN',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: _green,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Hero
+                // Brand — the logo file as is, plus the name in one colour.
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Refer. Earn.',
-                            style: TextStyle(
-                              fontSize: 26,
-                              height: 1.1,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.textDark,
-                            ),
-                          ),
-                          Text(
-                            'Win Big!',
-                            style: TextStyle(
-                              fontSize: 26,
-                              height: 1.15,
-                              fontWeight: FontWeight.w900,
-                              color: _green,
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Invite your friends and earn exciting rewards.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+                    Image.asset(
+                      'assets/images/logomini.png',
+                      width: 20,
+                      height: 20,
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: const BoxDecoration(
-                        color: AppColors.mint50,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.card_giftcard_rounded,
-                        size: 42,
-                        color: _green,
+                    const SizedBox(width: AppSpacing.s8),
+                    Text(
+                      'NidusJob',
+                      style: AppText.subtitle.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.s16),
+                const AppStatusChip(
+                  label: 'Refer & Earn',
+                  tone: AppTone.brand,
+                  icon: Icons.groups_outlined,
+                ),
+                const SizedBox(height: AppSpacing.s12),
+                // Hero
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(text: 'Refer. Earn.\n'),
+                      TextSpan(
+                        text: 'Win big.',
+                        style: AppText.display.copyWith(
+                          color: AppColors.brand700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: AppText.display,
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Text(
+                  'Invite your friends and earn rewards.',
+                  style: AppText.body,
+                ),
                 // Cash reward (live amount from the program, not hard-coded)
                 if (program.reward > 0) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.s16),
                   Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.mint50,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
+                    padding: const EdgeInsets.all(AppSpacing.s16),
+                    decoration: const BoxDecoration(
+                      color: AppColors.brand950,
+                      borderRadius: AppRadius.mdAll,
                     ),
                     child: Row(
                       children: [
@@ -342,54 +265,42 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'CASH REWARD',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textDark,
+                              Text(
+                                'Cash reward',
+                                style: AppText.label.copyWith(
+                                  color: AppColors.surface,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 2),
                               Text(
                                 'For every friend who joins with your link '
                                 'and completes their profile, you receive',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.grey700,
+                                style: AppText.caption.copyWith(
+                                  color:
+                                      AppColors.surface.withValues(alpha: 0.85),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.s12),
                         Text(
                           taka(program.reward),
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            color: _green,
+                          style: AppText.headline.copyWith(
+                            color: AppColors.mint200,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ],
-                const SizedBox(height: 18),
-                const Center(
-                  child: Text(
-                    'How it works',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.s24),
+                Text('How it works', style: AppText.subtitle),
+                const SizedBox(height: AppSpacing.s12),
                 // Steps — 2×2 so the text has room on phones.
                 for (var i = 0; i < steps.length; i += 2) ...[
-                  if (i > 0) const SizedBox(height: 10),
+                  if (i > 0) const SizedBox(height: AppSpacing.s8),
                   IntrinsicHeight(
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,7 +308,7 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                         Expanded(
                           child: _Step(index: i + 1, step: steps[i]),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppSpacing.s8),
                         Expanded(
                           child: _Step(index: i + 2, step: steps[i + 1]),
                         ),
@@ -405,54 +316,38 @@ class _ReferEarnPromoDialog extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  onPressed: () => _open(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _green,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Start referring',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(height: AppSpacing.s24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => _open(context),
+                    child: const Text('Start referring'),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.s4),
                 Center(
                   child: TextButton(
                     onPressed: () => _never(context),
-                    child: Text(
-                      "Don't show again",
-                      style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.muted,
                     ),
+                    child: const Text("Don't show again"),
                   ),
                 ),
               ],
             ),
           ),
           Positioned(
-            top: 10,
-            right: 10,
-            child: Material(
-              color: AppColors.sunken,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => Navigator.of(context).pop(),
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 20,
-                    color: AppColors.textDark,
-                  ),
-                ),
+            top: AppSpacing.s8,
+            right: AppSpacing.s8,
+            child: IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.of(context).pop(),
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.sunken,
+                foregroundColor: AppColors.title,
               ),
+              icon: const Icon(Icons.close_rounded, size: 20),
             ),
           ),
         ],
@@ -461,60 +356,54 @@ class _ReferEarnPromoDialog extends StatelessWidget {
   }
 }
 
+/// One "how it works" step: neutral card, `sunken` icon tile with a
+/// `brand950` icon, and the step number in a small `brand950` circle.
 class _Step extends StatelessWidget {
   final int index;
-  final (IconData, Color, Color, String, String) step;
+  final (IconData, String, String) step;
   const _Step({required this.index, required this.step});
 
   @override
   Widget build(BuildContext context) {
-    final (icon, fg, bg, title, desc) = step;
+    final (icon, title, desc) = step;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.s12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.grey200),
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 19, color: fg),
-              ),
+              AppIconTile(icon, size: 36),
               const Spacer(),
-              CircleAvatar(
-                radius: 10,
-                backgroundColor: fg,
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.brand950,
+                  shape: BoxShape.circle,
+                ),
                 child: Text(
                   '$index',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
+                  style: AppText.micro.copyWith(color: AppColors.surface),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s8),
           Text(
-            title.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textDark,
+            title,
+            style: AppText.label.copyWith(
+              color: AppColors.title,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 2),
-          Text(desc, style: TextStyle(fontSize: 11, color: AppColors.grey600)),
+          Text(desc, style: AppText.caption),
         ],
       ),
     );
