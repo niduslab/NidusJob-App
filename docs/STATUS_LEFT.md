@@ -54,6 +54,14 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
 - ✅ Step 4 — legacy aliases + `AppTextStyles` removed; guard tests in `test/const/app_theme_test.dart` block raw colours / font sizes / heavy weights / retired palette.
 - Next: check every screen on a real phone (renders can't show plugins, the logo images or the ৳ glyph). Optional shared widgets still private: selectable choice card (apply sheet), segmented toggle (plans), section eyebrow (3 copies), labelled form field, bell-with-dot action; one shared `taka()` (offers has separators, referrals' doesn't); scrollable `AppSheet` variant; `confirmDestructive` `cancelLabel` param.
 
+### Nijo, the AI assistant 🟡 PHASE 1 BUILT (2026-11-10, `feature/nijo_assistant`)
+- **Web:** `/jobseeker/assistant`, `/jobseeker/assistant/activity` (2026-11-08/09). Endpoints: `GET /assistant/access/`, `POST /assistant/chat/`, `GET/DELETE /assistant/conversations/{id}/`, `POST /assistant/actions/{id}/confirm|cancel/`, `GET /assistant/activity/`, `GET/PATCH /assistant/auto-apply/`, `GET /assistant/held/`, `POST /assistant/held/{id}/answer|dismiss/`.
+- **App (phase 1):** `features/assistant/` — `/assistant` chat (welcome, cards, confirm, history, CV attach, messages left, upgrade screen) + Home "Ask Nijo" card.
+- **Phase 2 (not done):** Autopilot panel + `auto_apply` card, held screening jobs (`screening_hold` card) + notifications `assistant_answers_needed` / `assistant_credits_added`, Activity page, `verification` card.
+- **Mascot:** web's Nijo cricket ported 1:1 (`nijo_avatar.dart`): 8 moods, blink, antennae, hop/shake, sparkles; still under reduce motion. Header BETA + "Online · ready to help" + chat-title pill.
+- **Welcome hero:** web's orbits + drop-in + landing burst + typed speech bubble + tap reactions (`nijo_hero.dart`).
+- **Not ported on purpose:** aurora background, floating icons, eye tracking (no cursor on phones), typewriter on the main text, guided tour, centred composer.
+
 ## 🟡 MEDIUM — clear gaps vs web
 
 | # | Feature | Web route / since | Endpoints |
