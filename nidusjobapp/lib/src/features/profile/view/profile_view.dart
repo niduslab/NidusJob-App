@@ -39,6 +39,7 @@ import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class ProfileView extends ConsumerWidget {
@@ -1123,55 +1124,6 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// 40×40 `sunken` tile with a `brand950` icon: the leading mark of rows.
-class _IconTile extends StatelessWidget {
-  final IconData icon;
-
-  const _IconTile(this.icon);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: const BoxDecoration(
-        color: AppColors.sunken,
-        borderRadius: AppRadius.smAll,
-      ),
-      child: Icon(icon, size: 20, color: AppColors.brand950),
-    );
-  }
-}
-
-/// Confirm before a destructive action. True only when [action] is tapped.
-Future<bool> _confirmDestructive(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String action,
-}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          style: TextButton.styleFrom(foregroundColor: AppColors.title),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          style: TextButton.styleFrom(foregroundColor: AppColors.errorText),
-          child: Text(action),
-        ),
-      ],
-    ),
-  );
-  return ok == true;
-}
-
 /// A profile section (About, Work experience…): title + count, collapsed by
 /// default; opens to its rows and an "Add …" button.
 class _ExpandableCard extends StatefulWidget {
@@ -1331,7 +1283,7 @@ class _ItemRow extends StatelessWidget {
   });
 
   Future<void> _delete(BuildContext context) async {
-    final ok = await _confirmDestructive(
+    final ok = await confirmDestructive(
       context,
       title: name == null ? 'Delete this item?' : 'Delete "$name"?',
       message: 'It will be removed from your profile.',
@@ -1352,7 +1304,7 @@ class _ItemRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _IconTile(icon),
+            AppIconTile(icon),
             const SizedBox(width: AppSpacing.s12),
             Expanded(child: content),
             IconButton(
@@ -1702,28 +1654,6 @@ class _CheckRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Removable tag (a technology, a preferred location): neutral chip.
-class _TagChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onRemove;
-
-  const _TagChip({required this.label, required this.onRemove});
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      label: Text(label, style: AppText.label),
-      deleteIcon: const Icon(Icons.close_rounded, size: 16),
-      deleteIconColor: AppColors.muted,
-      deleteButtonTooltipMessage: 'Remove',
-      onDeleted: onRemove,
-      backgroundColor: AppColors.sunken,
-      side: BorderSide.none,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s4),
     );
   }
 }
@@ -2232,7 +2162,7 @@ class _ProjectPageState extends ConsumerState<_ProjectPage> {
               spacing: AppSpacing.s8,
               children: _tags
                   .map(
-                    (t) => _TagChip(
+                    (t) => AppTagChip(
                       label: t,
                       onRemove: () => setState(() => _tags.remove(t)),
                     ),
@@ -2704,7 +2634,7 @@ class _UpgradeBannerSection extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.s16),
             child: Row(
               children: [
-                const _IconTile(Icons.workspace_premium_outlined),
+                const AppIconTile(Icons.workspace_premium_outlined),
                 const SizedBox(width: AppSpacing.s12),
                 const Expanded(
                   child: Column(
@@ -3121,7 +3051,7 @@ class _AIResumeBannerSectionState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _IconTile(icon),
+          AppIconTile(icon),
           const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
@@ -3649,7 +3579,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
       setState(() => _imagePath = null);
       return;
     }
-    final ok = await _confirmDestructive(
+    final ok = await confirmDestructive(
       context,
       title: 'Remove your photo?',
       message: 'Your profile will show your initial instead.',
@@ -4016,7 +3946,7 @@ class _EditPersonalInfoPageState extends ConsumerState<_EditPersonalInfoPage> {
               spacing: AppSpacing.s8,
               children: _preferredLocations
                   .map(
-                    (loc) => _TagChip(
+                    (loc) => AppTagChip(
                       label: loc,
                       onRemove: () =>
                           setState(() => _preferredLocations.remove(loc)),
@@ -4144,7 +4074,7 @@ class _ActivityRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            _IconTile(icon),
+            AppIconTile(icon),
             const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(

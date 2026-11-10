@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_preferences_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class NotificationSettingsView extends ConsumerStatefulWidget {
   static const routePath = '/settings/notifications';
@@ -50,65 +54,21 @@ class _NotificationSettingsViewState
   @override
   Widget build(BuildContext context) {
     final asyncPrefs = ref.watch(notificationPreferencesProvider);
+    void retry() =>
+        ref.read(notificationPreferencesProvider.notifier).refresh();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Notification Settings', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Notification settings', showBell: false),
       body: asyncPrefs.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.wifi_off_rounded,
-                    size: 48, color: Colors.grey.shade400),
-                const SizedBox(height: 16),
-                Text(
-                  err.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14, color: Colors.black54),
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => ref
-                      .read(notificationPreferencesProvider.notifier)
-                      .refresh(),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        loading: () => const _SettingsSkeleton(),
+        error: (err, _) => AppErrorState(message: err.toString(), onRetry: retry),
         data: (prefs) {
           if (prefs == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.notifications_off_outlined,
-                        size: 48, color: Colors.grey.shade400),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Could not load notification preferences.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: Colors.black54),
-                    ),
-                    const SizedBox(height: 16),
-                    TextButton(
-                      onPressed: () => ref
-                          .read(notificationPreferencesProvider.notifier)
-                          .refresh(),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
+            return AppErrorState(
+              message: "We couldn't load your notification settings. "
+                  'Check your connection and try again.',
+              onRetry: retry,
             );
           }
           return _buildContent(prefs);
@@ -119,63 +79,55 @@ class _NotificationSettingsViewState
 
   Widget _buildContent(NotificationPreferencesModel prefs) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
       children: [
-        // ── Global ────────────────────────────────────────────────────────
-        _SectionLabel('Global'),
+        // ── Channels ──────────────────────────────────────────────────────
+        const _SectionLabel('Channels'),
         _Card(children: [
           _ToggleTile(
             icon: Icons.email_outlined,
-            label: 'Email Notifications',
-            subtitle: 'Receive updates via email',
+            label: 'Email notifications',
+            subtitle: 'Get updates by email',
             value: prefs.receiveEmailNotifications,
             onChanged: (v) =>
                 _save(prefs.copyWith(receiveEmailNotifications: v)),
           ),
-          const Divider(height: 1, indent: 56),
+          const Divider(height: 1, indent: _kTileIndent),
           _ToggleTile(
             icon: Icons.notifications_outlined,
-            label: 'Push Notifications',
-            subtitle: 'Receive in-app push alerts',
+            label: 'Push notifications',
+            subtitle: 'Get alerts on this phone',
             value: prefs.receivePushNotifications,
             onChanged: (v) =>
                 _save(prefs.copyWith(receivePushNotifications: v)),
           ),
         ]),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.s24),
 
-        // ── Notification Types ─────────────────────────────────────────────
-        _SectionLabel('Notification Types'),
+        // ── Notification types ────────────────────────────────────────────
+        const _SectionLabel('Notification types'),
         _Card(
-          children: _notificationTypes
-              .asMap()
-              .entries
-              .map((entry) {
-                final i = entry.key;
-                final t = entry.value;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (i != 0) const Divider(height: 1, indent: 56),
-                    _ToggleTile(
-                      icon: t.icon,
-                      label: t.label,
-                      value: prefs.isTypeEnabled(t.type),
-                      onChanged: (_) => _save(prefs.toggleType(t.type)),
-                    ),
-                  ],
-                );
-              })
-              .toList(),
+          children: [
+            for (final (i, t) in _typesFor(prefs).indexed) ...[
+              if (i != 0) const Divider(height: 1, indent: _kTileIndent),
+              _ToggleTile(
+                icon: t.icon,
+                label: t.label,
+                value: prefs.isTypeEnabled(t.type),
+                onChanged: (_) => _save(prefs.toggleType(t.type)),
+              ),
+            ],
+          ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.s24),
 
-        // ── Quiet Hours ──────────────────────────────────────────────────
-        _SectionLabel('Quiet Hours'),
+        // ── Quiet hours ───────────────────────────────────────────────────
+        const _SectionLabel('Quiet hours'),
         _Card(children: [
           _ToggleTile(
             icon: Icons.bedtime_outlined,
-            label: 'Enable Quiet Hours',
+            label: 'Quiet hours',
             subtitle: 'Pause notifications during set hours',
             value: prefs.quietHoursEnabled,
             onChanged: (v) {
@@ -190,17 +142,17 @@ class _NotificationSettingsViewState
             },
           ),
           if (prefs.quietHoursEnabled) ...[
-            const Divider(height: 1, indent: 56),
+            const Divider(height: 1, indent: _kTileIndent),
             _TimeTile(
               icon: Icons.nights_stay_outlined,
-              label: 'Start Time',
+              label: 'Start time',
               time: prefs.quietHoursStart,
               onTap: () => _pickTime(prefs: prefs, isStart: true),
             ),
-            const Divider(height: 1, indent: 56),
+            const Divider(height: 1, indent: _kTileIndent),
             _TimeTile(
               icon: Icons.wb_sunny_outlined,
-              label: 'End Time',
+              label: 'End time',
               time: prefs.quietHoursEnd,
               onTap: () => _pickTime(prefs: prefs, isStart: false),
             ),
@@ -211,6 +163,9 @@ class _NotificationSettingsViewState
   }
 }
 
+/// Row text start inside a card (padding + 40px tile + gap).
+const double _kTileIndent = AppSpacing.s16 + 40 + AppSpacing.s16;
+
 // ── Notification type definitions ─────────────────────────────────────────────
 
 class _NotifType {
@@ -220,24 +175,66 @@ class _NotifType {
   const _NotifType(this.type, this.label, this.icon);
 }
 
-const _notificationTypes = [
-  _NotifType('application_status_update', 'Application Updates',
+/// The types to show: the server's role-based list (same as the web) when
+/// it sent one, otherwise the job-seeker list below.
+List<_NotifType> _typesFor(NotificationPreferencesModel prefs) {
+  if (prefs.availableTypes.isEmpty) return _fallbackTypes;
+  return [
+    for (final t in prefs.availableTypes)
+      _NotifType(t.value, _sentenceCase(t.label), _iconFor(t.value)),
+  ];
+}
+
+IconData _iconFor(String type) {
+  for (final t in _fallbackTypes) {
+    if (t.type == type) return t.icon;
+  }
+  if (type.startsWith('job_interview_invitation')) return Icons.event_outlined;
+  if (type.startsWith('support_ticket')) return Icons.support_agent_rounded;
+  return switch (type) {
+    'new_job_match' || 'job_alert' => Icons.work_outline_rounded,
+    'plan_expiry' => Icons.workspace_premium_outlined,
+    'new_message' || 'message' => Icons.chat_bubble_outline_rounded,
+    _ => Icons.notifications_none_rounded,
+  };
+}
+
+/// "Application Status Update" → "Application status update"; words in
+/// capitals ("ATS", "CV") stay as they are.
+String _sentenceCase(String s) {
+  final words = s.replaceAll('_', ' ').trim().split(RegExp(r'\s+'));
+  return [
+    for (final (i, w) in words.indexed)
+      if (w.isEmpty)
+        w
+      else if (i == 0)
+        '${w[0].toUpperCase()}${w.length > 1 && w != w.toUpperCase() ? w.substring(1).toLowerCase() : w.substring(1)}'
+      else if (w.length > 1 && w == w.toUpperCase())
+        w
+      else
+        w.toLowerCase(),
+  ].join(' ');
+}
+
+/// Job-seeker types, used only when the server sends no list. (No
+/// "New applicant": that one is for employers.)
+const _fallbackTypes = [
+  _NotifType('application_status_update', 'Application updates',
       Icons.assignment_turned_in_outlined),
   _NotifType(
-      'application_accepted', 'Application Accepted', Icons.check_circle_outline),
-  _NotifType('application_rejected', 'Application Rejected',
+      'application_accepted', 'Application accepted', Icons.check_circle_outline),
+  _NotifType('application_rejected', 'Application rejected',
       Icons.cancel_outlined),
-  _NotifType('interview_scheduled_notification', 'Interview Scheduled',
+  _NotifType('interview_scheduled_notification', 'Interview scheduled',
       Icons.event_outlined),
-  _NotifType('new_applicant', 'New Applicant', Icons.person_add_outlined),
-  _NotifType('job_deadline_reminder', 'Deadline Reminders',
+  _NotifType('job_deadline_reminder', 'Deadline reminders',
       Icons.access_time_outlined),
-  _NotifType('job_closed', 'Job Closed', Icons.work_off_outlined),
-  _NotifType('recommended_job', 'Job Recommendations',
+  _NotifType('job_closed', 'Job closed', Icons.work_off_outlined),
+  _NotifType('recommended_job', 'Job recommendations',
       Icons.recommend_outlined),
-  _NotifType('profile_viewed', 'Profile Views', Icons.visibility_outlined),
+  _NotifType('profile_viewed', 'Profile views', Icons.visibility_outlined),
   _NotifType(
-      'discount_coupon', 'Offers & Discounts', Icons.local_offer_outlined),
+      'discount_coupon', 'Offers & discounts', Icons.local_offer_outlined),
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -267,6 +264,7 @@ String _formatTimeStr(String? time) {
 
 // ── Reusable widgets ─────────────────────────────────────────────────────────
 
+/// Tiny uppercase eyebrow above a card (`micro`, the one place for caps).
 class _SectionLabel extends StatelessWidget {
   final String text;
   const _SectionLabel(this.text);
@@ -274,15 +272,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
       child: Text(
         text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.grey500,
-          letterSpacing: 0.8,
-        ),
+        style: AppText.micro.copyWith(letterSpacing: 0.6),
       ),
     );
   }
@@ -294,22 +287,9 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
+    return AppCard(
+      padding: null,
+      child: Column(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
 }
@@ -332,34 +312,19 @@ class _ToggleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, size: 18, color: AppColors.primary),
-      ),
+      contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16, vertical: 2),
+      onTap: () => onChanged(!value),
+      leading: AppIconTile(icon),
       title: Text(
         label,
-        style: const TextStyle(
-          fontSize: 14,
+        style: AppText.body.copyWith(
+          color: AppColors.title,
           fontWeight: FontWeight.w500,
-          color: AppColors.black87,
         ),
       ),
-      subtitle: subtitle != null
-          ? Text(subtitle!,
-              style: TextStyle(fontSize: 12, color: AppColors.grey500))
-          : null,
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: Colors.white,
-        activeTrackColor: AppColors.primary,
-      ),
+      subtitle: subtitle != null ? Text(subtitle!, style: AppText.caption) : null,
+      trailing: Switch(value: value, onChanged: onChanged),
     );
   }
 }
@@ -380,23 +345,15 @@ class _TimeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s16, vertical: 2),
       onTap: onTap,
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, size: 18, color: AppColors.primary),
-      ),
+      leading: AppIconTile(icon),
       title: Text(
         label,
-        style: const TextStyle(
-          fontSize: 14,
+        style: AppText.body.copyWith(
+          color: AppColors.title,
           fontWeight: FontWeight.w500,
-          color: AppColors.black87,
         ),
       ),
       trailing: Row(
@@ -404,17 +361,52 @@ class _TimeTile extends StatelessWidget {
         children: [
           Text(
             _formatTimeStr(time),
-            style: TextStyle(
-              fontSize: 14,
+            style: AppText.label.copyWith(
+              color: AppColors.brand700,
               fontWeight: FontWeight.w600,
-              color: AppColors.primary,
             ),
           ),
-          const SizedBox(width: 4),
-          Icon(Icons.chevron_right_rounded,
-              size: 20, color: AppColors.grey400),
+          const SizedBox(width: AppSpacing.s4),
+          const Icon(Icons.chevron_right_rounded,
+              size: 20, color: AppColors.muted),
         ],
       ),
+    );
+  }
+}
+
+/// Placeholder cards while the preferences load.
+class _SettingsSkeleton extends StatelessWidget {
+  const _SettingsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row() => const Padding(
+          padding: EdgeInsets.all(AppSpacing.s16),
+          child: Row(
+            children: [
+              SkeletonBox(width: 40, height: 40),
+              SizedBox(width: AppSpacing.s16),
+              Expanded(child: SkeletonBox(height: 14)),
+              SizedBox(width: AppSpacing.s32),
+              SkeletonBox(width: 44, height: 24, radius: AppRadius.fullAll),
+            ],
+          ),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: [
+        const SkeletonBox(width: 80, height: 10),
+        const SizedBox(height: AppSpacing.s8),
+        AppCard(padding: null, child: Column(children: [row(), row()])),
+        const SizedBox(height: AppSpacing.s24),
+        const SkeletonBox(width: 120, height: 10),
+        const SizedBox(height: AppSpacing.s8),
+        AppCard(
+            padding: null,
+            child: Column(children: [row(), row(), row(), row()])),
+      ],
     );
   }
 }

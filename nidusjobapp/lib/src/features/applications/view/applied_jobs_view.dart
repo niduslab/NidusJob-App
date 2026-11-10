@@ -1,9 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/interview_question_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
@@ -11,11 +11,15 @@ import 'package:nidusjob_mobile/src/features/applications/repository/application
 import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/search_app_header.dart';
 
 class AppliedJobsView extends ConsumerStatefulWidget {
@@ -31,6 +35,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     with SearchDebounceMixin {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _stagger = FirstLoadStagger();
 
   // ID of the application currently being boosted (shows spinner on its card)
   String? _boostingId;
@@ -61,6 +66,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
   }
 
   void _onSearchChanged(String value) {
+    _stagger.reset();
     debounceSearch(value, ref.read(applicationsProvider.notifier).setSearch);
   }
 
@@ -164,7 +170,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
       (failure) {
         if (failure.code == 'INSUFFICIENT_CREDITS') {
           _showCreditsDialog(
-            title: 'No Boost Credits',
+            title: 'No boost credits',
             message: failure.message,
           );
         } else {
@@ -182,41 +188,30 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.boostedGold4.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.workspace_premium_rounded,
-                  color: AppColors.boostedGold1, size: 20),
+            const AppIconTile(
+              Icons.workspace_premium_rounded,
+              color: AppColors.warningText,
+              background: AppColors.warningSoft,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+            const SizedBox(width: AppSpacing.s12),
+            Expanded(child: Text(title)),
           ],
         ),
-        content: Text(message,
-            style: const TextStyle(fontSize: 14, color: AppColors.textMuted)),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Not Now'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.title),
+            child: const Text('Not now'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primaryDark),
             onPressed: () {
               Navigator.pop(ctx);
               context.push(PlansView.routePath);
             },
-            child: const Text('Upgrade Plan'),
+            child: const Text('Upgrade plan'),
           ),
         ],
       ),
@@ -231,14 +226,15 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     final totalAll = counts['all'] ?? 0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: AppColors.canvas,
       appBar: SearchAppHeader(
-        title: 'Applied Jobs',
+        title: 'Applied jobs',
         hintText: 'Search applications…',
         controller: _searchCtrl,
         onChanged: _onSearchChanged,
         onClear: () {
           _searchCtrl.clear();
+          _stagger.reset();
           ref.read(applicationsProvider.notifier).setSearch('');
         },
       ),
@@ -250,8 +246,10 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
             _FilterTabs(
               activeFilter: state.filter,
               counts: counts,
-              onSelect: (f) =>
-                  ref.read(applicationsProvider.notifier).setFilter(f),
+              onSelect: (f) {
+                _stagger.reset();
+                ref.read(applicationsProvider.notifier).setFilter(f);
+              },
             ),
           Expanded(child: _buildBody(state, notifier, totalAll)),
         ],
@@ -264,44 +262,51 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
     ApplicationsNotifier notifier,
     int totalAll,
   ) {
-    if (state.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
+    if (state.isLoading) return const _AppListSkeleton();
     if (state.error != null && state.items.isEmpty) {
-      return _ErrorState(
-        onRetry: () => notifier.refresh(),
+      return AppErrorState(
         message: state.error!,
+        onRetry: () => notifier.refresh(),
       );
     }
     if (totalAll == 0) {
-      return const _EmptyState();
+      return AppEmptyState(
+        icon: Icons.assignment_outlined,
+        title: 'No applications yet',
+        message: 'Jobs you apply to will appear here.',
+        actionLabel: 'Browse jobs',
+        onAction: () => context.go(AllJobsView.routePath),
+      );
     }
     if (state.items.isEmpty) {
-      return _NoResultsState(
-        query: state.search,
-        filter: state.filter,
+      final hasSearch = state.search.isNotEmpty;
+      final hasFilter = state.filter != null && state.filter!.isNotEmpty;
+      return AppEmptyState(
+        icon: Icons.search_off_rounded,
+        title: hasSearch
+            ? 'No results for "${state.search}"'
+            : hasFilter
+                ? 'No applications match this filter'
+                : 'No matches',
+        message: hasSearch
+            ? 'Try a different search term.'
+            : 'Try a different filter or clear it.',
       );
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: () => notifier.refresh(),
+      color: AppColors.brand950,
+      onRefresh: () {
+        _stagger.reset();
+        return notifier.refresh();
+      },
       child: ListView.builder(
         controller: _scrollCtrl,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+            AppSpacing.s16, AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
         itemBuilder: (ctx, i) {
-          if (i == state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.primary, strokeWidth: 2),
-              ),
-            );
-          }
+          if (i == state.items.length) return const _AppCardSkeleton();
           final item = state.items[i];
           final withdrawable =
               item.status == 'submitted' ||
@@ -309,20 +314,26 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
               item.status == 'shortlisted' ||
               item.status == 'silver_candidate' ||
               item.status == 'interview_scheduled';
-          return _AppCard(
-            app: item,
-            // Application detail (status, ATS, answers, Live Tracker);
-            // the job post is one tap away from there.
-            onTap: () => context.push(
-              ApplicationDetailView.pathFor(item.id),
-              extra: item,
+          return _stagger.wrap(
+            ctx,
+            item.id,
+            i,
+            _AppCard(
+              app: item,
+              // Application detail (status, ATS, answers, Live Tracker);
+              // the job post is one tap away from there.
+              onTap: () => context.push(
+                ApplicationDetailView.pathFor(item.id),
+                extra: item,
+              ),
+              onInterviewTap: () => _openInterviewInfo(item),
+              onSmartGuideTap: () => _openSmartGuide(item),
+              onBoostTap: () => _showBoostConfirm(item),
+              isBoostLoading: _boostingId == item.id,
+              onWithdrawTap:
+                  withdrawable ? () => _showWithdrawConfirm(item) : null,
+              isWithdrawLoading: _withdrawingId == item.id,
             ),
-            onInterviewTap: () => _openInterviewInfo(item),
-            onSmartGuideTap: () => _openSmartGuide(item),
-            onBoostTap: () => _showBoostConfirm(item),
-            isBoostLoading: _boostingId == item.id,
-            onWithdrawTap: withdrawable ? () => _showWithdrawConfirm(item) : null,
-            isWithdrawLoading: _withdrawingId == item.id,
           );
         },
       ),
@@ -330,7 +341,7 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
   }
 }
 
-// ── Filter tabs ──────────────────────────────────────────────────────────────
+// ── Interview invitations link + filter chips ────────────────────────────────
 
 /// Always-visible entry to the invitations list, with a pending count.
 class _InterviewInvitationsLink extends ConsumerWidget {
@@ -339,53 +350,30 @@ class _InterviewInvitationsLink extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(pendingInvitationCountProvider);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => context.push(InterviewInvitationsView.routePath),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                const Icon(Icons.event_available_rounded,
-                    size: 20, color: AppColors.primaryDark),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'Interview Invitations',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.black87,
-                    ),
-                  ),
-                ),
-                if (pending > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$pending new',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFB45309),
-                      ),
-                    ),
-                  ),
-                Icon(Icons.chevron_right_rounded, color: AppColors.grey400),
-              ],
+    return AppCard(
+      margin: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s12, AppSpacing.s12, AppSpacing.s8, AppSpacing.s12),
+      onTap: () => context.push(InterviewInvitationsView.routePath),
+      child: Row(
+        children: [
+          const AppIconTile(Icons.event_available_rounded),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Text(
+              'Interview invitations',
+              style: AppText.label.copyWith(
+                color: AppColors.title,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
+          if (pending > 0)
+            AppStatusChip(label: '$pending new', tone: AppTone.warning),
+          const SizedBox(width: AppSpacing.s4),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        ],
       ),
     );
   }
@@ -406,7 +394,7 @@ class _FilterTabs extends StatelessWidget {
     // (filter value sent to backend, label, count key)
     (null, 'All', 'all'),
     ('submitted', 'Submitted', 'submitted'),
-    ('under_review', 'In Review', 'under_review'),
+    ('under_review', 'In review', 'under_review'),
     ('shortlisted', 'Shortlisted', 'shortlisted'),
     ('interview_scheduled', 'Interview', 'interview_scheduled'),
     ('accepted', 'Accepted', 'accepted'),
@@ -416,93 +404,84 @@ class _FilterTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: _tabs.map((tab) {
-            final (value, label, countKey) = tab;
-            final isActive = activeFilter == value ||
-                (value == null && activeFilter == null);
-            final count = counts[countKey] ?? 0;
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _Tab(
-                label: label,
-                count: count,
-                isActive: isActive,
-                onTap: () => onSelect(value),
-              ),
-            );
-          }).toList(),
-        ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      child: Row(
+        children: _tabs.map((tab) {
+          final (value, label, countKey) = tab;
+          final isActive = activeFilter == value ||
+              (value == null && activeFilter == null);
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s8),
+            child: FilterPill(
+              label: label,
+              count: counts[countKey] ?? 0,
+              selected: isActive,
+              onTap: () => onSelect(value),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 }
 
-class _Tab extends StatelessWidget {
+/// Filter chip with a count (design system: Chip / filter). Unselected
+/// `surface` + `border-strong`; selected `brand-50` + `brand-600` border +
+/// `brand-950` text — the same pill as the Jobs tab.
+class FilterPill extends StatelessWidget {
   final String label;
-  final int count;
-  final bool isActive;
+  final int? count;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _Tab({
+  const FilterPill({
+    super.key,
     required this.label,
-    required this.count,
-    required this.isActive,
+    this.count,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: isActive ? AppColors.primary : const Color(0xFFF4F6F9),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isActive ? AppColors.primary : AppColors.grey200,
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isActive ? Colors.white : AppColors.black87,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? Colors.white.withValues(alpha: 0.25)
-                    : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isActive ? Colors.white : AppColors.grey600,
+    final fg = selected ? AppColors.brand950 : AppColors.body;
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.fullAll,
+        side: BorderSide(
+            color: selected ? AppColors.brand600 : AppColors.borderStrong),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: AppText.label.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
-            ),
-          ],
+              if (count != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: AppText.label.copyWith(
+                    color: selected ? AppColors.brand950 : AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -539,70 +518,67 @@ class _AppCard extends StatelessWidget {
         app.status == 'accepted' ||
         app.status == 'withdrawn';
 
-    return GestureDetector(
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      // The withdraw text button carries its own 44px touch area.
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, onWithdrawTap != null ? AppSpacing.s4 : AppSpacing.s16),
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.grey200, width: 1.5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 16),
-            if (isTerminal)
-              _TerminalStatusBar(status: app.status)
-            else
-              _ProgressStepper(step: step, status: app.status),
-            const SizedBox(height: 14),
-            _StatusBox(
-              message: _statusMessage(app.status),
-              timeAgo: 'Applied ${app.appliedTimeAgo}',
-            ),
-            if (app.status == 'interview_scheduled') ...[
-              const SizedBox(height: 12),
-              _InterviewCard(onTap: onInterviewTap),
-            ],
-            const SizedBox(height: 12),
-            _ActionRow(
-              onSmartGuideTap: onSmartGuideTap,
-              onBoostTap: onBoostTap,
-              isBoostLoading: isBoostLoading,
-              isBoosted: app.isBoosted,
-              boostedUntil: app.boostedUntil,
-            ),
-            if (onWithdrawTap != null) ...[
-              const SizedBox(height: 10),
-              GestureDetector(
-                onTap: isWithdrawLoading ? null : onWithdrawTap,
-                child: Center(
-                  child: isWithdrawLoading
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.grey400,
-                          ),
-                        )
-                      : Text(
-                          'Withdraw Application',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.grey500,
-                            decoration: TextDecoration.underline,
-                            decorationColor: AppColors.grey400,
-                          ),
-                        ),
-                ),
-              ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(),
+          const SizedBox(height: AppSpacing.s16),
+          if (isTerminal)
+            _TerminalStatusBar(status: app.status)
+          else
+            _ProgressStepper(step: step, status: app.status),
+          const SizedBox(height: AppSpacing.s16),
+          _StatusBox(
+            message: _statusMessage(app.status),
+            timeAgo: 'Applied ${app.appliedTimeAgo}',
+          ),
+          if (app.status == 'interview_scheduled') ...[
+            const SizedBox(height: AppSpacing.s12),
+            _InterviewCard(onTap: onInterviewTap),
           ],
-        ),
+          const SizedBox(height: AppSpacing.s12),
+          _ActionRow(
+            onSmartGuideTap: onSmartGuideTap,
+            onBoostTap: onBoostTap,
+            isBoostLoading: isBoostLoading,
+            isBoosted: app.isBoosted,
+            boostedUntil: app.boostedUntil,
+          ),
+          if (onWithdrawTap != null) ...[
+            const SizedBox(height: AppSpacing.s4),
+            Center(
+              child: isWithdrawLoading
+                  ? const Padding(
+                      padding: EdgeInsets.all(AppSpacing.s12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: onWithdrawTap,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.errorText,
+                        minimumSize: const Size(0, 44),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: AppText.label
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      child: const Text('Withdraw application'),
+                    ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -610,34 +586,29 @@ class _AppCard extends StatelessWidget {
   Widget _buildHeader() {
     final locationText = _locationLabel(app.location, app.jobType);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _CompanyLogo(url: app.companyLogoUrl, name: app.companyName),
-        const SizedBox(width: 12),
+        JobCompanyLogo(url: app.companyLogoUrl, name: app.companyName),
+        const SizedBox(width: AppSpacing.s12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 app.jobTitle,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
+                style: AppText.subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
-                '${app.companyName}${locationText.isNotEmpty ? ' • $locationText' : ''}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textMuted,
-                ),
+                '${app.companyName}${locationText.isNotEmpty ? ' · $locationText' : ''}',
+                style: AppText.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              const SizedBox(height: AppSpacing.s8),
+              ApplicationStatusChip(status: app.status),
             ],
           ),
         ),
@@ -655,18 +626,18 @@ class _AppCard extends StatelessWidget {
 
   static String _statusMessage(String status) => switch (status) {
         'submitted' =>
-          "Your application has been submitted. We'll keep you posted!",
+          "Your application has been submitted. We'll keep you posted.",
         'under_review' =>
-          "The team is reviewing your application. Good luck!",
+          'The team is reviewing your application. Good luck!',
         'shortlisted' || 'silver_candidate' =>
-          "Great news! You've been shortlisted for this position.",
+          "Great news — you've been shortlisted for this position.",
         'interview_scheduled' =>
-          "You've been selected for an interview! Check your interview details below.",
-        'accepted' => "Congratulations! Your application has been accepted.",
+          "You've been selected for an interview. Check your interview details below.",
+        'accepted' => 'Congratulations! Your application has been accepted.',
         'rejected' =>
-          "Thank you for applying. Unfortunately this role has been filled.",
-        'withdrawn' => "You have withdrawn your application.",
-        _ => "Your application status is being updated.",
+          'Thank you for applying. Unfortunately this role has been filled.',
+        'withdrawn' => 'You have withdrawn your application.',
+        _ => 'Your application status is being updated.',
       };
 
   static String _locationLabel(String location, String jobType) {
@@ -683,6 +654,8 @@ class _AppCard extends StatelessWidget {
 
 enum _DotStatus { completed, active, pending }
 
+/// Applied → In review → Interview. Done steps `brand600`, the current step
+/// a `brand950` ring, upcoming `border-strong`. No glow.
 class _ProgressStepper extends StatelessWidget {
   final int step; // 0=Applied, 1=In Review, 2=Interview
   final String status;
@@ -691,21 +664,13 @@ class _ProgressStepper extends StatelessWidget {
 
   String get _step1Label => switch (status) {
         'shortlisted' || 'silver_candidate' => 'Shortlisted',
-        'under_review' => 'Under Review',
-        _ => 'In Review',
-      };
-
-  // 0=none, 1=soft glow (under_review), 2=strong glow (shortlisted)
-  int get _glowLevel => switch (status) {
-        'shortlisted' || 'silver_candidate' => 2,
-        'under_review' => 1,
-        _ => 0,
+        'under_review' => 'Under review',
+        _ => 'In review',
       };
 
   @override
   Widget build(BuildContext context) {
-    const activeColor = AppColors.primary;
-    const dotDiameter = 10.0;
+    const dotDiameter = 12.0;
     const dotRadius = dotDiameter / 2;
     final labels = ['Applied', _step1Label, 'Interview'];
 
@@ -716,10 +681,10 @@ class _ProgressStepper extends StatelessWidget {
           if (i > 0)
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(top: dotRadius),
+                padding: const EdgeInsets.only(top: dotRadius - 1),
                 child: Container(
                   height: 2,
-                  color: i <= step ? activeColor : AppColors.grey300,
+                  color: i <= step ? AppColors.brand600 : AppColors.border,
                 ),
               ),
             ),
@@ -731,18 +696,18 @@ class _ProgressStepper extends StatelessWidget {
                     : i == step
                         ? _DotStatus.active
                         : _DotStatus.pending,
-                activeColor: activeColor,
                 diameter: dotDiameter,
-                glowLevel: i == step ? _glowLevel : 0,
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 labels[i],
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight:
-                      i == step ? FontWeight.w600 : FontWeight.w400,
-                  color: i <= step ? activeColor : AppColors.grey400,
+                style: AppText.caption.copyWith(
+                  fontWeight: i == step ? FontWeight.w600 : FontWeight.w400,
+                  color: i == step
+                      ? AppColors.title
+                      : i < step
+                          ? AppColors.body
+                          : AppColors.muted,
                 ),
               ),
             ],
@@ -755,54 +720,30 @@ class _ProgressStepper extends StatelessWidget {
 
 class _StepDot extends StatelessWidget {
   final _DotStatus status;
-  final Color activeColor;
   final double diameter;
-  // 0=none, 1=soft glow, 2=strong glow
-  final int glowLevel;
 
-  const _StepDot({
-    required this.status,
-    required this.activeColor,
-    this.diameter = 10,
-    this.glowLevel = 0,
-  });
+  const _StepDot({required this.status, this.diameter = 12});
 
   @override
   Widget build(BuildContext context) {
-    return switch (status) {
-      _DotStatus.completed => Container(
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(color: activeColor, shape: BoxShape.circle),
-        ),
-      _DotStatus.active => Container(
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: activeColor, width: 2.5),
-            boxShadow: glowLevel > 0
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(
-                          alpha: glowLevel == 2 ? 0.55 : 0.3),
-                      blurRadius: glowLevel == 2 ? 10 : 6,
-                      spreadRadius: glowLevel == 2 ? 3.0 : 1.5,
-                    ),
-                  ]
-                : null,
-          ),
-        ),
-      _DotStatus.pending => Container(
-          width: diameter,
-          height: diameter,
-          decoration: BoxDecoration(
-            color: AppColors.grey300,
-            shape: BoxShape.circle,
-          ),
-        ),
-    };
+    return Container(
+      width: diameter,
+      height: diameter,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: switch (status) {
+          _DotStatus.completed => AppColors.brand600,
+          _DotStatus.active => AppColors.surface,
+          _DotStatus.pending => AppColors.surface,
+        },
+        border: switch (status) {
+          _DotStatus.completed => null,
+          _DotStatus.active => Border.all(color: AppColors.brand950, width: 3),
+          _DotStatus.pending =>
+            Border.all(color: AppColors.borderStrong, width: 2),
+        },
+      ),
+    );
   }
 }
 
@@ -812,64 +753,45 @@ class _TerminalStatusBar extends StatelessWidget {
   final String status;
   const _TerminalStatusBar({required this.status});
 
-  bool get _isAccepted => status == 'accepted';
-
-  Color get _color => _isAccepted ? AppColors.primary : AppColors.grey400;
-
-  String get _label => switch (status) {
-        'accepted' => 'Accepted',
-        'withdrawn' => 'Withdrawn',
-        _ => 'Rejected',
-      };
-
   @override
   Widget build(BuildContext context) {
-    final lineColor =
-        _isAccepted ? AppColors.primary.withValues(alpha: 0.35) : AppColors.grey300;
+    final tone = applicationStatusTone(status);
+    final mark = switch (tone) {
+      AppTone.success => AppColors.success,
+      AppTone.error => AppColors.error,
+      _ => AppColors.borderStrong,
+    };
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
+        const Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Container(height: 2, color: lineColor),
+            padding: EdgeInsets.only(top: 5),
+            child: Divider(height: 2, thickness: 2),
           ),
         ),
         Column(
           children: [
             Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: _color,
-                shape: BoxShape.circle,
-                boxShadow: _isAccepted
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.45),
-                          blurRadius: 10,
-                          spreadRadius: 3,
-                        ),
-                      ]
-                    : null,
-              ),
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: mark, shape: BoxShape.circle),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: AppSpacing.s4),
             Text(
-              _label,
-              style: TextStyle(
-                fontSize: 10.5,
+              applicationStatusText(status),
+              style: AppText.caption.copyWith(
                 fontWeight: FontWeight.w600,
-                color: _color,
+                color: tone.text,
               ),
             ),
           ],
         ),
-        Expanded(
+        const Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Container(height: 2, color: lineColor),
+            padding: EdgeInsets.only(top: 5),
+            child: Divider(height: 2, thickness: 2),
           ),
         ),
       ],
@@ -888,93 +810,35 @@ class _StatusBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(10),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.lightbulb_outline_rounded,
-                size: 14,
-                color: AppColors.textMuted,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                'Current Status',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
+              Expanded(
+                child: Text(
+                  'Current status',
+                  style: AppText.caption.copyWith(
+                    color: AppColors.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                timeAgo,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.grey500,
-                ),
-              ),
+              Text(timeAgo, style: AppText.caption),
             ],
           ),
-          const SizedBox(height: 5),
-          Text(
-            message,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.black54,
-              height: 1.3,
-            ),
-          ),
+          const SizedBox(height: 2),
+          Text(message, style: AppText.label.copyWith(fontWeight: FontWeight.w400)),
         ],
       ),
     );
   }
-}
-
-class _CompanyLogo extends StatelessWidget {
-  final String? url;
-  final String name;
-
-  const _CompanyLogo({required this.url, required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: AppColors.grey100,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: url != null
-            ? Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _fallback(),
-              )
-            : _fallback(),
-      ),
-    );
-  }
-
-  Widget _fallback() => Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: AppColors.primaryDark,
-          ),
-        ),
-      );
 }
 
 // ── Interview card ────────────────────────────────────────────────────────────
@@ -986,56 +850,33 @@ class _InterviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.2),
-        ),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: const BoxDecoration(
+        color: AppColors.brand50,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(
-                Icons.calendar_today_outlined,
-                size: 15,
-                color: AppColors.primaryDark,
-              ),
-              const SizedBox(width: 7),
+              const Icon(Icons.event_rounded,
+                  size: 18, color: AppColors.brand950),
+              const SizedBox(width: AppSpacing.s8),
               Text(
-                'Upcoming Interview',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
+                'Upcoming interview',
+                style: AppText.label.copyWith(
+                  color: AppColors.brand950,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          GestureDetector(
-            onTap: onTap,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.primaryDark,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'See Interview Information',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
+          const SizedBox(height: AppSpacing.s12),
+          FilledButton(
+            onPressed: onTap,
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            child: const Text('See interview information'),
           ),
         ],
       ),
@@ -1045,49 +886,73 @@ class _InterviewCard extends StatelessWidget {
 
 // ── Interview detail sheet ────────────────────────────────────────────────────
 
+/// Sheet shell: `surface`, top corners `radius-lg`, a drag handle.
+class _SheetShell extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const _SheetShell({
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(
+        AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, AppSpacing.s32),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      padding: padding,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(child: _Handle()),
+            const SizedBox(height: AppSpacing.s16),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Handle extends StatelessWidget {
+  const _Handle();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 4,
+        decoration: const BoxDecoration(
+          color: AppColors.borderStrong,
+          borderRadius: AppRadius.fullAll,
+        ),
+      );
+}
+
 class _InterviewDetailSheet extends StatelessWidget {
   final Map<String, dynamic> data;
   const _InterviewDetailSheet({required this.data});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+    return _SheetShell(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.grey300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
           Row(
             children: [
-              Icon(Icons.calendar_today_outlined,
-                  size: 20, color: AppColors.primaryDark),
-              const SizedBox(width: 10),
-              Text(
-                'Interview Details',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
-                ),
-              ),
+              const AppIconTile(Icons.event_rounded),
+              const SizedBox(width: AppSpacing.s12),
+              Text('Interview details', style: AppText.title),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s16),
           ...data.entries
               .where((e) => e.value != null)
               .map((e) => _DetailRow(label: e.key, value: '${e.value}')),
@@ -1104,33 +969,23 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayLabel = label
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map((w) => w.isNotEmpty
-            ? '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}'
-            : w)
-        .join(' ');
+    final words = label.replaceAll('_', ' ').trim();
+    final displayLabel = words.isEmpty
+        ? words
+        : words[0].toUpperCase() + words.substring(1).toLowerCase();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.s12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             width: 120,
-            child: Text(
-              displayLabel,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textMuted,
-              ),
-            ),
+            child: Text(displayLabel, style: AppText.label.copyWith(color: AppColors.muted)),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 13, color: AppColors.black87),
+              style: AppText.label.copyWith(color: AppColors.title),
             ),
           ),
         ],
@@ -1139,110 +994,59 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-// ── State widgets ────────────────────────────────────────────────────────────
+// ── Skeletons ────────────────────────────────────────────────────────────────
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+/// Skeleton shaped like an application card.
+class _AppCardSkeleton extends StatelessWidget {
+  const _AppCardSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return const AppCard(
+      margin: EdgeInsets.only(bottom: AppSpacing.s12),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.assignment_outlined,
-              size: 72, color: AppColors.grey200),
-          const SizedBox(height: 16),
-          Text(
-            'No applications yet',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.grey400,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 48, height: 48),
+              SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 190, height: 14),
+                    SizedBox(height: AppSpacing.s8),
+                    SkeletonBox(width: 130, height: 12),
+                    SizedBox(height: AppSpacing.s8),
+                    SkeletonBox(width: 90, height: 20),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Jobs you apply to will appear here',
-            style: TextStyle(fontSize: 14, color: AppColors.grey400),
-            textAlign: TextAlign.center,
-          ),
+          SizedBox(height: AppSpacing.s16),
+          SkeletonBox(height: 12),
+          SizedBox(height: AppSpacing.s16),
+          SkeletonBox(height: 56, radius: AppRadius.mdAll),
         ],
       ),
     );
   }
 }
 
-class _NoResultsState extends StatelessWidget {
-  final String query;
-  final String? filter;
-  const _NoResultsState({required this.query, required this.filter});
+class _AppListSkeleton extends StatelessWidget {
+  const _AppListSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final hasSearch = query.isNotEmpty;
-    final hasFilter = filter != null && filter!.isNotEmpty;
-    final msg = hasSearch
-        ? 'No results for "$query"'
-        : hasFilter
-            ? 'No applications match this filter'
-            : 'No matches';
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search_off_rounded,
-                size: 56, color: AppColors.grey300),
-            const SizedBox(height: 16),
-            Text(
-              msg,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.grey600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              hasSearch
-                  ? 'Try a different search term.'
-                  : 'Try a different filter or clear it.',
-              style: TextStyle(fontSize: 13, color: AppColors.grey400),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorState({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off_rounded, size: 48, color: AppColors.grey300),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.grey500),
-            ),
-            const SizedBox(height: 20),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
+    return ListView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      itemCount: 3,
+      itemBuilder: (_, _) => const _AppCardSkeleton(),
     );
   }
 }
@@ -1278,183 +1082,77 @@ class _ActionRow extends StatelessWidget {
     return 'Until ${d.day} ${months[d.month - 1]}';
   }
 
+  static final _compact = OutlinedButton.styleFrom(
+    minimumSize: const Size(0, 40),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+    textStyle: AppText.label.copyWith(fontWeight: FontWeight.w600),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        // Smart Guide button — AI ring highlights the AI feature
         Expanded(
-          child: _AiRingButton(onTap: onSmartGuideTap),
+          child: OutlinedButton.icon(
+            onPressed: onSmartGuideTap,
+            style: _compact,
+            icon: const Icon(Icons.auto_awesome_rounded,
+                size: 16, color: AppColors.brand600),
+            label: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Smart guide', maxLines: 1),
+            ),
+          ),
         ),
-        const SizedBox(width: 8),
-        // Boost button
+        const SizedBox(width: AppSpacing.s8),
         Expanded(
-          child: GestureDetector(
-            onTap: _currentlyBoosted || isBoostLoading ? null : onBoostTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: _currentlyBoosted
-                    ? AppColors.boostedGold4.withValues(alpha: 0.15)
-                    : AppColors.grey100,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: _currentlyBoosted
-                      ? AppColors.boostedGold3.withValues(alpha: 0.5)
-                      : AppColors.grey300,
-                ),
-              ),
-              child: isBoostLoading
-                  ? const SizedBox(
-                      height: 16,
-                      child: Center(
-                        child: SizedBox(
+          child: _currentlyBoosted
+              // Boosted keeps its gold marker (the paid premium state).
+              ? Container(
+                  height: 40,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+                  decoration: BoxDecoration(
+                    color: AppColors.boostedGold4.withValues(alpha: 0.25),
+                    borderRadius: AppRadius.mdAll,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.bolt_rounded,
+                          size: 16, color: AppColors.boostedGold1),
+                      const SizedBox(width: AppSpacing.s4),
+                      Flexible(
+                        child: Text(
+                          _boostedUntilLabel(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.label.copyWith(
+                            color: AppColors.boostedText,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : OutlinedButton.icon(
+                  onPressed: isBoostLoading ? null : onBoostTap,
+                  style: _compact,
+                  icon: isBoostLoading
+                      ? const SizedBox(
                           width: 14,
                           height: 14,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: AppColors.boostedGold1),
-                        ),
-                      ),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.bolt_rounded,
-                          size: 14,
-                          color: _currentlyBoosted
-                              ? AppColors.boostedGold1
-                              : AppColors.grey500,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          _currentlyBoosted
-                              ? _boostedUntilLabel()
-                              : 'Boost',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: _currentlyBoosted
-                                ? AppColors.boostedGold1
-                                : AppColors.grey500,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ),
+                              strokeWidth: 2, color: AppColors.muted),
+                        )
+                      : const Icon(Icons.bolt_rounded, size: 16),
+                  label: const Text('Boost'),
+                ),
         ),
       ],
     );
   }
-}
-
-// ── AI ring button (Smart Guide) ─────────────────────────────────────────────
-
-class _AiRingButton extends StatefulWidget {
-  final VoidCallback onTap;
-  const _AiRingButton({required this.onTap});
-
-  @override
-  State<_AiRingButton> createState() => _AiRingButtonState();
-}
-
-class _AiRingButtonState extends State<_AiRingButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (context, child) => CustomPaint(
-          painter: _AiRingPainter(progress: _ctrl.value),
-          child: child,
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.auto_awesome_rounded,
-                  size: 14, color: AppColors.primary),
-              const SizedBox(width: 5),
-              Text(
-                'Smart Guide',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AiRingPainter extends CustomPainter {
-  final double progress;
-  const _AiRingPainter({required this.progress});
-
-  static const _colors = [
-    Color(0xFF00D4FF), // cyan
-    Color(0xFF7B2FFF), // purple
-    Color(0xFF25D97C), // green — matches app accent
-    Color(0xFF00D4FF), // wrap back to cyan
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const strokeWidth = 2.0;
-    const cornerRadius = 8.0;
-    final rect = Rect.fromLTWH(
-      strokeWidth / 2,
-      strokeWidth / 2,
-      size.width - strokeWidth,
-      size.height - strokeWidth,
-    );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..shader = SweepGradient(
-        colors: _colors,
-        startAngle: 0,
-        endAngle: 2 * math.pi,
-        transform: GradientRotation(2 * math.pi * progress),
-      ).createShader(rect);
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(cornerRadius)),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_AiRingPainter old) => old.progress != progress;
 }
 
 // ── Boost confirmation sheet ──────────────────────────────────────────────────
@@ -1467,81 +1165,46 @@ class _BoostConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-          24, 20, 24, MediaQuery.of(context).viewInsets.bottom + 32),
+    return _SheetShell(
+      padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s12,
+          AppSpacing.s24, MediaQuery.of(context).viewInsets.bottom + AppSpacing.s24),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 40,
-            height: 4,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
-                color: AppColors.grey300,
-                borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: AppColors.boostedGold4.withValues(alpha: 0.2),
+              color: AppColors.boostedGold4.withValues(alpha: 0.25),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.bolt_rounded,
-                color: AppColors.boostedGold1, size: 30),
+                color: AppColors.boostedGold1, size: 28),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Boost Application',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s16),
+          Text('Boost application', style: AppText.title),
+          const SizedBox(height: AppSpacing.s8),
           Text(
-            'Push your application to the top of the recruiter\'s list for "$jobTitle". This will use 1 boost credit.',
+            'Move your application to the top of the recruiter\'s list for "$jobTitle". This uses 1 boost credit.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+            style: AppText.body,
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.s24),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    side: const BorderSide(color: AppColors.grey300),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel',
-                      style: TextStyle(color: AppColors.grey600)),
+                  child: const Text('Cancel'),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    backgroundColor: AppColors.boostedGold1,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
                   onPressed: () {
                     Navigator.pop(context);
                     onConfirm();
                   },
-                  child: const Text('Yes, Boost',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: Colors.white)),
+                  child: const Text('Yes, boost'),
                 ),
               ),
             ],
@@ -1567,76 +1230,53 @@ class _WithdrawConfirmSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-          24, 20, 24, MediaQuery.of(context).viewInsets.bottom + 32),
+    return _SheetShell(
+      padding: EdgeInsets.fromLTRB(AppSpacing.s24, AppSpacing.s12,
+          AppSpacing.s24, MediaQuery.of(context).viewInsets.bottom + AppSpacing.s24),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-                color: AppColors.grey300,
-                borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.08),
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: AppColors.errorSoft,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.undo_rounded, color: Colors.red, size: 28),
+            child: const Icon(Icons.undo_rounded,
+                color: AppColors.errorText, size: 26),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Withdraw Application',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.s16),
+          Text('Withdraw application', style: AppText.title),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             'Are you sure you want to withdraw your application for "$jobTitle"? This cannot be undone.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+            style: AppText.body,
           ),
           if (status == 'shortlisted' ||
               status == 'silver_candidate' ||
               status == 'interview_scheduled') ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.s12),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-                border:
-                    Border.all(color: Colors.orange.withValues(alpha: 0.25)),
+              padding: const EdgeInsets.all(AppSpacing.s12),
+              decoration: const BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: AppRadius.mdAll,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(Icons.info_outline_rounded,
-                      size: 15, color: Colors.orange),
-                  const SizedBox(width: 8),
+                      size: 18, color: AppColors.warningText),
+                  const SizedBox(width: AppSpacing.s8),
                   Expanded(
                     child: Text(
                       status == 'interview_scheduled'
                           ? 'You have an upcoming interview scheduled. Withdrawing will cancel it.'
                           : 'You\'ve been shortlisted — the employer has expressed interest in you.',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.orange,
-                        height: 1.4,
+                      style: AppText.label.copyWith(
+                        color: AppColors.warningText,
+                        fontWeight: FontWeight.w400,
                       ),
                     ),
                   ),
@@ -1644,38 +1284,27 @@ class _WithdrawConfirmSheet extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.s24),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    side: const BorderSide(color: AppColors.grey300),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Keep It',
-                      style: TextStyle(color: AppColors.grey600)),
+                  child: const Text('Keep it'),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    backgroundColor: Colors.red.shade600,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                    backgroundColor: AppColors.error,
+                    foregroundColor: AppColors.surface,
                   ),
                   onPressed: () {
                     Navigator.pop(context);
                     onConfirm();
                   },
-                  child: const Text('Yes, Withdraw',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700, color: Colors.white)),
+                  child: const Text('Yes, withdraw'),
                 ),
               ),
             ],
@@ -1736,14 +1365,15 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      color: AppColors.surface,
+      borderRadius:
+          const BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       child: CustomScrollView(
         controller: widget.scrollController,
         slivers: [
           SliverToBoxAdapter(child: _buildHeader()),
           SliverToBoxAdapter(child: _buildBody(context)),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 32)),
+          const SliverPadding(padding: EdgeInsets.only(bottom: AppSpacing.s32)),
         ],
       ),
     );
@@ -1751,47 +1381,24 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, 0),
       child: Column(
         children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.grey300,
-                  borderRadius: BorderRadius.circular(2)),
-            ),
-          ),
-          const SizedBox(height: 20),
+          const Center(child: _Handle()),
+          const SizedBox(height: AppSpacing.s16),
           Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.auto_awesome_rounded,
-                    color: AppColors.primary, size: 20),
-              ),
-              const SizedBox(width: 12),
+              const AppIconTile(Icons.auto_awesome_rounded),
+              const SizedBox(width: AppSpacing.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Smart Guide',
-                      style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textDark),
-                    ),
+                    Text('Smart guide', style: AppText.title),
                     Text(
                       widget.jobTitle,
-                      style: const TextStyle(
-                          fontSize: 12.5, color: AppColors.textMuted),
+                      style: AppText.caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1800,8 +1407,8 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Divider(height: 1, color: AppColors.grey200),
+          const SizedBox(height: AppSpacing.s16),
+          const Divider(height: 1),
         ],
       ),
     );
@@ -1816,52 +1423,37 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
     };
   }
 
+  Widget _circle(IconData icon, {Color bg = AppColors.brand50, Color fg = AppColors.brand950}) =>
+      Container(
+        width: 72,
+        height: 72,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(icon, color: fg, size: 32),
+      );
+
   Widget _buildIdle() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24, AppSpacing.s32, AppSpacing.s24, 0),
       child: Column(
         children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.psychology_rounded,
-                color: AppColors.primary, size: 40),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'AI Interview Preparation',
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark),
+          _circle(Icons.psychology_rounded),
+          const SizedBox(height: AppSpacing.s16),
+          Text('AI interview preparation',
+              style: AppText.title, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.s8),
+          Text(
+            'Get 10 interview questions tailored to this job and your profile. Uses 1 interview prep credit.',
             textAlign: TextAlign.center,
+            style: AppText.body,
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'Generate 10 tailored interview questions based on this job description and your profile. Uses 1 interview prep credit.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.s24),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
               onPressed: _generate,
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: const Text('Generate Questions',
-                  style: TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700)),
+              label: const Text('Generate questions'),
             ),
           ),
         ],
@@ -1870,26 +1462,28 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
   }
 
   Widget _buildLoading() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(24, 48, 24, 0),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24, 48, AppSpacing.s24, 0),
       child: Column(
         children: [
-          CircularProgressIndicator(color: AppColors.primary, strokeWidth: 3),
-          SizedBox(height: 24),
-          Text(
-            'AI is analyzing your resume\nand the job description…',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textDark,
-                height: 1.5),
+          const SizedBox(
+            width: 32,
+            height: 32,
+            child: CircularProgressIndicator(
+                color: AppColors.brand600, strokeWidth: 3),
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s24),
+          Text(
+            'AI is reading your resume\nand the job description…',
+            textAlign: TextAlign.center,
+            style: AppText.subtitle,
+          ),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             'This usually takes 3–6 seconds.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+            style: AppText.caption,
           ),
         ],
       ),
@@ -1899,81 +1493,44 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
   Widget _buildError(BuildContext context) {
     final isCredits = _errorCode == 'INSUFFICIENT_CREDITS';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s24, AppSpacing.s32, AppSpacing.s24, 0),
       child: Column(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: isCredits
-                  ? AppColors.boostedGold4.withValues(alpha: 0.15)
-                  : AppColors.errorSurface,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isCredits
-                  ? Icons.workspace_premium_rounded
-                  : Icons.error_outline_rounded,
-              color: isCredits ? AppColors.boostedGold1 : AppColors.error,
-              size: 36,
-            ),
-          ),
-          const SizedBox(height: 18),
+          isCredits
+              ? _circle(Icons.workspace_premium_rounded,
+                  bg: AppColors.warningSoft, fg: AppColors.warningText)
+              : _circle(Icons.error_outline_rounded,
+                  bg: AppColors.errorSoft, fg: AppColors.errorText),
+          const SizedBox(height: AppSpacing.s16),
           Text(
-            isCredits ? 'No Interview Prep Credits' : 'Generation Failed',
-            style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark),
+            isCredits ? 'No interview prep credits' : "Couldn't generate questions",
+            style: AppText.title,
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             _errorMessage ?? 'Something went wrong. Please try again.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                fontSize: 13.5, color: AppColors.textMuted, height: 1.5),
+            style: AppText.body,
           ),
-          const SizedBox(height: 24),
-          if (isCredits)
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primaryDark,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () {
-                  Navigator.pop(context);
-                  context.push(PlansView.routePath);
-                },
-                icon: const Icon(Icons.workspace_premium_rounded, size: 18),
-                label: const Text('Upgrade Plan',
-                    style: TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700)),
-              ),
-            )
-          else
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: _generate,
-                child: const Text('Try Again',
-                    style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600)),
-              ),
-            ),
+          const SizedBox(height: AppSpacing.s24),
+          SizedBox(
+            width: double.infinity,
+            child: isCredits
+                ? FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      context.push(PlansView.routePath);
+                    },
+                    icon: const Icon(Icons.workspace_premium_rounded, size: 18),
+                    label: const Text('Upgrade plan'),
+                  )
+                : OutlinedButton(
+                    onPressed: _generate,
+                    child: const Text('Try again'),
+                  ),
+          ),
         ],
       ),
     );
@@ -1981,29 +1538,30 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
 
   Widget _buildQuestions() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               const Icon(Icons.check_circle_rounded,
-                  color: AppColors.primary, size: 16),
-              const SizedBox(width: 6),
+                  color: AppColors.success, size: 18),
+              const SizedBox(width: AppSpacing.s8),
               Text(
                 '${_questions.length} questions ready',
-                style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary),
+                style: AppText.label.copyWith(
+                  color: AppColors.successText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.s12),
           ...List.generate(
             _questions.length,
             (i) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: AppSpacing.s8),
               child: _QuestionCard(
                 question: _questions[i],
                 initiallyExpanded: i == 0,
@@ -2042,23 +1600,19 @@ class _QuestionCardState extends State<_QuestionCard> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: _expanded
-              ? AppColors.primary.withValues(alpha: 0.04)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: _expanded ? AppColors.primary.withValues(alpha: 0.25) : AppColors.grey200,
-            width: 1.5,
-          ),
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(
+          color: _expanded ? AppColors.borderStrong : AppColors.border,
         ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => setState(() => _expanded = !_expanded),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AppSpacing.s12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2067,63 +1621,49 @@ class _QuestionCardState extends State<_QuestionCard> {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
+                        horizontal: AppSpacing.s8, vertical: 2),
+                    decoration: const BoxDecoration(
+                      color: AppColors.sunken,
+                      borderRadius: AppRadius.smAll,
                     ),
                     child: Text(
                       'Q${widget.question.number}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                      style: AppText.caption.copyWith(
+                        color: AppColors.brand950,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
                     child: Text(
                       widget.question.question,
-                      style: const TextStyle(
-                        fontSize: 13.5,
+                      style: AppText.label.copyWith(
+                        color: AppColors.title,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textDark,
-                        height: 1.4,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.s8),
                   AnimatedRotation(
                     turns: _expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: AppMotion.base,
+                    curve: AppMotion.enter,
                     child: const Icon(Icons.keyboard_arrow_down_rounded,
-                        size: 20, color: AppColors.textMuted),
+                        size: 20, color: AppColors.muted),
                   ),
                 ],
               ),
               if (_expanded) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1, color: AppColors.grey200),
-                const SizedBox(height: 12),
-                const Text(
-                  'Suggested Answer:',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textMuted,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.s12),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.s12),
                 Text(
-                  widget.question.answer,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.black87,
-                    height: 1.55,
-                  ),
+                  'Suggested answer',
+                  style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
                 ),
+                const SizedBox(height: AppSpacing.s4),
+                Text(widget.question.answer, style: AppText.body),
               ],
             ],
           ),

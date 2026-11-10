@@ -5,13 +5,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/model/interview_invitation_model.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/repository/interview_invitation_repository.dart';
 import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
 import 'package:nidusjob_mobile/src/utils/quill_html.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 final _dayFmt = DateFormat('EEE, d MMM');
@@ -30,25 +34,13 @@ class InvitationDetailView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(invitationByTokenProvider(token));
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Interview Invitation', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Interview invitation', showBell: false),
       body: async.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (e, _) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: _StateCard(
-            icon: Icons.error_outline_rounded,
-            iconColor: Colors.red.shade400,
-            title: 'Invitation not found',
-            body: 'This invitation may be invalid or has been removed.',
-            action: TextButton(
-              onPressed: () =>
-                  ref.invalidate(invitationByTokenProvider(token)),
-              child: const Text('Retry'),
-            ),
-          ),
+        loading: () => const _DetailSkeleton(),
+        error: (e, _) => AppErrorState(
+          message: 'This invitation may be invalid or has been removed.',
+          onRetry: () => ref.invalidate(invitationByTokenProvider(token)),
         ),
         data: (inv) => _content(context, inv),
       ),
@@ -69,7 +61,7 @@ class InvitationDetailView extends ConsumerWidget {
         ),
       'cancelled' => _StateCard(
           icon: Icons.cancel_outlined,
-          iconColor: Colors.red.shade400,
+          tone: AppTone.error,
           title: 'The employer cancelled this invitation',
           body: inv.cancellationReason.isNotEmpty
               ? inv.cancellationReason
@@ -77,6 +69,7 @@ class InvitationDetailView extends ConsumerWidget {
         ),
       'rescheduled' => const _StateCard(
           icon: Icons.update_rounded,
+          tone: AppTone.brand,
           title: 'This invitation was replaced',
           body: 'The employer sent a new invitation with updated times. '
               'Check your invitations list.',
@@ -99,14 +92,21 @@ class InvitationDetailView extends ConsumerWidget {
         ),
     };
     return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [_Hero(invitation: inv), const SizedBox(height: 16), state],
+      padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+          AppSpacing.s16, AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
+      children: [
+        _Hero(invitation: inv),
+        const SizedBox(height: AppSpacing.s16),
+        state,
+      ],
     );
   }
 }
 
 // ── Header with title, company, details ──────────────────────────────────────
 
+/// Dark banner (design system: `brand-950` header, `surface` text, `mint-200`
+/// for the eyebrow and icons).
 class _Hero extends StatelessWidget {
   final InterviewInvitation invitation;
   const _Hero({required this.invitation});
@@ -117,57 +117,48 @@ class _Hero extends StatelessWidget {
     final description =
         QuillHtml.documentFromSaved(inv.description).toPlainText().trim();
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.primaryDark,
-        borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      decoration: const BoxDecoration(
+        color: AppColors.brand950,
+        borderRadius: AppRadius.lgAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '${inv.companyLabel.toUpperCase()} INVITES YOU',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.1,
-              color: Color(0xFFC9A961),
+            style: AppText.micro.copyWith(
+              color: AppColors.mint200,
+              letterSpacing: 0.8,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             inv.title,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
+            style: AppText.headline.copyWith(color: AppColors.surface),
           ),
           if (inv.jobTitle.isNotEmpty) ...[
             const SizedBox(height: 2),
             Text(
               inv.jobTitle,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.7),
+              style: AppText.label.copyWith(
+                color: AppColors.surface.withValues(alpha: 0.8),
               ),
             ),
           ],
           if (description.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.s12),
             Text(
               description,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: Colors.white.withValues(alpha: 0.85),
+              style: AppText.body.copyWith(
+                color: AppColors.surface.withValues(alpha: 0.85),
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s12),
           Wrap(
-            spacing: 14,
-            runSpacing: 6,
+            spacing: AppSpacing.s16,
+            runSpacing: AppSpacing.s8,
             children: [
               _HeroChip(Icons.timer_outlined, '${inv.durationMinutes} minutes'),
               _HeroChip(
@@ -202,13 +193,14 @@ class _HeroChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: const Color(0xFFC9A961)),
-        const SizedBox(width: 5),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.white.withValues(alpha: 0.85),
+        Icon(icon, size: 16, color: AppColors.mint200),
+        const SizedBox(width: AppSpacing.s4),
+        Flexible(
+          child: Text(
+            text,
+            style: AppText.caption.copyWith(
+              color: AppColors.surface.withValues(alpha: 0.9),
+            ),
           ),
         ),
       ],
@@ -397,7 +389,7 @@ class _SlotPickerState extends ConsumerState<_SlotPicker> {
         _confirmed = true;
         _clearHold();
         HapticFeedback.mediumImpact();
-        context.showSuccessSnackBar('Interview confirmed! 🎉');
+        context.showSuccessSnackBar('Interview confirmed');
         _reload();
       },
     );
@@ -442,36 +434,28 @@ class _SlotPickerState extends ConsumerState<_SlotPicker> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.all(AppSpacing.s16),
             children: [
               _Hero(invitation: _inv),
-              const SizedBox(height: 20),
-              const Text(
-                'PICK A TIME',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  color: Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.s24),
+              Text('Pick a time', style: AppText.title),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 'Times are in your local time ($tz).'
                 '${_inv.employerTimezone.isNotEmpty ? ' Employer is in ${_inv.employerTimezone}.' : ''}',
-                style: TextStyle(fontSize: 12, color: AppColors.grey500),
+                style: AppText.caption,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.s12),
               if (days.isEmpty)
-                Text('No times were offered.',
-                    style: TextStyle(color: AppColors.grey600))
+                Text('No times were offered.', style: AppText.body)
               else ...[
                 SizedBox(
-                  height: 64,
+                  height: 72,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: days.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: AppSpacing.s8),
                     itemBuilder: (_, i) => _DayChip(
                       day: days[i],
                       selected: days[i] == _day,
@@ -479,10 +463,10 @@ class _SlotPickerState extends ConsumerState<_SlotPicker> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.s16),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AppSpacing.s8,
+                  runSpacing: AppSpacing.s8,
                   children: [
                     for (final s in slots)
                       _SlotChip(
@@ -512,6 +496,8 @@ class _SlotPickerState extends ConsumerState<_SlotPicker> {
   }
 }
 
+/// Day selector: the selected day uses the selected-chip style
+/// (`brand-50` + `brand-600` border + `brand-950` text).
 class _DayChip extends StatelessWidget {
   final DateTime day;
   final bool selected;
@@ -525,47 +511,40 @@ class _DayChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? Colors.white : AppColors.black87;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 62,
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primaryDark : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AppColors.primaryDark : AppColors.grey200,
-          ),
+    final fg = selected ? AppColors.brand950 : AppColors.title;
+    final sub = selected ? AppColors.brand950 : AppColors.muted;
+    return Material(
+      color: selected ? AppColors.brand50 : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(
+          color: selected ? AppColors.brand600 : AppColors.borderStrong,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              DateFormat('EEE').format(day),
-              style: TextStyle(
-                fontSize: 11,
-                color: fg.withValues(alpha: 0.7),
-              ),
-            ),
-            Text(
-              DateFormat('d').format(day),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: fg,
-              ),
-            ),
-            Text(
-              DateFormat('MMM').format(day),
-              style: TextStyle(fontSize: 10, color: fg.withValues(alpha: 0.7)),
-            ),
-          ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 64,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(DateFormat('EEE').format(day),
+                  style: AppText.caption.copyWith(color: sub)),
+              Text(DateFormat('d').format(day),
+                  style: AppText.title.copyWith(color: fg)),
+              Text(DateFormat('MMM').format(day),
+                  style: AppText.caption.copyWith(color: sub)),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// A time option. Free = outlined; held by you = `brand-950` with a
+/// `mint-200` countdown; taken / on hold elsewhere = `sunken`, muted.
 class _SlotChip extends StatelessWidget {
   final InvitationSlot slot;
   final bool isMine;
@@ -587,15 +566,15 @@ class _SlotChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final unavailable = isTaken || isHeldByOther;
     final Color bg = isMine
-        ? AppColors.primaryDark
+        ? AppColors.brand950
         : unavailable
-            ? AppColors.grey100
-            : Colors.white;
+            ? AppColors.sunken
+            : AppColors.surface;
     final Color fg = isMine
-        ? Colors.white
+        ? AppColors.surface
         : unavailable
-            ? AppColors.grey400
-            : AppColors.black87;
+            ? AppColors.subtle
+            : AppColors.title;
     final label = isMine
         ? 'Held ${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}'
         : isTaken
@@ -604,41 +583,47 @@ class _SlotChip extends StatelessWidget {
                 ? 'On hold'
                 : null;
 
-    return GestureDetector(
-      onTap: unavailable || isMine ? null : onTap,
-      child: Container(
-        width: 104,
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isMine ? AppColors.primaryDark : AppColors.grey200,
-          ),
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.mdAll,
+        side: BorderSide(
+          color: isMine
+              ? AppColors.brand950
+              : unavailable
+                  ? AppColors.border
+                  : AppColors.borderStrong,
         ),
-        child: Column(
-          children: [
-            Text(
-              _timeFmt.format(slot.start),
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: fg,
-                decoration: isTaken ? TextDecoration.lineThrough : null,
-              ),
-            ),
-            if (label != null)
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: unavailable || isMine ? null : onTap,
+        child: Container(
+          width: 104,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10,
+                _timeFmt.format(slot.start),
+                style: AppText.label.copyWith(
+                  color: fg,
                   fontWeight: FontWeight.w600,
-                  color: isMine
-                      ? const Color(0xFFC9A961)
-                      : AppColors.grey500,
+                  decoration: isTaken ? TextDecoration.lineThrough : null,
                 ),
               ),
-          ],
+              if (label != null)
+                Text(
+                  label,
+                  style: AppText.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: isMine ? AppColors.mint200 : AppColors.muted,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -664,66 +649,54 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final slot = heldSlot;
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.grey200)),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (slot != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s8),
                   child: Text(
                     '${_dayFmt.format(slot.start)} · '
                     '${_timeFmt.format(slot.start)} – ${_timeFmt.format(slot.end)}'
                     '  (held for you)',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                    style: AppText.caption.copyWith(color: AppColors.body),
                   ),
                 ),
               Row(
                 children: [
                   TextButton(
                     onPressed: busy ? null : onDecline,
-                    child: Text('Decline',
-                        style: TextStyle(color: Colors.red.shade600)),
+                    style: TextButton.styleFrom(
+                        foregroundColor: AppColors.errorText),
+                    child: const Text('Decline'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.s8),
                   Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: slot == null || busy ? null : onConfirm,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryDark,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: AppColors.grey200,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        child: busy
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                    color: Colors.white, strokeWidth: 2),
-                              )
-                            : Text(
-                                slot == null
-                                    ? 'Pick a time above'
-                                    : 'Confirm this time',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
-                              ),
-                      ),
+                    child: FilledButton(
+                      onPressed: slot == null || busy ? null : onConfirm,
+                      child: busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  color: AppColors.surface, strokeWidth: 2),
+                            )
+                          : Text(
+                              slot == null
+                                  ? 'Pick a time above'
+                                  : 'Confirm this time',
+                            ),
                     ),
                   ),
                 ],
@@ -757,10 +730,12 @@ class _DeclineSheetState extends State<_DeclineSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s24, AppSpacing.s12, AppSpacing.s24, AppSpacing.s24),
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          color: AppColors.surface,
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
         ),
         child: SafeArea(
           top: false,
@@ -768,34 +743,43 @@ class _DeclineSheetState extends State<_DeclineSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Decline invitation?',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: const BoxDecoration(
+                    color: AppColors.borderStrong,
+                    borderRadius: AppRadius.fullAll,
+                  ),
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.s16),
+              Text('Decline invitation?', style: AppText.title),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 'The employer will be notified. You can add a short note '
                 '(optional).',
-                style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                style: AppText.body,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.s16),
               TextField(
                 controller: _ctrl,
                 minLines: 3,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
+                style: AppText.body.copyWith(color: AppColors.title),
                 decoration: InputDecoration(
                   hintText: 'e.g. I accepted another offer',
-                  hintStyle: TextStyle(color: AppColors.grey400, fontSize: 14),
+                  hintStyle: AppText.body.copyWith(color: AppColors.subtle),
                   filled: true,
-                  fillColor: const Color(0xFFF4F6F9),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  fillColor: AppColors.sunken,
+                  border: const OutlineInputBorder(
+                    borderRadius: AppRadius.mdAll,
                     borderSide: BorderSide.none,
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s16),
               Row(
                 children: [
                   Expanded(
@@ -804,15 +788,14 @@ class _DeclineSheetState extends State<_DeclineSheet> {
                       child: const Text('Cancel'),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.s12),
                   Expanded(
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: () =>
                           Navigator.pop(context, _ctrl.text.trim()),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red.shade600,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.error,
+                        foregroundColor: AppColors.surface,
                       ),
                       child: const Text('Decline'),
                     ),
@@ -849,80 +832,55 @@ class _AcceptedCard extends StatelessWidget {
     final link = c?.meetingLink.isNotEmpty == true ? c!.meetingLink : inv.meetingLink;
     final location = c?.location.isNotEmpty == true ? c!.location : inv.location;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.check_circle_rounded, color: Color(0xFF15803D)),
-              SizedBox(width: 8),
-              Text(
-                'CONFIRMED',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1,
-                  color: Color(0xFF15803D),
-                ),
+    return AppCard(
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppStatusChip(
+              label: 'Confirmed',
+              tone: AppTone.success,
+              icon: Icons.check_circle_rounded,
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            if (start != null)
+              Text(_fullFmt.format(start), style: AppText.subtitle),
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              '${c?.durationMinutes ?? inv.durationMinutes} minutes · '
+              '${meetingPlatformLabel(c?.meetingPlatform ?? inv.meetingPlatform, location: location)}',
+              style: AppText.label,
+            ),
+            if (c != null && c.meetingId.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.s4),
+              SelectableText(
+                'Meeting ID: ${c.meetingId}'
+                '${c.meetingPasscode.isNotEmpty ? '   Passcode: ${c.meetingPasscode}' : ''}',
+                style: AppText.label.copyWith(color: AppColors.title),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          if (start != null)
-            Text(
-              _fullFmt.format(start),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.black87,
-              ),
-            ),
-          const SizedBox(height: 4),
-          Text(
-            '${c?.durationMinutes ?? inv.durationMinutes} minutes · '
-            '${meetingPlatformLabel(c?.meetingPlatform ?? inv.meetingPlatform, location: location)}',
-            style: TextStyle(fontSize: 13, color: AppColors.grey600),
-          ),
-          if (c != null && c.meetingId.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            SelectableText(
-              'Meeting ID: ${c.meetingId}'
-              '${c.meetingPasscode.isNotEmpty ? '   Passcode: ${c.meetingPasscode}' : ''}',
-              style: TextStyle(fontSize: 13, color: AppColors.grey700),
+            const SizedBox(height: AppSpacing.s16),
+            Wrap(
+              spacing: AppSpacing.s8,
+              runSpacing: AppSpacing.s8,
+              children: [
+                if (link.isNotEmpty)
+                  FilledButton.icon(
+                    onPressed: () => _open(context, link),
+                    icon: const Icon(Icons.videocam_rounded, size: 18),
+                    label: const Text('Join meeting'),
+                  ),
+                if (c?.icsUrl != null && c!.icsUrl!.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _open(context, c.icsUrl!),
+                    icon: const Icon(Icons.event_rounded, size: 18),
+                    label: const Text('Add to calendar'),
+                  ),
+              ],
             ),
           ],
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              if (link.isNotEmpty)
-                ElevatedButton.icon(
-                  onPressed: () => _open(context, link),
-                  icon: const Icon(Icons.videocam_rounded, size: 18),
-                  label: const Text('Join meeting'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                  ),
-                ),
-              if (c?.icsUrl != null && c!.icsUrl!.isNotEmpty)
-                OutlinedButton.icon(
-                  onPressed: () => _open(context, c.icsUrl!),
-                  icon: const Icon(Icons.event_rounded, size: 18),
-                  label: const Text('Add to calendar'),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -932,14 +890,14 @@ class _AcceptedCard extends StatelessWidget {
 
 class _StateCard extends StatelessWidget {
   final IconData icon;
-  final Color? iconColor;
+  final AppTone tone;
   final String title;
   final String? body;
   final Widget? action;
 
   const _StateCard({
     required this.icon,
-    this.iconColor,
+    this.tone = AppTone.neutral,
     required this.title,
     this.body,
     this.action,
@@ -947,37 +905,73 @@ class _StateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.grey200),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: iconColor ?? AppColors.grey400),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.black87,
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpacing.s24),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: tone.soft, shape: BoxShape.circle),
+              child: Icon(
+                icon,
+                size: 28,
+                color: tone == AppTone.neutral ? AppColors.brand950 : tone.text,
+              ),
             ),
-          ),
-          if (body != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              body!,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.grey600),
-            ),
+            const SizedBox(height: AppSpacing.s12),
+            Text(title, textAlign: TextAlign.center, style: AppText.title),
+            if (body != null) ...[
+              const SizedBox(height: AppSpacing.s4),
+              Text(body!, textAlign: TextAlign.center, style: AppText.body),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: AppSpacing.s8),
+              action!,
+            ],
           ],
-          if (action != null) ...[const SizedBox(height: 8), action!],
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// Placeholder while the invitation loads: hero + time chips.
+class _DetailSkeleton extends StatelessWidget {
+  const _DetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: const [
+        SkeletonBox(height: 168, radius: AppRadius.lgAll),
+        SizedBox(height: AppSpacing.s24),
+        SkeletonBox(width: 120, height: 18),
+        SizedBox(height: AppSpacing.s12),
+        Row(
+          children: [
+            SkeletonBox(width: 64, height: 72, radius: AppRadius.mdAll),
+            SizedBox(width: AppSpacing.s8),
+            SkeletonBox(width: 64, height: 72, radius: AppRadius.mdAll),
+            SizedBox(width: AppSpacing.s8),
+            SkeletonBox(width: 64, height: 72, radius: AppRadius.mdAll),
+          ],
+        ),
+        SizedBox(height: AppSpacing.s16),
+        Wrap(
+          spacing: AppSpacing.s8,
+          runSpacing: AppSpacing.s8,
+          children: [
+            SkeletonBox(width: 104, height: 48, radius: AppRadius.mdAll),
+            SkeletonBox(width: 104, height: 48, radius: AppRadius.mdAll),
+            SkeletonBox(width: 104, height: 48, radius: AppRadius.mdAll),
+          ],
+        ),
+      ],
     );
   }
 }

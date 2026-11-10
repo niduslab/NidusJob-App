@@ -5,23 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_tracker_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/model/plan_access.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
-
-const _green = Color(0xFF22C55E);
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 // Shown in the app by owner decision (2026-11-07). Web still hides it
 // (SHOW_HIRING_PIPELINE = false in ApplicationTrackerPage.tsx, reason not
 // documented) — set false here to match web again.
 const _kShowHiringPipeline = true;
-const _amber = Color(0xFFF59E0B);
 
 String _ago(DateTime? dt, {String never = 'Not yet'}) {
   if (dt == null) return never;
@@ -32,6 +33,11 @@ String _ago(DateTime? dt, {String never = 'Not yet'}) {
   if (d.inDays < 7) return '${d.inDays} d ago';
   return DateFormat('d MMM y').format(dt);
 }
+
+final _labelStrong = AppText.label.copyWith(
+  color: AppColors.title,
+  fontWeight: FontWeight.w600,
+);
 
 class ApplicationTrackerView extends ConsumerStatefulWidget {
   final String applicationId;
@@ -84,30 +90,16 @@ class _ApplicationTrackerViewState
       body = async.when(
         // Keep showing the previous data during the 60 s background refresh.
         skipLoadingOnRefresh: true,
-        loading: () => const Padding(
-          padding: EdgeInsets.only(top: 60),
-          child: Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-        ),
+        loading: () => const _TrackerSkeleton(),
         error: (e, _) => e is Failure && e.code == kPlanLocked
             ? const _Locked(
                 access: PlanAccess(PlanAccessReason.notInPlan))
-            : Padding(
-                padding: const EdgeInsets.only(top: 60),
-                child: Column(
-                  children: [
-                    Text(
-                      'Could not load the tracker. Please try again.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.grey600),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          ref.invalidate(applicationTrackerProvider(id)),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+            : SizedBox(
+                height: 360,
+                child: AppErrorState(
+                  message: 'Could not load the tracker. Please try again.',
+                  onRetry: () =>
+                      ref.invalidate(applicationTrackerProvider(id)),
                 ),
               ),
         data: (t) => _TrackerBody(tracker: t),
@@ -115,38 +107,37 @@ class _ApplicationTrackerViewState
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Application Status', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Application status', showBell: false),
       body: RefreshIndicator(
-        color: AppColors.primary,
+        color: AppColors.brand950,
         onRefresh: () async {
           ref.invalidate(applicationTrackerProvider(id));
           await ref.read(subscriptionProvider.notifier).refresh();
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-              16, 16, 16, 32 + MediaQuery.viewPaddingOf(context).bottom),
+          padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s16,
+              AppSpacing.s16,
+              AppSpacing.s32 + MediaQuery.viewPaddingOf(context).bottom),
           children: [
             if (header != null) ...[
-              Text(
-                header.detail.jobTitle,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.black87,
-                ),
-              ),
-              const SizedBox(height: 2),
+              Text(header.detail.jobTitle, style: AppText.headline),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 [
                   header.detail.companyName,
                   if (header.detail.appliedAt != null)
                     'Applied ${DateFormat('d MMM y').format(header.detail.appliedAt!)}',
                 ].where((s) => s.isNotEmpty).join(' · '),
-                style: TextStyle(fontSize: 13, color: AppColors.grey600),
+                style: AppText.label,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.s8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ApplicationStatusChip(status: header.detail.status),
+              ),
+              const SizedBox(height: AppSpacing.s16),
             ],
             body,
           ],
@@ -165,47 +156,43 @@ class _Locked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const preview = [
-      'Applied Successfully',
-      'Resume Reviewed by Employer',
-      'Candidate Matching Pool',
-      'Interview Phase',
+      'Applied successfully',
+      'Resume reviewed by employer',
+      'Candidate matching pool',
+      'Interview phase',
     ];
     return _Section(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // A faded peek at the timeline behind the lock.
           Opacity(
-            opacity: 0.4,
+            opacity: 0.45,
             child: Column(
               children: [
                 for (final (i, label) in preview.indexed)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.s12),
                     child: Row(
                       children: [
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i == 0 ? _green : AppColors.grey300,
-                          ),
+                        _StageDot(
+                          state: i == 0 ? _Stage.done : _Stage.upcoming,
                         ),
-                        const SizedBox(width: 12),
-                        Text(label, style: const TextStyle(fontSize: 14)),
+                        const SizedBox(width: AppSpacing.s12),
+                        Text(label, style: AppText.body),
                       ],
                     ),
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.s4),
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF7E6),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFDE68A)),
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.s16),
+            decoration: const BoxDecoration(
+              color: AppColors.sunken,
+              borderRadius: AppRadius.mdAll,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,35 +200,26 @@ class _Locked extends StatelessWidget {
                 Row(
                   children: [
                     const Icon(Icons.lock_outline_rounded,
-                        size: 18, color: Color(0xFF92400E)),
-                    const SizedBox(width: 8),
+                        size: 18, color: AppColors.brand950),
+                    const SizedBox(width: AppSpacing.s8),
                     Text(
                       access.reason == PlanAccessReason.noSubscription
                           ? 'Subscription required'
                           : 'Upgrade to unlock',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF92400E),
-                      ),
+                      style: AppText.subtitle,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                const Text(
+                const SizedBox(height: AppSpacing.s4),
+                Text(
                   'See when employers view your resume, where you rank, and '
                   'how active the hiring team is. Live Application Tracker '
                   'is available on Standard and Professional plans.',
-                  style: TextStyle(
-                      fontSize: 13, height: 1.4, color: Color(0xFF92400E)),
+                  style: AppText.body,
                 ),
-                const SizedBox(height: 10),
-                ElevatedButton(
+                const SizedBox(height: AppSpacing.s12),
+                FilledButton(
                   onPressed: () => context.push(PlansView.routePath),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryDark,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                  ),
                   child: const Text('View plans'),
                 ),
               ],
@@ -270,16 +248,18 @@ class _TrackerBody extends StatelessWidget {
           const _Notice(
             icon: Icons.block_rounded,
             text: 'Closed: the hiring team has closed this role. Keep looking!',
+            tone: AppTone.neutral,
           )
         else if (h.isEmployerSleeping)
           const _Notice(
             icon: Icons.bedtime_outlined,
             text: "Sleeping: this employer hasn't been active on this job "
                 'post for 2+ weeks.',
+            tone: AppTone.warning,
           ),
         _Section(title: 'Progress', child: _Timeline(tracker: t)),
         _Section(
-          title: 'Employer Engagement',
+          title: 'Employer engagement',
           subtitle: 'Anonymized — no recruiter identity shared',
           child: Column(
             children: [
@@ -300,28 +280,31 @@ class _TrackerBody extends StatelessWidget {
         ),
         if (t.statusLog.isNotEmpty)
           _Section(
-            title: 'Status History',
+            title: 'Status history',
             subtitle: 'Every change the employer made to your application',
             child: Column(
               children: [
                 for (final (i, s) in t.statusLog.indexed)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(vertical: AppSpacing.s8),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.circle,
-                          size: 10,
-                          color: i == t.statusLog.length - 1
-                              ? _amber
-                              : AppColors.grey400,
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i == t.statusLog.length - 1
+                                ? AppColors.brand950
+                                : AppColors.borderStrong,
+                          ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppSpacing.s12),
                         Expanded(
                           child: Text(
-                            applicationStatusLabel(s.status),
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w600),
+                            applicationStatusText(s.status),
+                            style: _labelStrong,
                           ),
                         ),
                         Text(
@@ -329,8 +312,7 @@ class _TrackerBody extends StatelessWidget {
                               ? ''
                               : DateFormat('d MMM, h:mm a')
                                   .format(s.changedAt!),
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.grey500),
+                          style: AppText.caption,
                         ),
                       ],
                     ),
@@ -340,7 +322,7 @@ class _TrackerBody extends StatelessWidget {
           ),
         if (t.ai.available && t.ai.yourScore != null)
           _Section(
-            title: 'AI Evaluation Score',
+            title: 'AI evaluation score',
             subtitle: 'The employer ran an AI screening on all applicants '
                 'for this job · ${t.ai.scoredCandidates} '
                 'candidate${t.ai.scoredCandidates == 1 ? '' : 's'} scored · '
@@ -348,13 +330,13 @@ class _TrackerBody extends StatelessWidget {
             child: _AiScore(ai: t.ai),
           ),
         if (_kShowHiringPipeline)
+          _Section(
+            title: 'Hiring pipeline',
+            subtitle: 'Where the employer has moved candidates for this job',
+            child: _PipelineBars(pipeline: t.pipeline),
+          ),
         _Section(
-          title: 'Hiring Pipeline',
-          subtitle: 'Where the employer has moved candidates for this job',
-          child: _PipelineBars(pipeline: t.pipeline),
-        ),
-        _Section(
-          title: 'Job Health',
+          title: 'Job health',
           child: Column(
             children: [
               _StatRow(
@@ -388,6 +370,36 @@ class _TrackerBody extends StatelessWidget {
   }
 }
 
+enum _Stage { done, current, upcoming }
+
+/// Timeline mark: done = `brand600` disc with a check, current = `brand950`
+/// ring, upcoming = `border-strong` ring.
+class _StageDot extends StatelessWidget {
+  final _Stage state;
+  const _StageDot({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: state == _Stage.done ? AppColors.brand600 : AppColors.surface,
+        border: switch (state) {
+          _Stage.done => null,
+          _Stage.current => Border.all(color: AppColors.brand950, width: 3),
+          _Stage.upcoming =>
+            Border.all(color: AppColors.borderStrong, width: 2),
+        },
+      ),
+      child: state == _Stage.done
+          ? const Icon(Icons.check_rounded, size: 14, color: AppColors.surface)
+          : null,
+    );
+  }
+}
+
 class _Timeline extends StatelessWidget {
   final ApplicationTrackerModel tracker;
   const _Timeline({required this.tracker});
@@ -407,73 +419,55 @@ class _Timeline extends StatelessWidget {
                   width: 24,
                   child: Column(
                     children: [
-                      Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: s.reached
-                              ? _green
-                              : i == current
-                                  ? _amber
-                                  : AppColors.grey300,
-                        ),
-                        child: s.reached
-                            ? const Icon(Icons.check_rounded,
-                                size: 14, color: Colors.white)
-                            : null,
+                      _StageDot(
+                        state: s.reached
+                            ? _Stage.done
+                            : i == current
+                                ? _Stage.current
+                                : _Stage.upcoming,
                       ),
                       if (i < stages.length - 1)
                         Expanded(
                           child: Container(
                             width: 2,
-                            color: s.reached ? _green : AppColors.grey200,
+                            color: s.reached
+                                ? AppColors.brand600
+                                : AppColors.border,
                           ),
                         ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s12),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.s16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          s.label,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: s.reached || i == current
-                                ? AppColors.black87
-                                : AppColors.grey400,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Text(
+                            s.label,
+                            style: _labelStrong.copyWith(
+                              color: s.reached || i == current
+                                  ? AppColors.title
+                                  : AppColors.muted,
+                            ),
                           ),
                         ),
                         if (s.reachedAt != null)
                           Text(
                             DateFormat('d MMM, h:mm a').format(s.reachedAt!),
-                            style: TextStyle(
-                                fontSize: 12, color: AppColors.grey500),
+                            style: AppText.caption,
                           ),
                         if (rankBucketLabel(s.rankBucket).isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                rankBucketLabel(s.rankBucket),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFFB45309),
-                                ),
-                              ),
+                            padding: const EdgeInsets.only(top: AppSpacing.s4),
+                            child: AppStatusChip(
+                              label: rankBucketLabel(s.rankBucket),
+                              tone: AppTone.brand,
+                              icon: Icons.trending_up_rounded,
                             ),
                           ),
                       ],
@@ -513,52 +507,39 @@ class _EngagementRowState extends State<_EngagementRow> {
       children: [
         InkWell(
           onTap: b.history.isEmpty ? null : () => setState(() => _open = !_open),
+          borderRadius: AppRadius.smAll,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
             child: Row(
               children: [
-                Icon(widget.icon, size: 20, color: AppColors.primaryDark),
-                const SizedBox(width: 10),
+                AppIconTile(widget.icon),
+                const SizedBox(width: AppSpacing.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         '${widget.label} viewed ${b.count} time${b.count == 1 ? '' : 's'}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600),
+                        style: _labelStrong,
                       ),
                       Text(
                         'Last viewed: ${_ago(b.lastViewedAt)}',
-                        style:
-                            TextStyle(fontSize: 12, color: AppColors.grey500),
+                        style: AppText.caption,
                       ),
                     ],
                   ),
                 ),
                 if (b.viewedToday)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      'ACTIVE TODAY',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF15803D),
-                      ),
-                    ),
+                  const AppStatusChip(
+                    label: 'Active today',
+                    tone: AppTone.success,
                   ),
                 if (b.history.isNotEmpty)
                   Icon(
                     _open
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    color: AppColors.grey400,
+                    color: AppColors.muted,
                   ),
               ],
             ),
@@ -566,7 +547,7 @@ class _EngagementRowState extends State<_EngagementRow> {
         ),
         if (_open)
           Padding(
-            padding: const EdgeInsets.only(left: 30, bottom: 6),
+            padding: const EdgeInsets.only(left: 52, bottom: AppSpacing.s8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -575,7 +556,7 @@ class _EngagementRowState extends State<_EngagementRow> {
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text(
                       DateFormat('d MMM y, h:mm a').format(dt),
-                      style: TextStyle(fontSize: 12, color: AppColors.grey600),
+                      style: AppText.caption.copyWith(color: AppColors.body),
                     ),
                   ),
               ],
@@ -598,43 +579,39 @@ class _PipelineBars extends StatelessWidget {
       children: [
         for (final p in pipeline)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(
               children: [
                 SizedBox(
-                  width: 92,
+                  width: 96,
                   child: Text(
                     p.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppColors.grey700),
+                    style: AppText.label,
                   ),
                 ),
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: AppRadius.fullAll,
                     child: LinearProgressIndicator(
                       value: max == 0 ? 0 : p.count / max,
                       minHeight: 8,
                       color: p.label == 'Rejected'
-                          ? Colors.red.shade300
+                          ? AppColors.error
                           : p.label == 'Hired'
-                              ? _green
-                              : AppColors.primary,
-                      backgroundColor: AppColors.grey100,
+                              ? AppColors.success
+                              : AppColors.brand600,
+                      backgroundColor: AppColors.sunken,
                     ),
                   ),
                 ),
                 SizedBox(
-                  width: 36,
+                  width: 40,
                   child: Text(
                     '${p.count}',
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.black87,
-                    ),
+                    style: _labelStrong,
                   ),
                 ),
               ],
@@ -690,36 +667,25 @@ class _AiScoreState extends State<_AiScore> {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              _fmt(you),
-              style: const TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                color: AppColors.black87,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text('your score',
-                style: TextStyle(fontSize: 12, color: AppColors.grey500)),
+            Text(_fmt(you), style: AppText.display),
+            const SizedBox(width: AppSpacing.s8),
+            Text('your score', style: AppText.caption),
             if (avg != null) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.s8),
               Flexible(
                 child: Text(
                   '${(you - avg).abs().toStringAsFixed(1)} '
                   '${above ? 'above' : 'below'} average',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: above
-                        ? const Color(0xFF15803D)
-                        : const Color(0xFFB45309),
+                  style: AppText.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: above ? AppColors.successText : AppColors.warningText,
                   ),
                 ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.s12),
         // Range bar: track, average tick, your dot.
         LayoutBuilder(
           builder: (_, c) {
@@ -731,16 +697,16 @@ class _AiScoreState extends State<_AiScore> {
                 children: [
                   Container(
                     height: 6,
-                    decoration: BoxDecoration(
-                      color: AppColors.grey100,
-                      borderRadius: BorderRadius.circular(3),
+                    decoration: const BoxDecoration(
+                      color: AppColors.sunken,
+                      borderRadius: AppRadius.fullAll,
                     ),
                   ),
                   if (avg != null)
                     Positioned(
                       left: (pos(avg) * w - 1).clamp(0, w - 2),
                       child: Container(
-                          width: 2, height: 16, color: AppColors.grey500),
+                          width: 2, height: 16, color: AppColors.muted),
                     ),
                   Positioned(
                     left: (pos(you) * w - 8).clamp(0, w - 16),
@@ -748,15 +714,10 @@ class _AiScoreState extends State<_AiScore> {
                       width: 16,
                       height: 16,
                       decoration: BoxDecoration(
-                        color: AppColors.primaryDark,
+                        color: AppColors.brand950,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 4,
-                          ),
-                        ],
+                        border: Border.all(color: AppColors.surface, width: 3),
+                        boxShadow: AppShadows.card,
                       ),
                     ),
                   ),
@@ -765,9 +726,9 @@ class _AiScoreState extends State<_AiScore> {
             );
           },
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.s4),
         DefaultTextStyle(
-          style: TextStyle(fontSize: 11, color: AppColors.grey500),
+          style: AppText.caption,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -777,109 +738,96 @@ class _AiScoreState extends State<_AiScore> {
             ],
           ),
         ),
-        const Divider(height: 28),
+        const Divider(height: AppSpacing.s24),
         InkWell(
           onTap: () => setState(() => _explain = !_explain),
-          child: Row(
-            children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: AppColors.grey600),
-              const SizedBox(width: 6),
-              Text(
-                'How is this score calculated?',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.grey600,
+          borderRadius: AppRadius.smAll,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded,
+                    size: 18, color: AppColors.muted),
+                const SizedBox(width: AppSpacing.s8),
+                Expanded(
+                  child: Text(
+                    'How is this score calculated?',
+                    style: AppText.label.copyWith(
+                      color: AppColors.brand700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
-              Icon(
-                _explain
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-                size: 18,
-                color: AppColors.grey500,
-              ),
-            ],
+                Icon(
+                  _explain
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  size: 20,
+                  color: AppColors.muted,
+                ),
+              ],
+            ),
           ),
         ),
         if (_explain) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.s8),
           Text(
             'The AI compares your application against this job post. '
             'Four factors drive the score:',
-            style: TextStyle(fontSize: 13, color: AppColors.grey700),
+            style: AppText.body,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           for (final (label, weight, hint) in _factors)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: AppSpacing.s12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          label,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.black87,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '${(weight * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.black87,
-                        ),
-                      ),
+                      Expanded(child: Text(label, style: _labelStrong)),
+                      Text('${(weight * 100).round()}%', style: _labelStrong),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.s4),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: AppRadius.fullAll,
                     child: LinearProgressIndicator(
                       value: weight,
                       minHeight: 4,
-                      color: const Color(0xFF3D7068),
-                      backgroundColor: AppColors.grey100,
+                      color: AppColors.brand600,
+                      backgroundColor: AppColors.sunken,
                     ),
                   ),
-                  const SizedBox(height: 3),
-                  Text(hint,
-                      style:
-                          TextStyle(fontSize: 11, color: AppColors.grey500)),
+                  const SizedBox(height: 2),
+                  Text(hint, style: AppText.caption),
                 ],
               ),
             ),
           Text(
             'If the job has screening questions, your answers also factor '
             'into the final score.',
-            style: TextStyle(fontSize: 12, color: AppColors.grey600),
+            style: AppText.caption.copyWith(color: AppColors.body),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.s12),
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.all(AppSpacing.s12),
+            decoration: const BoxDecoration(
+              color: AppColors.sunken,
+              borderRadius: AppRadius.mdAll,
             ),
-            child: const Row(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lightbulb_outline_rounded,
-                    size: 16, color: Color(0xFF0F766E)),
-                SizedBox(width: 8),
+                const Icon(Icons.lightbulb_outline_rounded,
+                    size: 18, color: AppColors.brand600),
+                const SizedBox(width: AppSpacing.s8),
                 Expanded(
                   child: Text(
                     'Tip: mirror the exact skills and keywords from the job '
                     'post in your resume — resume relevance and skills match '
                     'carry 65% of the score.',
-                    style: TextStyle(fontSize: 12, color: Color(0xFF0F766E)),
+                    style: AppText.caption.copyWith(color: AppColors.body),
                   ),
                 ),
               ],
@@ -905,52 +853,49 @@ class _StatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: const Color(0xFF0F766E)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label,
-                style: TextStyle(fontSize: 13, color: AppColors.grey600)),
-          ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.black87,
-            ),
-          ),
+          Icon(icon, size: 20, color: AppColors.muted),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(child: Text(label, style: AppText.label)),
+          Text(value, style: _labelStrong),
         ],
       ),
     );
   }
 }
 
+/// Inline notice above the timeline. "Sleeping employer" (ghosting) is a
+/// warning; "closed" is neutral.
 class _Notice extends StatelessWidget {
   final IconData icon;
   final String text;
-  const _Notice({required this.icon, required this.text});
+  final AppTone tone;
+  const _Notice({required this.icon, required this.text, required this.tone});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      padding: const EdgeInsets.all(AppSpacing.s12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
+        color: tone.soft,
+        borderRadius: AppRadius.mdAll,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: const Color(0xFF475569)),
-          const SizedBox(width: 8),
+          Icon(icon, size: 18, color: tone.text),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0xFF334155))),
+            child: Text(
+              text,
+              style: AppText.label.copyWith(
+                color: tone.text,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
           ),
         ],
       ),
@@ -967,36 +912,69 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.grey200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (title != null)
-            Text(
-              title!,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.black87,
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title != null) Text(title!, style: AppText.title),
+            if (subtitle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(subtitle!, style: AppText.caption),
               ),
-            ),
-          if (subtitle != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(subtitle!,
-                  style: TextStyle(fontSize: 12, color: AppColors.grey500)),
-            ),
-          if (title != null) const SizedBox(height: 12),
-          child,
-        ],
+            if (title != null) const SizedBox(height: AppSpacing.s12),
+            child,
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Placeholder sections while the tracker loads.
+class _TrackerSkeleton extends StatelessWidget {
+  const _TrackerSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget stage() => const Padding(
+          padding: EdgeInsets.only(bottom: AppSpacing.s16),
+          child: Row(
+            children: [
+              SkeletonBox(width: 22, height: 22, radius: AppRadius.fullAll),
+              SizedBox(width: AppSpacing.s12),
+              SkeletonBox(width: 170, height: 14),
+            ],
+          ),
+        );
+    return Column(
+      children: [
+        _Section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SkeletonBox(width: 90, height: 16),
+              const SizedBox(height: AppSpacing.s16),
+              for (var i = 0; i < 4; i++) stage(),
+            ],
+          ),
+        ),
+        const _Section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 160, height: 16),
+              SizedBox(height: AppSpacing.s16),
+              SkeletonBox(height: 40),
+              SizedBox(height: AppSpacing.s12),
+              SkeletonBox(height: 40),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
