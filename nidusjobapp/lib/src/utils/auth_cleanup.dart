@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provide
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:nidusjob_mobile/src/features/verification/provider/verification_provider.dart';
@@ -58,4 +59,6 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(cashoutsProvider);
   // Search (clears results, query, and filters)
   ref.invalidate(searchProvider);
+  // Nijo (plan access, messages left)
+  ref.invalidate(assistantAccessProvider);
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_home_card.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -385,6 +386,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                             const PendingInvitationsBanner(),
                             // ── Live promo offer (admin-managed) ──
                             const OfferBanner(),
+                            // ── Nijo, the AI assistant (hidden when off) ──
+                            const AssistantHomeCard(),
                             // ── My Activity ──
                             const _MyActivitySection(),
                             const SizedBox(height: AppSpacing.s24),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_tracker_view.dart';
@@ -259,6 +260,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SupportView.routePath,
         builder: (ctx, _) => const SupportView(),
+      ),
+      GoRoute(
+        path: AssistantView.routePath,
+        builder: (ctx, state) => AssistantView(
+          ask: state.uri.queryParameters['ask'],
+          conversationId: int.tryParse(state.uri.queryParameters['c'] ?? ''),
+        ),
       ),
       GoRoute(
         path: ApplicationDetailView.routePath,
