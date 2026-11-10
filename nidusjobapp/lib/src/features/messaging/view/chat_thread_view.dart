@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/chat_message_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
@@ -18,6 +20,8 @@ import 'package:nidusjob_mobile/src/features/subscription/model/plan_access.dart
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/locked_feature_banner.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -50,11 +54,16 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   StreamSubscription<Map<String, dynamic>>? _wsSub;
   Timer? _typingClearTimer;
 
+  /// Kept in a field: `ref` can't be used in [dispose] (Riverpod 3 throws),
+  /// and dispose must still send close_chat / typing-stopped.
+  late final WsService _ws;
+
   int get _otherUserId => widget.conversation.userId;
 
   @override
   void initState() {
     super.initState();
+    _ws = ref.read(wsServiceProvider);
     WidgetsBinding.instance.addObserver(this);
     _loadHistory();
     _subscribeToWs();
@@ -129,12 +138,12 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
 
   void _openChat() {
     if (kDebugMode) debugPrint('[Chat] open_chat → user=$_otherUserId');
-    ref.read(wsServiceProvider).openChat(_otherUserId);
+    _ws.openChat(_otherUserId);
   }
 
   void _closeChat() {
     if (kDebugMode) debugPrint('[Chat] close_chat → user=$_otherUserId');
-    ref.read(wsServiceProvider).closeChat();
+    _ws.closeChat();
   }
 
   void _markThreadRead() {
@@ -149,7 +158,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   // ── WebSocket ──────────────────────────────────────────────────────────
 
   void _subscribeToWs() {
-    _wsSub = ref.read(wsServiceProvider).events.listen((event) {
+    _wsSub = _ws.events.listen((event) {
       final type = event['type'] as String? ?? '';
       switch (type) {
         case 'chat_message':
@@ -467,21 +476,15 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     showModalBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.grey300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s8),
+            const _SheetHandle(),
+            const SizedBox(height: AppSpacing.s8),
             if (msg.messageType == 'text' && msg.content.isNotEmpty)
               _ContextOption(
                 icon: Icons.content_copy_rounded,
@@ -530,8 +533,15 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
               icon: Icons.delete_outline_rounded,
               label: 'Delete for me',
               isDestructive: true,
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(context);
+                final ok = await confirmDestructive(
+                  context,
+                  title: 'Delete message?',
+                  message: 'It will be removed from your side of the chat.',
+                  action: 'Delete',
+                );
+                if (!ok || !mounted) return;
                 ref.read(wsServiceProvider).send({
                   'type': 'delete_messages',
                   'message_ids': [msg.id],
@@ -544,8 +554,16 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
                 icon: Icons.delete_forever_rounded,
                 label: 'Delete for everyone',
                 isDestructive: true,
-                onTap: () {
+                onTap: () async {
                   Navigator.pop(context);
+                  final ok = await confirmDestructive(
+                    context,
+                    title: 'Delete for everyone?',
+                    message: 'The message will be removed for both of you. '
+                        'This cannot be undone.',
+                    action: 'Delete',
+                  );
+                  if (!ok || !mounted) return;
                   ref.read(wsServiceProvider).send({
                     'type': 'delete_messages',
                     'message_ids': [msg.id],
@@ -553,7 +571,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
                   });
                 },
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s8),
           ],
         ),
       ),
@@ -566,7 +584,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   }
 
   void _sendTypingStopped() {
-    ref.read(wsServiceProvider).send({
+    _ws.send({
       'type': 'typing',
       'recipient_id': _otherUserId,
       'is_typing': false,
@@ -579,7 +597,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
       final max = _scrollCtrl.position.maxScrollExtent;
       if (animated) {
         _scrollCtrl.animateTo(max,
-            duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+            duration: AppMotion.slow, curve: AppMotion.enter);
       } else {
         _scrollCtrl.jumpTo(max);
       }
@@ -599,7 +617,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     final canSend = _canSend && access.allowed;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.canvas,
       appBar: _ChatAppBar(
         conversation: widget.conversation,
         isConnected: isConnected,
@@ -614,14 +632,18 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
             ),
           Expanded(
             child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.primary, strokeWidth: 2))
+                ? const _ThreadSkeleton()
                 : _error != null
-                    ? Center(
-                        child: Text(_error!,
-                            style:
-                                const TextStyle(color: AppColors.textMuted)))
+                    ? AppErrorState(
+                        message: _error!,
+                        onRetry: () {
+                          setState(() {
+                            _isLoading = true;
+                            _error = null;
+                          });
+                          _loadHistory();
+                        },
+                      )
                     : _MessageList(
                         messages: _messages,
                         myId: myId,
@@ -695,42 +717,43 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: const Border(bottom: BorderSide(color: AppColors.border)),
         leading: IconButton(
+          tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_ios_new_rounded,
-              size: 20, color: AppColors.black87),
+              size: 20, color: AppColors.title),
           onPressed: () => Navigator.of(context).pop(),
         ),
         titleSpacing: 0,
         title: Row(
           children: [
-            _MiniAvatar(initials: conversation.initials),
-            const SizedBox(width: 10),
+            ChatAvatar(initials: conversation.initials, size: 36),
+            const SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     conversation.userFullName,
-                    style: const TextStyle(
-                        color: AppColors.black87,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: AppText.subtitle,
                   ),
                   if (isTyping)
                     const _TypingSubtitle()
                   else
                     Text(
-                      isConnected ? 'Online' : 'Connecting...',
-                      style: TextStyle(
-                        fontSize: 11,
+                      isConnected ? 'Online' : 'Connecting…',
+                      style: AppText.caption.copyWith(
+                        height: 1.2,
                         color: isConnected
-                            ? AppColors.primary
-                            : AppColors.grey400,
+                            ? AppColors.successText
+                            : AppColors.muted,
                       ),
                     ),
                 ],
@@ -759,7 +782,8 @@ class _TypingSubtitleState extends State<_TypingSubtitle>
     _ctrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 700))
       ..repeat(reverse: true);
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+    _fade = Tween<double>(begin: 0.45, end: 1)
+        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -771,29 +795,54 @@ class _TypingSubtitleState extends State<_TypingSubtitle>
   @override
   Widget build(BuildContext context) => FadeTransition(
         opacity: _fade,
-        child: const Text(
-          'typing...',
-          style: TextStyle(fontSize: 11, color: AppColors.primary),
+        child: Text(
+          'typing…',
+          style: AppText.caption.copyWith(
+            height: 1.2,
+            color: AppColors.brand700,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       );
 }
 
-class _MiniAvatar extends StatelessWidget {
+/// Person avatar for chat (inbox rows, thread bar): `sunken` circle with
+/// the initials in `brand950`.
+class ChatAvatar extends StatelessWidget {
   final String initials;
-  const _MiniAvatar({required this.initials});
+  final double size;
+  const ChatAvatar({super.key, required this.initials, this.size = 48});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: AppColors.sunken,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          initials,
+          style: (size >= 44 ? AppText.subtitle : AppText.label).copyWith(
+            color: AppColors.brand950,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+}
+
+/// Drag handle at the top of bottom sheets.
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
 
   @override
   Widget build(BuildContext context) => Container(
         width: 36,
-        height: 36,
+        height: 4,
         decoration: const BoxDecoration(
-            color: AppColors.primaryDark, shape: BoxShape.circle),
-        child: Center(
-          child: Text(initials,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13)),
+          color: AppColors.borderStrong,
+          borderRadius: AppRadius.fullAll,
         ),
       );
 }
@@ -810,30 +859,38 @@ class _PinnedBanner extends StatelessWidget {
     final preview = latest.isFile
         ? 'File: ${latest.fileName ?? ''}'
         : latest.content;
-    return InkWell(
-      onTap: () => _showPinnedSheet(context),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: const BoxDecoration(
-          color: Color(0xFFF0F4FF),
-          border: Border(bottom: BorderSide(color: AppColors.grey200)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.push_pin_rounded,
-                size: 14, color: AppColors.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                preview,
-                style: const TextStyle(fontSize: 12, color: AppColors.black87),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    return Material(
+      color: AppColors.surface,
+      child: InkWell(
+        onTap: () => _showPinnedSheet(context),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: AppSpacing.s8),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.push_pin_rounded,
+                  size: 16, color: AppColors.brand600),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  preview,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(color: AppColors.title),
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right_rounded,
-                size: 16, color: AppColors.grey500),
-          ],
+              if (all.length > 1) ...[
+                const SizedBox(width: AppSpacing.s8),
+                Text('${all.length} pinned', style: AppText.caption),
+              ],
+              const Icon(Icons.chevron_right_rounded,
+                  size: 20, color: AppColors.muted),
+            ],
+          ),
         ),
       ),
     );
@@ -844,7 +901,8 @@ class _PinnedBanner extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.lg))),
       builder: (_) => DraggableScrollableSheet(
         initialChildSize: 0.5,
         maxChildSize: 0.9,
@@ -852,35 +910,26 @@ class _PinnedBanner extends StatelessWidget {
         expand: false,
         builder: (_, scrollCtrl) => Column(
           children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                  color: AppColors.grey300,
-                  borderRadius: BorderRadius.circular(2)),
-            ),
-            const SizedBox(height: 12),
-            const Text('Pinned Messages',
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.s12),
+            const _SheetHandle(),
+            const SizedBox(height: AppSpacing.s12),
+            Text('Pinned messages', style: AppText.title),
+            const SizedBox(height: AppSpacing.s8),
             Expanded(
               child: ListView.separated(
                 controller: scrollCtrl,
                 itemCount: all.length,
                 separatorBuilder: (context, index) =>
-                    const Divider(height: 1, color: AppColors.grey100),
+                    const Divider(height: 1, indent: AppSpacing.s16),
                 itemBuilder: (_, i) {
                   final m = all[i];
                   final text =
                       m.isFile ? 'File: ${m.fileName ?? ''}' : m.content;
                   return Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
+                        horizontal: AppSpacing.s16, vertical: AppSpacing.s12),
                     child: Text(text,
-                        style: const TextStyle(
-                            fontSize: 14, color: AppColors.black87)),
+                        style: AppText.body.copyWith(color: AppColors.title)),
                   );
                 },
               ),
@@ -908,71 +957,81 @@ class _ContextOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.error : AppColors.black87;
     return ListTile(
-      leading: Icon(icon, color: color, size: 22),
-      title: Text(label, style: TextStyle(fontSize: 15, color: color)),
+      minTileHeight: 48,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+      leading: Icon(icon,
+          size: 22,
+          color: isDestructive ? AppColors.errorText : AppColors.muted),
+      title: Text(
+        label,
+        style: AppText.body.copyWith(
+          color: isDestructive ? AppColors.errorText : AppColors.title,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       onTap: onTap,
-      dense: true,
     );
   }
 }
 
-// ── Reply bar ─────────────────────────────────────────────────────────────────
+// ── Reply / edit bar (above the composer) ────────────────────────────────────
 
-class _ReplyBar extends StatelessWidget {
-  final ChatMessageModel message;
+/// What the next send will do: reply to a message or replace its text.
+class _ComposerContextBar extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String preview;
   final VoidCallback onCancel;
-  const _ReplyBar({required this.message, required this.onCancel});
+  const _ComposerContextBar({
+    required this.icon,
+    required this.label,
+    required this.preview,
+    required this.onCancel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final preview = message.isFile
-        ? 'File: ${message.fileName ?? ''}'
-        : message.content;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s8, AppSpacing.s4, AppSpacing.s8),
       decoration: const BoxDecoration(
-        color: Color(0xFFF0F4FF),
-        border: Border(top: BorderSide(color: AppColors.grey200)),
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 3,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 10),
+          AppIconTile(icon, size: 36),
+          const SizedBox(width: AppSpacing.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Reply',
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary)),
+                Text(
+                  label,
+                  style: AppText.caption.copyWith(
+                    color: AppColors.brand700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(
                   preview,
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.grey500),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(
+                    color: AppColors.body,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
+            tooltip: 'Cancel',
             icon: const Icon(Icons.close_rounded,
-                size: 18, color: AppColors.grey500),
+                size: 20, color: AppColors.muted),
             onPressed: onCancel,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
           ),
         ],
       ),
@@ -980,7 +1039,21 @@ class _ReplyBar extends StatelessWidget {
   }
 }
 
-// ── Edit bar ──────────────────────────────────────────────────────────────────
+class _ReplyBar extends StatelessWidget {
+  final ChatMessageModel message;
+  final VoidCallback onCancel;
+  const _ReplyBar({required this.message, required this.onCancel});
+
+  @override
+  Widget build(BuildContext context) => _ComposerContextBar(
+        icon: Icons.reply_rounded,
+        label: 'Replying to',
+        preview: message.isFile
+            ? 'File: ${message.fileName ?? ''}'
+            : message.content,
+        onCancel: onCancel,
+      );
+}
 
 class _EditBar extends StatelessWidget {
   final ChatMessageModel message;
@@ -988,45 +1061,11 @@ class _EditBar extends StatelessWidget {
   const _EditBar({required this.message, required this.onCancel});
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        decoration: const BoxDecoration(
-          color: Color(0xFFFFF0E0),
-          border: Border(top: BorderSide(color: AppColors.grey200)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.edit_rounded, size: 16, color: AppColors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Edit message',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary)),
-                  Text(
-                    message.content,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.grey500),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.close_rounded,
-                  size: 18, color: AppColors.grey500),
-              onPressed: onCancel,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => _ComposerContextBar(
+        icon: Icons.edit_rounded,
+        label: 'Edit message',
+        preview: message.content,
+        onCancel: onCancel,
       );
 }
 
@@ -1050,15 +1089,17 @@ class _MessageList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (messages.isEmpty && !isTyping) {
-      return const Center(
-        child: Text('No messages yet. Say hello!',
-            style: TextStyle(color: AppColors.textMuted)),
+      return const AppEmptyState(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'No messages yet',
+        message: 'Send a message to start the conversation.',
       );
     }
     final itemCount = messages.length + (isTyping ? 1 : 0);
     return ListView.builder(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s8, AppSpacing.s16, AppSpacing.s8),
       itemCount: itemCount,
       itemBuilder: (_, i) {
         if (isTyping && i == messages.length) {
@@ -1086,6 +1127,14 @@ class _MessageList extends StatelessWidget {
 }
 
 // ── Typing bubble ─────────────────────────────────────────────────────────────
+
+/// Corner radii of a bubble: 16 everywhere except the tail corner (4).
+BorderRadius _bubbleRadius(bool isMine) => BorderRadius.only(
+      topLeft: const Radius.circular(AppRadius.lg),
+      topRight: const Radius.circular(AppRadius.lg),
+      bottomLeft: Radius.circular(isMine ? AppRadius.lg : 4),
+      bottomRight: Radius.circular(isMine ? 4 : AppRadius.lg),
+    );
 
 class _TypingBubble extends StatefulWidget {
   const _TypingBubble();
@@ -1117,25 +1166,21 @@ class _TypingBubbleState extends State<_TypingBubble>
   Widget build(BuildContext context) => Align(
         alignment: Alignment.centerLeft,
         child: Container(
-          margin: const EdgeInsets.only(bottom: 6, top: 4),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: const BoxDecoration(
-            color: AppColors.grey100,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(16),
-              topRight: Radius.circular(16),
-              bottomLeft: Radius.circular(4),
-              bottomRight: Radius.circular(16),
-            ),
+          margin: const EdgeInsets.only(bottom: 6, top: AppSpacing.s4),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: AppSpacing.s12),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border.all(color: AppColors.border),
+            borderRadius: _bubbleRadius(false),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               _TypingDot(controller: _ctrl, delay: 0.0),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.s4),
               _TypingDot(controller: _ctrl, delay: 0.15),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.s4),
               _TypingDot(controller: _ctrl, delay: 0.30),
             ],
           ),
@@ -1159,7 +1204,7 @@ class _TypingDot extends StatelessWidget {
             width: 7,
             height: 7,
             decoration: BoxDecoration(
-              color: AppColors.grey500.withValues(alpha: 0.3 + 0.7 * t),
+              color: AppColors.muted.withValues(alpha: 0.3 + 0.7 * t),
               shape: BoxShape.circle,
             ),
           );
@@ -1167,6 +1212,7 @@ class _TypingDot extends StatelessWidget {
       );
 }
 
+/// Day label between messages: a small `sunken` pill.
 class _DateSeparator extends StatelessWidget {
   final DateTime date;
   const _DateSeparator({required this.date});
@@ -1179,20 +1225,22 @@ class _DateSeparator extends StatelessWidget {
         ? 'Today'
         : diff == 1
             ? 'Yesterday'
-            : DateFormat('MMM d, yyyy').format(date);
+            : DateFormat('d MMM y').format(date);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Row(
-        children: [
-          const Expanded(child: Divider(color: AppColors.grey200)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(label,
-                style:
-                    const TextStyle(color: AppColors.grey500, fontSize: 11)),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s12, vertical: 2),
+          decoration: const BoxDecoration(
+            color: AppColors.sunken,
+            borderRadius: AppRadius.fullAll,
           ),
-          const Expanded(child: Divider(color: AppColors.grey200)),
-        ],
+          child: Text(
+            label,
+            style: AppText.caption.copyWith(fontWeight: FontWeight.w500),
+          ),
+        ),
       ),
     );
   }
@@ -1210,15 +1258,11 @@ class _Bubble extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         constraints:
-            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.72),
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         decoration: BoxDecoration(
-          color: isMine ? AppColors.primaryDark : AppColors.grey100,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMine ? 16 : 4),
-            bottomRight: Radius.circular(isMine ? 4 : 16),
-          ),
+          color: isMine ? AppColors.brand950 : AppColors.surface,
+          border: isMine ? null : Border.all(color: AppColors.border),
+          borderRadius: _bubbleRadius(isMine),
         ),
         child: message.isImage
             ? _ImageBubble(message: message, isMine: isMine)
@@ -1239,21 +1283,29 @@ class _TextBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (message.replyTo != null)
-              _QuotedBlock(replyTo: message.replyTo!, isMine: isMine),
-            Text(
-              message.content,
-              style: TextStyle(
-                  color: isMine ? Colors.white : AppColors.black87,
-                  fontSize: 14),
-            ),
-            const SizedBox(height: 4),
-            _Timestamp(message: message, isMine: isMine),
-          ],
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s12, AppSpacing.s8, AppSpacing.s12, 6),
+        // Bubble is as wide as its widest line (quote, text or time); the
+        // text starts on the left, the time sits bottom-right.
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (message.replyTo != null)
+                _QuotedBlock(replyTo: message.replyTo!, isMine: isMine),
+              Text(
+                message.content,
+                style: AppText.body.copyWith(
+                  color: isMine ? AppColors.surface : AppColors.title,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _Timestamp(message: message, isMine: isMine),
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -1269,12 +1321,7 @@ class _ImageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = message.fileUrl;
     return ClipRRect(
-      borderRadius: BorderRadius.only(
-        topLeft: const Radius.circular(16),
-        topRight: const Radius.circular(16),
-        bottomLeft: Radius.circular(isMine ? 16 : 4),
-        bottomRight: Radius.circular(isMine ? 4 : 16),
-      ),
+      borderRadius: _bubbleRadius(isMine),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -1293,7 +1340,8 @@ class _ImageBubble extends StatelessWidget {
           else
             _FileBubble(message: message, isMine: isMine),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+            padding: const EdgeInsets.fromLTRB(
+                AppSpacing.s12, AppSpacing.s4, AppSpacing.s12, 6),
             child: _Timestamp(message: message, isMine: isMine),
           ),
         ],
@@ -1314,81 +1362,84 @@ class _FileBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isMine ? Colors.white : AppColors.black87;
-    final subColor = isMine
-        ? Colors.white.withValues(alpha: 0.7)
-        : AppColors.grey500;
+    final textColor = isMine ? AppColors.surface : AppColors.title;
+    final subColor =
+        isMine ? AppColors.surface.withValues(alpha: 0.7) : AppColors.muted;
+    final iconColor = isMine ? AppColors.mint200 : AppColors.brand950;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s8, AppSpacing.s8, AppSpacing.s8, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_fileIcon(message.fileType ?? ''),
-                  color: isMine
-                      ? Colors.white.withValues(alpha: 0.85)
-                      : AppColors.primary,
-                  size: 28),
-              const SizedBox(width: 10),
+              AppIconTile(
+                _fileIcon(message.fileType ?? ''),
+                size: 44,
+                color: iconColor,
+                background: isMine
+                    ? AppColors.surface.withValues(alpha: 0.12)
+                    : AppColors.sunken,
+              ),
+              const SizedBox(width: AppSpacing.s12),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       message.fileName ?? 'File',
-                      style: TextStyle(
-                          color: textColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: AppText.label.copyWith(
+                        color: textColor,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     if (message.fileSize != null)
                       Text(
                         _formatSize(message.fileSize!),
-                        style: TextStyle(color: subColor, fontSize: 11),
+                        style: AppText.caption.copyWith(color: subColor),
                       ),
                   ],
                 ),
               ),
-              if (message.fileUrl != null && !message.isPending) ...[
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => launchUrl(
+              if (message.fileUrl != null && !message.isPending)
+                IconButton(
+                  tooltip: 'Download',
+                  onPressed: () => launchUrl(
                     Uri.parse(message.fileUrl!),
                     mode: LaunchMode.externalApplication,
                   ),
-                  child: Icon(Icons.download_rounded,
-                      color: isMine
-                          ? Colors.white.withValues(alpha: 0.85)
-                          : AppColors.primary,
-                      size: 22),
-                ),
-              ],
+                  icon: Icon(Icons.download_rounded, color: iconColor, size: 22),
+                )
+              else
+                const SizedBox(width: AppSpacing.s8),
             ],
           ),
-          const SizedBox(height: 6),
-          _Timestamp(message: message, isMine: isMine),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s4),
+            child: _Timestamp(message: message, isMine: isMine),
+          ),
         ],
       ),
     );
   }
 
   IconData _fileIcon(String mime) {
-    if (mime.startsWith('image/')) return Icons.image_rounded;
-    if (mime == 'application/pdf') return Icons.picture_as_pdf_rounded;
+    if (mime.startsWith('image/')) return Icons.image_outlined;
+    if (mime == 'application/pdf') return Icons.picture_as_pdf_outlined;
     if (mime.contains('word') || mime.contains('document')) {
-      return Icons.description_rounded;
+      return Icons.description_outlined;
     }
     if (mime.contains('sheet') || mime.contains('excel')) {
-      return Icons.table_chart_rounded;
+      return Icons.table_chart_outlined;
     }
-    if (mime.startsWith('video/')) return Icons.video_file_rounded;
-    if (mime.startsWith('audio/')) return Icons.audio_file_rounded;
-    return Icons.insert_drive_file_rounded;
+    if (mime.startsWith('video/')) return Icons.video_file_outlined;
+    if (mime.startsWith('audio/')) return Icons.audio_file_outlined;
+    return Icons.insert_drive_file_outlined;
   }
 
   String _formatSize(int bytes) {
@@ -1400,6 +1451,8 @@ class _FileBubble extends StatelessWidget {
 
 // ── Shared bubble pieces ──────────────────────────────────────────────────────
 
+/// The message being replied to, inside the reply bubble (tinted block,
+/// no coloured stripe).
 class _QuotedBlock extends StatelessWidget {
   final ReplyToModel replyTo;
   final bool isMine;
@@ -1412,31 +1465,40 @@ class _QuotedBlock extends StatelessWidget {
         : replyTo.content;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s8, vertical: 6),
       decoration: BoxDecoration(
         color: isMine
-            ? Colors.white.withValues(alpha: 0.15)
-            : AppColors.grey200,
-        borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(
-            color: isMine
-                ? Colors.white.withValues(alpha: 0.6)
-                : AppColors.primary,
-            width: 3,
-          ),
-        ),
+            ? AppColors.surface.withValues(alpha: 0.12)
+            : AppColors.sunken,
+        borderRadius: AppRadius.smAll,
       ),
-      child: Text(
-        preview,
-        style: TextStyle(
-          fontSize: 11,
-          color: isMine
-              ? Colors.white.withValues(alpha: 0.8)
-              : AppColors.grey500,
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.reply_rounded,
+              size: 14,
+              color: isMine ? AppColors.mint200 : AppColors.brand700,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.s4),
+          Flexible(
+            child: Text(
+              preview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption.copyWith(
+                color: isMine
+                    ? AppColors.surface.withValues(alpha: 0.8)
+                    : AppColors.body,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1448,49 +1510,73 @@ class _Timestamp extends StatelessWidget {
   const _Timestamp({required this.message, required this.isMine});
 
   @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (message.isEdited)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Text(
-                'edited',
-                style: TextStyle(
-                  fontSize: 9,
-                  color: isMine
-                      ? Colors.white.withValues(alpha: 0.55)
-                      : AppColors.grey400,
-                ),
-              ),
-            ),
-          Text(
-            DateFormat('h:mm a').format(message.timestamp.toLocal()),
-            style: TextStyle(
-              color: isMine
-                  ? Colors.white.withValues(alpha: 0.65)
-                  : AppColors.grey500,
-              fontSize: 10,
-            ),
+  Widget build(BuildContext context) {
+    final meta = AppText.caption.copyWith(
+      height: 1.3,
+      color: isMine ? AppColors.surface.withValues(alpha: 0.7) : AppColors.muted,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (message.isEdited)
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.s4),
+            child: Text('edited', style: meta),
           ),
-          if (isMine) ...[
-            const SizedBox(width: 4),
-            Icon(
-              message.isPending
-                  ? Icons.access_time_rounded
-                  : message.isRead
-                      ? Icons.done_all_rounded
-                      : Icons.done_rounded,
-              size: 12,
-              color: message.isPending
-                  ? Colors.white54
-                  : message.isRead
-                      ? AppColors.accent
-                      : Colors.white70,
-            ),
-          ],
+        Text(
+          DateFormat('h:mm a').format(message.timestamp.toLocal()),
+          style: meta,
+        ),
+        if (isMine) ...[
+          const SizedBox(width: AppSpacing.s4),
+          Icon(
+            message.isPending
+                ? Icons.access_time_rounded
+                : message.isRead
+                    ? Icons.done_all_rounded
+                    : Icons.done_rounded,
+            size: 14,
+            semanticLabel: message.isPending
+                ? 'Sending'
+                : message.isRead
+                    ? 'Seen'
+                    : 'Sent',
+            color: message.isRead && !message.isPending
+                ? AppColors.mint200
+                : AppColors.surface.withValues(alpha: 0.7),
+          ),
         ],
-      );
+      ],
+    );
+  }
+}
+
+/// Bubble-shaped placeholders while the history loads.
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bubble(double w, double h, bool mine) => Align(
+          alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+            child: SkeletonBox(width: w, height: h, radius: _bubbleRadius(mine)),
+          ),
+        );
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: [
+        bubble(200, 44, false),
+        bubble(150, 44, true),
+        bubble(240, 64, false),
+        bubble(120, 44, true),
+        bubble(220, 44, true),
+        bubble(180, 44, false),
+      ],
+    );
+  }
 }
 
 // ── Input bar ─────────────────────────────────────────────────────────────────
@@ -1572,41 +1658,41 @@ class _InputBarState extends State<_InputBar> {
   @override
   Widget build(BuildContext context) {
     final canInteract = widget.canSend && !widget.isSendingFile;
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.grey200)),
-        ),
-        child: Row(
-          children: [
-            // Attachment button
-            IconButton(
-              onPressed: canInteract ? widget.onAttach : null,
-              icon: widget.isSendingFile
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.primary),
-                    )
-                  : Icon(
-                      Icons.attach_file_rounded,
-                      color: canInteract ? AppColors.grey500 : AppColors.grey300,
-                      size: 22,
-                    ),
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: canInteract ? AppColors.grey100 : AppColors.grey200,
-                  borderRadius: BorderRadius.circular(24),
-                ),
+    const fieldBorder = OutlineInputBorder(
+      borderRadius: AppRadius.lgAll,
+      borderSide: BorderSide.none,
+    );
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s4, AppSpacing.s8, AppSpacing.s12, AppSpacing.s8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Attachment button
+              IconButton(
+                tooltip: 'Attach a file',
+                onPressed: canInteract ? widget.onAttach : null,
+                icon: widget.isSendingFile
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.brand600),
+                      )
+                    : Icon(
+                        Icons.attach_file_rounded,
+                        color: canInteract ? AppColors.muted : AppColors.subtle,
+                        size: 22,
+                      ),
+              ),
+              Expanded(
                 child: TextField(
                   controller: widget.controller,
                   enabled: canInteract,
@@ -1614,33 +1700,48 @@ class _InputBarState extends State<_InputBar> {
                   minLines: 1,
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: _onTextChanged,
-                  decoration: const InputDecoration(
-                    hintText: 'Message...',
-                    hintStyle:
-                        TextStyle(color: AppColors.grey500, fontSize: 14),
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                  style: AppText.body.copyWith(color: AppColors.title),
+                  decoration: InputDecoration(
+                    hintText: 'Message…',
+                    hintStyle: AppText.body.copyWith(color: AppColors.subtle),
+                    filled: true,
+                    fillColor: AppColors.sunken,
                     isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16, vertical: AppSpacing.s12),
+                    border: fieldBorder,
+                    enabledBorder: fieldBorder,
+                    disabledBorder: fieldBorder,
+                    focusedBorder: fieldBorder,
                   ),
                   onSubmitted: (_) => widget.onSend(),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: canInteract ? widget.onSend : null,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: canInteract ? AppColors.primaryDark : AppColors.grey300,
-                  shape: BoxShape.circle,
+              const SizedBox(width: AppSpacing.s8),
+              Tooltip(
+                message: 'Send',
+                child: Material(
+                  color: canInteract ? AppColors.brand950 : AppColors.sunken,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: canInteract ? widget.onSend : null,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                        Icons.send_rounded,
+                        size: 20,
+                        color: canInteract
+                            ? AppColors.surface
+                            : AppColors.subtle,
+                      ),
+                    ),
+                  ),
                 ),
-                child: const Icon(Icons.send_rounded,
-                    color: Colors.white, size: 20),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

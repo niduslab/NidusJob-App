@@ -1,5 +1,14 @@
 const Object _notifSentinel = Object();
 
+/// One notification type the user can switch off, as the server lists it
+/// for the user's role (`available_notification_types`: `{value, label}`).
+class NotificationTypeOption {
+  final String value;
+  final String label;
+
+  const NotificationTypeOption({required this.value, required this.label});
+}
+
 class NotificationPreferencesModel {
   final int id;
   final bool receiveEmailNotifications;
@@ -9,6 +18,11 @@ class NotificationPreferencesModel {
   final String? quietHoursEnd;
   final List<String> disallowedNotificationTypes;
 
+  /// Types that fit this user's role, from the server (same list the web
+  /// shows). Empty when the server didn't send it — the view then falls
+  /// back to its own job-seeker list.
+  final List<NotificationTypeOption> availableTypes;
+
   const NotificationPreferencesModel({
     required this.id,
     required this.receiveEmailNotifications,
@@ -17,12 +31,35 @@ class NotificationPreferencesModel {
     this.quietHoursStart,
     this.quietHoursEnd,
     this.disallowedNotificationTypes = const [],
+    this.availableTypes = const [],
   });
+
+  /// Parses `available_notification_types`: a list of `{value, label}`
+  /// (or plain type strings). Anything unexpected is skipped.
+  static List<NotificationTypeOption> parseAvailable(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <NotificationTypeOption>[];
+    for (final e in raw) {
+      if (e is Map) {
+        final value = e['value']?.toString() ?? '';
+        if (value.isEmpty) continue;
+        final label = e['label']?.toString() ?? '';
+        out.add(NotificationTypeOption(
+            value: value, label: label.isEmpty ? value : label));
+      } else if (e is String && e.isNotEmpty) {
+        out.add(NotificationTypeOption(value: e, label: e));
+      }
+    }
+    return out;
+  }
 
   bool isTypeEnabled(String type) =>
       !disallowedNotificationTypes.contains(type);
 
-  factory NotificationPreferencesModel.fromJson(Map<String, dynamic> json) =>
+  factory NotificationPreferencesModel.fromJson(
+    Map<String, dynamic> json, {
+    List<NotificationTypeOption> availableTypes = const [],
+  }) =>
       NotificationPreferencesModel(
         id: (json['id'] as int?) ?? 0,
         receiveEmailNotifications:
@@ -37,6 +74,7 @@ class NotificationPreferencesModel {
                     ?.map((e) => e as String)
                     .toList() ??
                 [],
+        availableTypes: availableTypes,
       );
 
   Map<String, dynamic> toJson() => {
@@ -71,6 +109,7 @@ class NotificationPreferencesModel {
             : quietHoursEnd as String?,
         disallowedNotificationTypes:
             disallowedNotificationTypes ?? this.disallowedNotificationTypes,
+        availableTypes: availableTypes,
       );
 
   NotificationPreferencesModel toggleType(String type) {

@@ -12,7 +12,9 @@ import 'endpoints.dart';
 // Response: { "success": true, "data": { "id": 1, "receive_email_notifications": true,
 //   "receive_push_notifications": true, "quiet_hours_enabled": false,
 //   "quiet_hours_start": null, "quiet_hours_end": null,
-//   "disallowed_notification_types": [] } }
+//   "disallowed_notification_types": [] },
+//   "available_notification_types": [{ "value": "...", "label": "..." }] }
+//   (role-appropriate types; the web's settings page shows exactly these)
 //
 // API: POST /jobs/notifications/preferences/
 // Body: same fields as above (partial update supported)
@@ -26,7 +28,11 @@ class NotificationRepository {
     try {
       final resp = await _dio.get(NotificationEndpoints.preferences);
       final data = resp.data['data'] as Map<String, dynamic>;
-      return right(NotificationPreferencesModel.fromJson(data));
+      return right(NotificationPreferencesModel.fromJson(
+        data,
+        availableTypes: NotificationPreferencesModel.parseAvailable(
+            resp.data['available_notification_types']),
+      ));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -42,7 +48,13 @@ class NotificationRepository {
         data: prefs.toJson(),
       );
       final data = resp.data['data'] as Map<String, dynamic>;
-      return right(NotificationPreferencesModel.fromJson(data));
+      final available = NotificationPreferencesModel.parseAvailable(
+          resp.data['available_notification_types']);
+      return right(NotificationPreferencesModel.fromJson(
+        data,
+        // The save response may omit the list — keep the one we had.
+        availableTypes: available.isNotEmpty ? available : prefs.availableTypes,
+      ));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {

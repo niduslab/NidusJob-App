@@ -49,7 +49,7 @@ class PendingInvitationsBanner extends ConsumerWidget {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.black87,
+                        color: AppColors.title,
                       ),
                     ),
                     const SizedBox(height: 2),

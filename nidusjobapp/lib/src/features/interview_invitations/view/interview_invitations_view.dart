@@ -3,10 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/model/interview_invitation_model.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
+
+/// "Action Needed" → "Action needed" (design system: sentence case).
+String _sentence(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
+
+/// Invitation status → chip tone: waiting on you = warning, confirmed =
+/// success, cancelled by the employer = error, replaced = brand, the rest
+/// (declined by you, expired) neutral.
+AppTone invitationStatusTone(String status) => switch (status) {
+      'pending' => AppTone.warning,
+      'accepted' => AppTone.success,
+      'cancelled' => AppTone.error,
+      'rescheduled' => AppTone.brand,
+      _ => AppTone.neutral,
+    };
 
 class InterviewInvitationsView extends ConsumerStatefulWidget {
   const InterviewInvitationsView({super.key});
@@ -37,9 +58,58 @@ class _InterviewInvitationsViewState
     final rows =
         _status == null ? all : all.where((r) => r.status == _status).toList();
 
+    final Widget body;
+    if (async.isLoading && all.isEmpty) {
+      body = const _InvitationListSkeleton();
+    } else if (async.hasError && all.isEmpty) {
+      body = AppErrorState(
+        message: "We couldn't load your invitations. Check your connection "
+            'and try again.',
+        onRetry: () =>
+            ref.read(interviewInvitationsProvider.notifier).refresh(),
+      );
+    } else {
+      body = RefreshIndicator(
+        color: AppColors.brand950,
+        onRefresh: () =>
+            ref.read(interviewInvitationsProvider.notifier).refresh(),
+        child: rows.isEmpty
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: 420,
+                    child: AppEmptyState(
+                      icon: Icons.event_available_outlined,
+                      title: all.isEmpty
+                          ? 'No interview invitations yet'
+                          : 'Nothing here',
+                      message: all.isEmpty
+                          ? 'When an employer invites you, you can pick a '
+                              'time here.'
+                          : 'No invitations with this status.',
+                    ),
+                  ),
+                ],
+              )
+            : ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+                    AppSpacing.s16,
+                    AppSpacing.s32 + MediaQuery.paddingOf(context).bottom),
+                itemCount: rows.length,
+                itemBuilder: (_, i) => _InvitationCard(
+                  row: rows[i],
+                  onTap: () => context
+                      .push(InvitationDetailView.pathFor(rows[i].token)),
+                ),
+              ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: const AppHeader(title: 'Interview Invitations', showBell: false),
+      backgroundColor: AppColors.canvas,
+      appBar: const AppHeader(title: 'Interview invitations', showBell: false),
       body: Column(
         children: [
           _Tabs(
@@ -52,61 +122,7 @@ class _InterviewInvitationsViewState
             },
             onSelected: (s) => setState(() => _status = s),
           ),
-          Expanded(
-            child: async.isLoading && all.isEmpty
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  )
-                : async.hasError && all.isEmpty
-                    ? _Message(
-                        icon: Icons.error_outline_rounded,
-                        title: 'Could not load invitations',
-                        subtitle: async.error.toString(),
-                        action: TextButton(
-                          onPressed: () => ref
-                              .read(interviewInvitationsProvider.notifier)
-                              .refresh(),
-                          child: const Text('Retry'),
-                        ),
-                      )
-                    : RefreshIndicator(
-                        color: AppColors.primary,
-                        onRefresh: () => ref
-                            .read(interviewInvitationsProvider.notifier)
-                            .refresh(),
-                        child: rows.isEmpty
-                            ? ListView(
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                children: [
-                                  SizedBox(
-                                    height: 360,
-                                    child: _Message(
-                                      icon: Icons.event_available_outlined,
-                                      title: all.isEmpty
-                                          ? 'No interview invitations yet'
-                                          : 'Nothing here',
-                                      subtitle: all.isEmpty
-                                          ? 'When an employer invites you, '
-                                              'you can pick a time here.'
-                                          : 'No invitations with this status.',
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : ListView.builder(
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                                itemCount: rows.length,
-                                itemBuilder: (_, i) => _InvitationCard(
-                                  row: rows[i],
-                                  onTap: () => context.push(
-                                      InvitationDetailView.pathFor(
-                                          rows[i].token)),
-                                ),
-                              ),
-                      ),
-          ),
+          Expanded(child: body),
         ],
       ),
     );
@@ -126,64 +142,45 @@ class _Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-        itemCount: invitationStatusTabs.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final t = invitationStatusTabs[i];
-          final isSelected = t.value == selected;
-          final count = counts[t.value] ?? 0;
-          return ChoiceChip(
-            label: Text(count > 0 ? '${t.label} ($count)' : t.label),
-            selected: isSelected,
-            onSelected: (_) => onSelected(t.value),
-            showCheckmark: false,
-            labelStyle: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isSelected ? Colors.white : AppColors.grey600,
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      child: Row(
+        children: [
+          for (final t in invitationStatusTabs)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.s8),
+              child: FilterPill(
+                label: _sentence(t.label),
+                count: (counts[t.value] ?? 0) > 0 ? counts[t.value] : null,
+                selected: t.value == selected,
+                onTap: () => onSelected(t.value),
+              ),
             ),
-            selectedColor: AppColors.primaryDark,
-            backgroundColor: Colors.white,
-            side: BorderSide(
-              color: isSelected ? AppColors.primaryDark : AppColors.grey200,
-            ),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          );
-        },
+        ],
       ),
     );
   }
 }
 
+/// Status chip for an invitation ("Action needed", "Confirmed"…).
 class InvitationStatusBadge extends StatelessWidget {
   final String status;
   const InvitationStatusBadge({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
-    final (Color fg, Color bg) = switch (status) {
-      'pending' => (const Color(0xFFB45309), const Color(0xFFFEF3C7)),
-      'accepted' => (AppColors.primaryDark, const Color(0xFFDCFCE7)),
-      'declined' || 'cancelled' => (
-          Colors.red.shade700,
-          Colors.red.shade50,
-        ),
-      _ => (AppColors.grey600, AppColors.grey100),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(
-        invitationStatusLabel(status),
-        style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700),
-      ),
+    return AppStatusChip(
+      label: _sentence(invitationStatusLabel(status)),
+      tone: invitationStatusTone(status),
+      icon: switch (status) {
+        'pending' => Icons.schedule_rounded,
+        'accepted' => Icons.check_circle_rounded,
+        'cancelled' => Icons.cancel_outlined,
+        'rescheduled' => Icons.update_rounded,
+        _ => null,
+      },
     );
   }
 }
@@ -201,7 +198,7 @@ class _InvitationCard extends StatelessWidget {
       'accepted' when row.acceptedStart != null => (
           Icons.event_available_rounded,
           fmt.format(row.acceptedStart!),
-          AppColors.primaryDark,
+          AppColors.title,
         ),
       'pending' => (
           Icons.schedule_rounded,
@@ -210,179 +207,124 @@ class _InvitationCard extends StatelessWidget {
             if (row.expiresAt != null)
               'reply by ${DateFormat('d MMM').format(row.expiresAt!)}',
           ].join(' · '),
-          const Color(0xFFB45309),
+          AppColors.warningText,
         ),
       _ => (
           Icons.timer_outlined,
           '${row.durationMinutes} min interview',
-          AppColors.grey500,
+          AppColors.muted,
         ),
     };
 
-    return GestureDetector(
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
       onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: row.isPending
-                ? const Color(0xFFFDE68A)
-                : AppColors.grey200,
-            width: 1.5,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          JobCompanyLogo(url: row.employer.avatarUrl, name: row.companyLabel),
+          const SizedBox(width: AppSpacing.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  row.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.subtitle,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [row.jobTitle, row.companyLabel]
+                      .where((s) => s.isNotEmpty)
+                      .join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label,
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: InvitationStatusBadge(status: row.status),
+                      ),
+                    ),
+                    if (row.isPending) ...[
+                      const SizedBox(width: AppSpacing.s8),
+                      Text(
+                        'Pick a time',
+                        style: AppText.label.copyWith(
+                          color: AppColors.brand700,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded,
+                          size: 20, color: AppColors.brand700),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s12),
+                Row(
+                  children: [
+                    Icon(icon, size: 16, color: color),
+                    const SizedBox(width: AppSpacing.s4),
+                    Expanded(
+                      child: Text(
+                        text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Skeleton cards while invitations load.
+class _InvitationListSkeleton extends StatelessWidget {
+  const _InvitationListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, 0),
+      itemCount: 3,
+      itemBuilder: (_, _) => const AppCard(
+        margin: EdgeInsets.only(bottom: AppSpacing.s12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _CompanyAvatar(
-              name: row.companyLabel,
-              url: row.employer.avatarUrl,
-            ),
-            const SizedBox(width: 12),
+            SkeletonBox(width: 48, height: 48),
+            SizedBox(width: AppSpacing.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          row.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.black87,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      InvitationStatusBadge(status: row.status),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [row.jobTitle, row.companyLabel]
-                        .where((s) => s.isNotEmpty)
-                        .join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: AppColors.grey600),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(icon, size: 15, color: color),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          text,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: color,
-                          ),
-                        ),
-                      ),
-                      if (row.isPending)
-                        const Text(
-                          'Pick a time →',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                    ],
-                  ),
+                  SkeletonBox(width: 180, height: 14),
+                  SizedBox(height: AppSpacing.s8),
+                  SkeletonBox(width: 130, height: 12),
+                  SizedBox(height: AppSpacing.s8),
+                  SkeletonBox(width: 100, height: 20),
+                  SizedBox(height: AppSpacing.s12),
+                  SkeletonBox(width: 160, height: 12),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CompanyAvatar extends StatelessWidget {
-  final String name;
-  final String? url;
-  const _CompanyAvatar({required this.name, this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
-    final fallback = Center(
-      child: Text(
-        initial,
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.bold,
-          color: AppColors.primaryDark,
-        ),
-      ),
-    );
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: url == null || url!.isEmpty
-          ? fallback
-          : Image.network(url!,
-              fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? action;
-
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.action,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: AppColors.grey300),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.black87,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.grey500),
-            ),
-            if (action != null) ...[const SizedBox(height: 8), action!],
           ],
         ),
       ),

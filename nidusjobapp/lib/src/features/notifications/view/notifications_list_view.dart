@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_text.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
@@ -12,7 +14,9 @@ import 'package:nidusjob_mobile/src/features/notifications/model/notification_mo
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
+import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
 class NotificationsListView extends ConsumerStatefulWidget {
   static const routePath = '/notifications';
@@ -94,26 +98,13 @@ class _NotificationsListViewState
 
   Future<void> _confirmDeleteAll(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete all notifications'),
-        content:
-            const Text('This will permanently delete all your notifications.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete all',
-                style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete all notifications?',
+      message: 'This permanently deletes all your notifications.',
+      action: 'Delete all',
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       final err =
           await ref.read(notificationListProvider.notifier).deleteAll();
       if (err != null) {
@@ -126,7 +117,7 @@ class _NotificationsListViewState
   Widget build(BuildContext context) {
     final state = ref.watch(notificationListProvider);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppHeader(
         title: 'Notifications',
         showBell: false,
@@ -135,15 +126,16 @@ class _NotificationsListViewState
             TextButton(
               onPressed: () =>
                   ref.read(notificationListProvider.notifier).markAllRead(),
-              child: const Text('Mark all read',
-                  style: TextStyle(color: AppColors.primary, fontSize: 13)),
+              child: const Text('Mark all read'),
             ),
           if (state.items.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const Icon(Icons.delete_sweep_outlined,
+                  color: AppColors.muted),
               tooltip: 'Delete all',
               onPressed: () => _confirmDeleteAll(context),
             ),
+          const SizedBox(width: AppSpacing.s4),
         ],
       ),
       body: _buildBody(state),
@@ -151,32 +143,34 @@ class _NotificationsListViewState
   }
 
   Widget _buildBody(NotificationListState state) {
-    if (state.isLoading) return _LoadingSkeleton();
+    if (state.isLoading) return const _LoadingSkeleton();
     if (state.error != null && state.items.isEmpty) {
-      return _ErrorState(
+      return AppErrorState(
         message: state.error!,
         onRetry: () => ref.read(notificationListProvider.notifier).refresh(),
       );
     }
-    if (state.items.isEmpty) return const _EmptyState();
+    if (state.items.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: 'No notifications yet',
+        message: "We'll tell you about new job matches, application "
+            'updates and interview invitations here.',
+      );
+    }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: AppColors.brand950,
       onRefresh: () => ref.read(notificationListProvider.notifier).refresh(),
       child: ListView.separated(
         controller: _scrollCtrl,
+        padding: EdgeInsets.only(
+            bottom: AppSpacing.s24 + MediaQuery.paddingOf(context).bottom),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
         separatorBuilder: (_, _) =>
-            const Divider(height: 1, color: AppColors.grey100),
+            const Divider(height: 1, indent: _kRowIndent),
         itemBuilder: (_, i) {
-          if (i == state.items.length) {
-            return const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(
-                  child: CircularProgressIndicator(
-                      color: AppColors.primary, strokeWidth: 2)),
-            );
-          }
+          if (i == state.items.length) return const _SkeletonRow();
           return _NotificationTile(
             notification: state.items[i],
             onTap: () => _handleTap(state.items[i]),
@@ -190,8 +184,13 @@ class _NotificationsListViewState
   }
 }
 
+/// Where row text starts (gutter + 40px icon + gap): dividers start here.
+const double _kRowIndent = AppSpacing.s16 + 40 + AppSpacing.s12;
+
 // ── Notification tile ─────────────────────────────────────────────────────────
 
+/// One notification. Unread rows: faint brand-teal wash, `title` text at
+/// 600 and a `brand600` dot. Swipe left to delete.
 class _NotificationTile extends StatelessWidget {
   final NotificationModel notification;
   final VoidCallback onTap;
@@ -209,71 +208,74 @@ class _NotificationTile extends StatelessWidget {
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
+        padding: const EdgeInsets.only(right: AppSpacing.s24),
         color: AppColors.error,
         child: const Icon(Icons.delete_outline_rounded,
-            color: Colors.white, size: 22),
+            color: AppColors.surface, size: 22),
       ),
       onDismissed: (_) => onDelete(),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          color: unread
-              ? AppColors.primary.withValues(alpha: 0.05)
-              : Colors.white,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _NotifIcon(type: notification.notificationType),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.notificationTypeDisplay,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: unread
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: AppColors.black87,
+      child: Material(
+        color: unread ? AppColors.heroWash : AppColors.surface,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.s16, AppSpacing.s12,
+                AppSpacing.s16, AppSpacing.s12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _NotifIcon(
+                    type: notification.notificationType, onTint: unread),
+                const SizedBox(width: AppSpacing.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              notification.notificationTypeDisplay,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.label.copyWith(
+                                color: unread ? AppColors.title : AppColors.body,
+                                fontWeight:
+                                    unread ? FontWeight.w600 : FontWeight.w500,
+                              ),
                             ),
                           ),
+                          const SizedBox(width: AppSpacing.s8),
+                          Text(_timeAgo(notification.createdAt),
+                              style: AppText.caption),
+                          if (unread) ...[
+                            const SizedBox(width: AppSpacing.s8),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppColors.brand600,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        notification.data.message,
+                        style: AppText.label.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: unread ? AppColors.body : AppColors.muted,
                         ),
-                        if (unread)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notification.data.message,
-                      style: const TextStyle(
-                          color: AppColors.textMuted, fontSize: 13),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _timeAgo(notification.createdAt),
-                      style: const TextStyle(
-                          color: AppColors.grey500, fontSize: 11),
-                    ),
-                  ],
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -287,144 +289,92 @@ class _NotificationTile extends StatelessWidget {
     if (diff.inHours < 24) return '${diff.inHours}h ago';
     if (diff.inDays == 1) return 'Yesterday';
     if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return DateFormat('MMM d').format(dt);
+    return DateFormat('d MMM').format(dt);
   }
 }
 
+/// Type icon: one neutral treatment (`sunken` circle — `surface` on the
+/// unread tint — with a `brand950` icon); the icon shape, not a colour,
+/// tells the types apart.
 class _NotifIcon extends StatelessWidget {
   final String type;
-  const _NotifIcon({required this.type});
+  final bool onTint;
+  const _NotifIcon({required this.type, this.onTint = false});
+
+  static IconData _icon(String type) {
+    if (type.startsWith('support_ticket')) return Icons.support_agent_rounded;
+    if (type.startsWith('job_interview_invitation')) return Icons.event_outlined;
+    return switch (type) {
+      'new_job_match' || 'job_alert' || 'recommended_job' =>
+        Icons.work_outline_rounded,
+      'application_status_update' ||
+      'application_accepted' =>
+        Icons.assignment_turned_in_outlined,
+      'application_rejected' => Icons.assignment_late_outlined,
+      'interview_scheduled' ||
+      'interview_scheduled_notification' =>
+        Icons.event_outlined,
+      'discount_coupon' => Icons.local_offer_outlined,
+      'plan_expiry' => Icons.workspace_premium_outlined,
+      'profile_viewed' => Icons.visibility_outlined,
+      _ => Icons.notifications_none_rounded,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
-    Color color;
-    switch (type) {
-      case 'new_job_match':
-      case 'job_alert':
-        icon = Icons.work_outline_rounded;
-        color = AppColors.primary;
-        break;
-      case 'application_status_update':
-      case 'application_accepted':
-        icon = Icons.check_circle_outline_rounded;
-        color = AppColors.success;
-        break;
-      case 'interview_scheduled':
-      case 'interview_scheduled_notification':
-        icon = Icons.calendar_today_outlined;
-        color = AppColors.boostedGold1;
-        break;
-      case 'discount_coupon':
-      case 'plan_expiry':
-        icon = Icons.local_offer_outlined;
-        color = AppColors.error;
-        break;
-      default:
-        icon = Icons.notifications_none_rounded;
-        color = AppColors.textMuted;
-    }
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: onTint ? AppColors.surface : AppColors.sunken,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: color, size: 20),
+      child: Icon(_icon(type), color: AppColors.brand950, size: 20),
     );
   }
 }
 
-// ── States ────────────────────────────────────────────────────────────────────
+// ── Loading ───────────────────────────────────────────────────────────────────
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.notifications_none_rounded,
-                size: 56, color: AppColors.grey300),
-            const SizedBox(height: 16),
-            const Text('No notifications',
-                style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500)),
-          ],
-        ),
-      );
-}
-
-class _ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-  const _ErrorState({required this.message, required this.onRetry});
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow();
 
   @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.fromLTRB(
+            AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline,
-                size: 48, color: AppColors.error),
-            const SizedBox(height: 12),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.textMuted)),
-            const SizedBox(height: 16),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            SkeletonBox(width: 40, height: 40, radius: AppRadius.fullAll),
+            SizedBox(width: AppSpacing.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 140, height: 13),
+                  SizedBox(height: AppSpacing.s8),
+                  SkeletonBox(height: 12),
+                  SizedBox(height: AppSpacing.s4),
+                  SkeletonBox(width: 180, height: 12),
+                ],
+              ),
+            ),
           ],
         ),
       );
 }
 
 class _LoadingSkeleton extends StatelessWidget {
+  const _LoadingSkeleton();
+
   @override
-  Widget build(BuildContext context) => ListView.builder(
+  Widget build(BuildContext context) => ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: 8,
-        itemBuilder: (_, _) => const Padding(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ShimmerBox(width: 40, height: 40, radius: 20),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _ShimmerBox(width: 140, height: 13),
-                    SizedBox(height: 8),
-                    _ShimmerBox(width: 260, height: 12),
-                    SizedBox(height: 6),
-                    _ShimmerBox(width: 80, height: 10),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-class _ShimmerBox extends StatelessWidget {
-  final double width;
-  final double height;
-  final double radius;
-  const _ShimmerBox(
-      {required this.width, required this.height, this.radius = 6});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: width,
-        height: height,
-        decoration: BoxDecoration(
-          color: AppColors.grey200,
-          borderRadius: BorderRadius.circular(radius),
-        ),
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, indent: _kRowIndent),
+        itemBuilder: (_, _) => const _SkeletonRow(),
       );
 }
