@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/account_action_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
@@ -260,6 +261,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: SupportView.routePath,
         builder: (ctx, _) => const SupportView(),
+      ),
+      GoRoute(
+        path: AccountActionView.routePath,
+        builder: (ctx, state) => AccountActionView(
+          action: state.pathParameters['action'] == 'delete'
+              ? AccountAction.delete
+              : AccountAction.deactivate,
+        ),
       ),
       GoRoute(
         path: AssistantView.routePath,

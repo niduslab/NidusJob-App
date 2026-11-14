@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -83,6 +84,12 @@ class _LoginViewState extends ConsumerState<LoginView> {
 
     if (result.error == null) return; // router redirect handles success
 
+    // The owner deactivated this account: offer to turn it back on.
+    if (result.code == 'ACCOUNT_DEACTIVATED' && result.reactivationToken != null) {
+      await _offerReactivation(result.reactivationToken!, email, password);
+      return;
+    }
+
     if (result.code == 'EMAIL_NOT_VERIFIED') {
       messenger.showErrorSnackBar('Please verify your email first.');
       context.push(
@@ -93,6 +100,49 @@ class _LoginViewState extends ConsumerState<LoginView> {
     }
 
     messenger.showErrorSnackBar(result.error!);
+  }
+
+  /// "Welcome back!" — reactivate, then sign in with the same details
+  /// (web: Signin `ReactivateDialog`).
+  Future<void> _offerReactivation(
+      String token, String email, String password) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Center(
+            child: AppIconTile(Icons.wb_twilight_rounded, size: 48)),
+        title: const Text('Welcome back!'),
+        content: const Text(
+          'Your account is deactivated. Reactivate it to sign in: employers '
+          'will see your profile again, and Nijo and your job alerts start '
+          'again.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: TextButton.styleFrom(foregroundColor: AppColors.title),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reactivate my account'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() => _loading = true);
+    final error = await ref.read(authProvider.notifier).reactivateAndLogin(
+        token: token, email: email, password: password);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (error != null) {
+      messenger.showErrorSnackBar("Couldn't reactivate: $error");
+    } else {
+      messenger.showSuccessSnackBar('Welcome back! Your account is active again.');
+    }
   }
 
   Future<void> _loginWithGoogle() async {

@@ -12,6 +12,7 @@ import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart
 import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
+import 'package:nidusjob_mobile/src/features/settings/view/account_action_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
@@ -19,15 +20,9 @@ import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_v
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
-import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
-
-// Backend delete-account API isn't officially ready yet. While false, the
-// tile shows "Coming soon". Flip to true once backend confirms
-// DELETE /auth/profile/ — must be true before Play Store release.
-const _kAccountDeletionEnabled = false;
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
@@ -213,16 +208,19 @@ class SettingsView extends ConsumerWidget {
                 destructive: true,
                 onTap: () => _confirmLogout(context, ref),
               ),
+              // Take a break (reversible) or leave — same as the web.
+              _SettingsTile(
+                icon: Icons.bedtime_outlined,
+                label: 'Deactivate account',
+                onTap: () => context.push(
+                    AccountActionView.location(AccountAction.deactivate)),
+              ),
               _SettingsTile(
                 icon: Icons.delete_forever_outlined,
                 label: 'Delete account',
                 destructive: true,
-                onTap: () => showDialog(
-                  context: context,
-                  builder: (_) => _kAccountDeletionEnabled
-                      ? const _DeleteAccountDialog()
-                      : const _DeleteAccountComingSoonDialog(),
-                ),
+                onTap: () => context.push(
+                    AccountActionView.location(AccountAction.delete)),
               ),
             ]),
           ],
@@ -254,170 +252,6 @@ class SettingsView extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _DeleteAccountComingSoonDialog extends StatelessWidget {
-  const _DeleteAccountComingSoonDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Coming soon'),
-      content: const Text(
-        'Deleting your account from the app will be available in an '
-        'upcoming update.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('OK'),
-        ),
-      ],
-    );
-  }
-}
-
-/// Requires the password (backend needs it) and typing DELETE so the account
-/// can't be removed by an accidental tap.
-class _DeleteAccountDialog extends ConsumerStatefulWidget {
-  const _DeleteAccountDialog();
-
-  @override
-  ConsumerState<_DeleteAccountDialog> createState() =>
-      _DeleteAccountDialogState();
-}
-
-class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
-  static const _confirmWord = 'DELETE';
-  final _ctrl = TextEditingController();
-  final _passwordCtrl = TextEditingController();
-  bool _deleting = false;
-  bool _obscure = true;
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    _passwordCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _delete() async {
-    setState(() => _deleting = true);
-    final error = await ref
-        .read(authProvider.notifier)
-        .deleteAccount(password: _passwordCtrl.text);
-    if (!mounted) return;
-    if (error != null) {
-      setState(() => _deleting = false);
-      context.showErrorSnackBar(error);
-      return;
-    }
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    Navigator.pop(context);
-    router.go(LoginView.routePath);
-    messenger.showSuccessSnackBar('Your account has been deleted.');
-  }
-
-  InputDecoration _dec(String hint, {Widget? suffix}) => InputDecoration(
-        isDense: true,
-        hintText: hint,
-        hintStyle: AppText.body.copyWith(color: AppColors.subtle),
-        suffixIcon: suffix,
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: AppRadius.mdAll,
-          borderSide: BorderSide(color: AppColors.borderStrong),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderRadius: AppRadius.mdAll,
-          borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final canDelete = !_deleting &&
-        _passwordCtrl.text.isNotEmpty &&
-        _ctrl.text.trim() == _confirmWord;
-    final fieldLabel = AppText.label.copyWith(
-      color: AppColors.title,
-      fontWeight: FontWeight.w600,
-    );
-    return AlertDialog(
-      // Two text fields + keyboard can overflow small screens.
-      scrollable: true,
-      title: const Text('Delete account?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'This permanently deletes your account, profile, resumes, '
-            'applications and messages. This cannot be undone.\n\n'
-            'Active subscriptions are not refunded.',
-          ),
-          const SizedBox(height: AppSpacing.s16),
-          Text('Password', style: fieldLabel),
-          const SizedBox(height: AppSpacing.s8),
-          TextField(
-            controller: _passwordCtrl,
-            enabled: !_deleting,
-            obscureText: _obscure,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) => setState(() {}),
-            decoration: _dec(
-              'Enter your password',
-              suffix: IconButton(
-                tooltip: _obscure ? 'Show password' : 'Hide password',
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 20,
-                  color: AppColors.muted,
-                ),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s12),
-          Text('Type $_confirmWord to confirm', style: fieldLabel),
-          const SizedBox(height: AppSpacing.s8),
-          TextField(
-            controller: _ctrl,
-            enabled: !_deleting,
-            autocorrect: false,
-            textCapitalization: TextCapitalization.characters,
-            onChanged: (_) => setState(() {}),
-            decoration: _dec(_confirmWord),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: _deleting ? null : () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: AppColors.title),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: canDelete ? _delete : null,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.errorText,
-            disabledForegroundColor: AppColors.subtle,
-          ),
-          child: _deleting
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: AppColors.errorText),
-                )
-              : const Text('Delete'),
-        ),
-      ],
     );
   }
 }
