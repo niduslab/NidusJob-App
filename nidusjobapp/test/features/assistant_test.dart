@@ -144,6 +144,32 @@ void main() {
       expect(t.rows[1].first.single.text, 'Sales | Retail');
     });
 
+    test('inline code and the bits of HTML the model writes', () {
+      expect(parseInline('Open `nidusjob.com/jobs` now'), [
+        const TextSegment('Open '),
+        const TextSegment('nidusjob.com/jobs', code: true),
+        const TextSegment(' now'),
+      ]);
+      // <br> = line break; <b>/<strong> = bold; <i>/<em> = italic; others dropped.
+      expect(parseInline('Dhaka<br>Remote'), [
+        const TextSegment('Dhaka'),
+        const TextSegment('\n', br: true),
+        const TextSegment('Remote'),
+      ]);
+      expect(parseInline('A <b>strong</b> and <em>soft</em> <span class="x">fit</span>'), [
+        const TextSegment('A '),
+        const TextSegment('strong', bold: true),
+        const TextSegment(' and '),
+        const TextSegment('soft', italic: true),
+        const TextSegment('  fit '),
+      ]);
+      final t = parseAssistantText(
+              '| Job | Where |\n|---|---|\n| Flutter | Dhaka<br/>Remote |')
+          .single as TableBlock;
+      expect(t.rows.single[1].map((s) => s.br), [false, true, false]);
+      expect(plainText('<b>Hi</b><br>`there` &amp; you'), 'Hi\nthere & you');
+    });
+
     test('copy strips the markers', () {
       expect(plainText('## Hi\n**Bold** and _it_'), 'Hi\nBold and it');
     });

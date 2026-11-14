@@ -12,24 +12,38 @@ class TextSegment {
   final String text;
   final bool bold;
   final bool italic;
-  const TextSegment(this.text, {this.bold = false, this.italic = false});
+
+  /// `inline code`: a URL, a handle, a file name.
+  final bool code;
+
+  /// A line break inside a line (the model wrote `<br>`, e.g. in a table cell).
+  final bool br;
+
+  const TextSegment(this.text,
+      {this.bold = false, this.italic = false, this.code = false, this.br = false});
 
   @override
   bool operator ==(Object other) =>
       other is TextSegment &&
       other.text == text &&
       other.bold == bold &&
-      other.italic == italic;
+      other.italic == italic &&
+      other.code == code &&
+      other.br == br;
 
   @override
-  int get hashCode => Object.hash(text, bold, italic);
+  int get hashCode => Object.hash(text, bold, italic, code, br);
 
   @override
-  String toString() => bold
-      ? '**$text**'
-      : italic
-          ? '_${text}_'
-          : text;
+  String toString() => br
+      ? '\n'
+      : code
+          ? '`$text`'
+          : bold
+              ? '**$text**'
+              : italic
+                  ? '_${text}_'
+                  : text;
 }
 
 typedef TextLine = List<TextSegment>;
@@ -66,15 +80,49 @@ final _tableRule = RegExp(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$');
 // when it hugs the words ("*Suggested:*", not "2 * 3") and isn't inside a
 // word ("a*b*c", "under_review").
 final _inline = RegExp(
-  r'(\*\*[^*\n]+\*\*|__[^_\n]+__|(?<![\w*])\*(?![\s*])[^*\n]*?[^\s*]\*(?![\w*])|(?<![\w_])_(?![\s_])[^_\n]*?[^\s_]_(?![\w_]))',
+  r'(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<![\w*])\*(?![\s*])[^*\n]*?[^\s*]\*(?![\w*])|(?<![\w_])_(?![\s_])[^_\n]*?[^\s_]_(?![\w_]))',
 );
 
+// The model sometimes writes a little HTML. It never becomes HTML here: <br>
+// is a line break, <b>/<strong> and <i>/<em> become **bold** / *italic*,
+// other common tags are dropped (web: assistantTextParse.ts, 2026-11-14).
+final _br = RegExp(r'<br\s*/?>', caseSensitive: false);
+
+String _fromHtml(String text) => text
+    .replaceAll(RegExp(r'</?(?:b|strong)>', caseSensitive: false), '**')
+    .replaceAll(RegExp(r'</?(?:i|em)>', caseSensitive: false), '*')
+    .replaceAll(
+        RegExp(r'</?(?:p|span|u|div|ul|ol|li|small|code)(?:\s[^>]*)?>',
+            caseSensitive: false),
+        ' ')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&amp;', '&');
+
 TextLine parseInline(String text) {
+  final pieces = text.split(_br);
+  if (pieces.length > 1) {
+    return [
+      for (final (i, piece) in pieces.indexed) ...[
+        if (i > 0) const TextSegment('\n', br: true),
+        ..._parsePlainInline(_fromHtml(piece).trim()),
+      ],
+    ];
+  }
+  return _parsePlainInline(_fromHtml(text));
+}
+
+TextLine _parsePlainInline(String text) {
   final out = <TextSegment>[];
   var last = 0;
   for (final m in _inline.allMatches(text)) {
     if (m.start > last) out.add(TextSegment(text.substring(last, m.start)));
     final part = m.group(0)!;
+    last = m.end;
+    if (part.startsWith('`')) {
+      final inner = part.substring(1, part.length - 1);
+      if (inner.isNotEmpty) out.add(TextSegment(inner, code: true));
+      continue;
+    }
     final double = part.startsWith('**') || part.startsWith('__');
     final inner = double
         ? part.substring(2, part.length - 2)
@@ -82,7 +130,6 @@ TextLine parseInline(String text) {
     if (inner.isNotEmpty) {
       out.add(TextSegment(inner, bold: double, italic: !double));
     }
-    last = m.end;
   }
   if (last < text.length) out.add(TextSegment(text.substring(last)));
   return out;
@@ -185,7 +232,7 @@ List<TextBlock> parseAssistantText(String content) {
 }
 
 /// The reply as plain text (for "Copy").
-String plainText(String content) => content
+String plainText(String content) => _fromHtml(content.replaceAll(_br, '\n'))
     .replaceAllMapped(_inline, (m) {
       final p = m.group(0)!;
       return p.startsWith('**') || p.startsWith('__')
