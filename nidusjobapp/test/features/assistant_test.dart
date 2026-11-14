@@ -11,7 +11,9 @@ import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.da
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
@@ -178,6 +180,7 @@ void main() {
         NotificationsListView.routePath, SupportView.routePath,
         FeedView.routePath, AssistantView.routePath, PlansView.routePath,
         AllJobsView.routePath, CompaniesView.routePath,
+        AssistantActivityView.routePath, MockInterviewView.routePath,
       };
       for (final path in webToAppRoutes.values) {
         expect(appRoutes, contains(path), reason: path);

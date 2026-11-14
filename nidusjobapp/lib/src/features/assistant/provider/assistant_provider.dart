@@ -26,6 +26,16 @@ final assistantConversationsProvider =
 
 // ── The open chat ─────────────────────────────────────────────────────────────
 
+/// A tool Nijo is running (or ran) for the answer on its way.
+class LiveStep {
+  final String name;
+  final String label;
+  final bool done;
+  final bool ok;
+  const LiveStep(
+      {required this.name, required this.label, this.done = false, this.ok = true});
+}
+
 /// A message on its way, or one that just failed.
 class PendingTurn {
   final String text;
@@ -36,13 +46,22 @@ class PendingTurn {
   /// False when sending again can't help (out of messages, no access).
   final bool retryable;
 
+  /// Live answers: what Nijo is really doing right now, then the answer's
+  /// words as they are written (empty without streaming).
+  final List<LiveStep> steps;
+  final String liveText;
+
   const PendingTurn({
     required this.text,
     this.resumeId,
     this.attachmentName,
     this.error,
     this.retryable = true,
+    this.steps = const [],
+    this.liveText = '',
   });
+
+  bool get isLive => steps.isNotEmpty || liveText.isNotEmpty;
 
   PendingTurn failed(String message, {required bool retryable}) => PendingTurn(
         text: text,
@@ -51,6 +70,39 @@ class PendingTurn {
         error: message,
         retryable: retryable,
       );
+
+  /// This turn with one more live event applied.
+  PendingTurn apply(AssistantLiveEvent e) {
+    var steps = this.steps;
+    var liveText = this.liveText;
+    switch (e) {
+      case LiveDeltaEvent(:final text):
+        liveText += text;
+      case LiveResetEvent():
+        liveText = '';
+      case LiveStepEvent(:final name, :final label, :final done, :final ok):
+        if (!done) {
+          steps = [...steps, LiveStep(name: name, label: label)];
+        } else {
+          // Finish the latest running step with this name.
+          final at = steps.lastIndexWhere((s) => s.name == name && !s.done);
+          steps = [
+            for (final (i, s) in steps.indexed)
+              i == at
+                  ? LiveStep(name: s.name, label: s.label, done: true, ok: ok)
+                  : s,
+            if (at < 0) LiveStep(name: name, label: label, done: true, ok: ok),
+          ];
+        }
+    }
+    return PendingTurn(
+      text: text,
+      resumeId: resumeId,
+      attachmentName: attachmentName,
+      steps: steps,
+      liveText: liveText,
+    );
+  }
 }
 
 class AssistantChatState {
@@ -167,13 +219,29 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
     );
     state = state.copyWith(pending: () => turn);
 
-    final result = await _repo.send(
+    final result = await _repo.sendLive(
       message: message,
       conversationId: target,
       resumeId: resumeId,
+      onEvent: (e) {
+        if (!ref.mounted || state.conversationId != target) return;
+        final p = state.pending;
+        if (p == null || p.error != null || p.text != message) return;
+        state = state.copyWith(pending: () => p.apply(e));
+      },
     );
+    if (!ref.mounted) return;
     // The user opened another chat while this one was thinking.
     if (state.conversationId != target) return;
+
+    // The stream broke after it started: the turn still finishes on the
+    // server — show it once it's saved.
+    if (result.isLeft() &&
+        result.getLeft().toNullable()?.code == AssistantRepository.interrupted &&
+        target != null &&
+        await _recover(target)) {
+      return;
+    }
 
     result.fold(
       (f) {
@@ -200,6 +268,30 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
         ref.invalidate(assistantConversationsProvider);
       },
     );
+  }
+
+  /// After a dropped stream: reload the chat a few times; true once the
+  /// answer is there.
+  Future<bool> _recover(int id) async {
+    final before = state.messages.length;
+    for (final wait in const [2, 4, 8]) {
+      await Future<void>.delayed(Duration(seconds: wait));
+      if (!ref.mounted || state.conversationId != id) return true;
+      final result = await _repo.getConversation(id);
+      if (!ref.mounted || state.conversationId != id) return true;
+      final c = result.toNullable();
+      if (c != null && c.messages.length > before) {
+        state = state.copyWith(
+          title: c.title,
+          messages: c.messages,
+          pending: () => null,
+        );
+        ref.invalidate(assistantAccessProvider);
+        ref.invalidate(assistantConversationsProvider);
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> retry() async {
@@ -234,6 +326,46 @@ class AssistantChatNotifier extends Notifier<AssistantChatState> {
         return null;
       },
     );
+  }
+
+  void _patchMessage(int id, AssistantMessage Function(AssistantMessage) f) {
+    state = state.copyWith(messages: [
+      for (final m in state.messages) m.id == id ? f(m) : m,
+    ]);
+  }
+
+  AssistantMessage? _message(int id) =>
+      state.messages.where((m) => m.id == id).firstOrNull;
+
+  /// Pin / unpin an answer (shown at once; undone if the server refuses).
+  /// Returns an error message, or null.
+  Future<String?> togglePin(int messageId) async {
+    final before = _message(messageId);
+    if (before == null) return null;
+    final pinned = !before.pinned;
+    _patchMessage(messageId, (m) => m.copyWith(pinned: pinned));
+    final result = await _repo.pinMessage(messageId, pinned);
+    if (!ref.mounted) return null;
+    return result.fold((f) {
+      _patchMessage(messageId, (m) => m.copyWith(pinned: before.pinned));
+      return f.message;
+    }, (_) => null);
+  }
+
+  /// 👍 / 👎 (null takes it back); a 👎 may say why. Shown at once; undone
+  /// if the server refuses. Returns an error message, or null.
+  Future<String?> rate(int messageId, String? rating,
+      {String? reason, String? note}) async {
+    final before = _message(messageId);
+    if (before == null) return null;
+    _patchMessage(messageId, (m) => m.copyWith(feedback: () => rating));
+    final result = await _repo.sendFeedback(messageId, rating,
+        reason: reason, note: note);
+    if (!ref.mounted) return null;
+    return result.fold((f) {
+      _patchMessage(messageId, (m) => m.copyWith(feedback: () => before.feedback));
+      return f.message;
+    }, (_) => null);
   }
 
   /// Removes a chat (archived server-side). Returns an error message, or null.

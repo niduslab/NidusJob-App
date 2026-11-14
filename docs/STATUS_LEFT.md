@@ -60,11 +60,11 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
 - **App (phase 1):** `features/assistant/` — `/assistant` chat (welcome, cards, confirm, history, CV attach, messages left, upgrade screen) + Home "Ask Nijo" card.
 - **Still missing vs web (audit 2026-11-14, web @ `4c48747`)** — in priority order:
   1. ✅ **New answer cards** (2026-11-14, `assistant_coach_cards.dart`): `cv_list`, `cv_improved`, `job_compare`, `job_warning` (scam shield), `salary`, `career_path`, `rejection_help`, `memory`, `daily_brief`, `verification` (summary → Verification screen); jobs show scam-shield + reply-rate chips.
-  2. **Autopilot**: `auto_apply` + `autopilot_confirm` cards (proposal edit `PATCH /assistant/auto-apply/proposal/{id}/`), panel (min match, focus, pace, pause today, stop), held screening jobs (`screening_hold`, `GET /assistant/held/`, answer/dismiss) + notifications `assistant_answers_needed` / `assistant_credits_added`, Activity page (`/assistant/activity/` with filters + summary).
-  3. **Live answers**: `POST /assistant/chat/stream/` (SSE: tool steps, then the answer word by word; falls back to the normal call).
-  4. **Chat tools**: search (`/assistant/search/`), pins (`/assistant/pins/`, `messages/{id}/pin/`), answer feedback (`messages/{id}/feedback/`).
-  5. **Nijo settings**: memories (`/assistant/memories/`), daily brief on/off + hour (`/assistant/brief/`).
-  6. **Mock interview** (`/assistant/mock-interview/`, scored answers) + interview day (`/assistant/interview-day/`); **journey** milestones (`/assistant/journey/`).
+  2. ✅ **Autopilot** (2026-11-14, `feature/nijo_autopilot`; see WorkLog): `auto_apply` + `autopilot_confirm` cards (proposal edit `PATCH /assistant/auto-apply/proposal/{id}/`), panel (min match, focus, pace, pause today, stop), held screening jobs (`screening_hold`, `GET /assistant/held/`, answer/dismiss) + notifications `assistant_answers_needed` / `assistant_credits_added`, Activity page (`/assistant/activity/` with filters + summary).
+  3. ✅ **Live answers** (2026-11-14, `feature/nijo_autopilot`): `POST /assistant/chat/stream/` (SSE: tool steps, then the answer word by word; falls back to the normal call).
+  4. ✅ **Chat tools** (2026-11-14): search (`/assistant/search/`), pins (`/assistant/pins/`, `messages/{id}/pin/`), answer feedback (`messages/{id}/feedback/`).
+  5. ✅ **Nijo settings** (2026-11-14): memories (`/assistant/memories/`), daily brief on/off + hour (`/assistant/brief/`).
+  6. 🟡 **Mock interview** (2026-11-14: typed answers + interview-day card done; voice answers and journey milestones not done) (`/assistant/mock-interview/`, scored answers) + interview day (`/assistant/interview-day/`); **journey** milestones (`/assistant/journey/`).
   - Web-only cosmetics not planned: 3D look, gear, dance.
 - **Mascot:** web's Nijo cricket ported 1:1 (`nijo_avatar.dart`): 8 moods, blink, antennae, hop/shake, sparkles; still under reduce motion. Header BETA + "Online · ready to help" + chat-title pill.
 - **Welcome hero:** web's orbits + drop-in + landing burst + typed speech bubble + tap reactions (`nijo_hero.dart`).

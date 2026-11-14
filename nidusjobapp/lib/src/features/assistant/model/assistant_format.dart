@@ -375,11 +375,23 @@ const webToAppRoutes = {
   '/jobseeker/support': '/support',
   '/jobseeker/dashboard': '/',
   '/jobseeker/assistant': '/assistant',
+  '/jobseeker/assistant/activity': '/assistant/activity',
+  '/jobseeker/assistant/mock-interview': '/assistant/mock-interview',
   '/pricing/job-seeker': '/settings/plans',
   '/pricing': '/settings/plans',
   '/jobs': '/jobs/all',
   '/companies': '/companies',
 };
+
+/// App path for a Nijo notification link (`/jobseeker/assistant?c=12`,
+/// `/jobseeker/assistant/activity`); anything else opens Nijo.
+String assistantPathForLink(String? link) {
+  if (link != null && link.startsWith('/jobseeker/assistant')) {
+    final t = resolveAssistantLink(link);
+    if (t is RouteLinkTarget) return t.path;
+  }
+  return '/assistant';
+}
 
 /// Card links come from the model's tools: only app paths, http(s) and
 /// mailto are followed. Anything else → null (not tappable).
@@ -424,6 +436,10 @@ AssistantLinkTarget? resolveAssistantLink(String? raw, {int? jobId}) {
     return RouteLinkTarget('/applications/${segs[2]}/tracker');
   }
   final mapped = webToAppRoutes[path.isEmpty ? '/' : path];
+  // Nijo links keep their query (`?c=<chat id>`).
+  if (mapped != null && path.startsWith('/jobseeker/assistant') && uri.hasQuery) {
+    return RouteLinkTarget('$mapped?${uri.query}');
+  }
   if (mapped != null) return RouteLinkTarget(mapped);
   if (path == '/' || path.isEmpty) return const RouteLinkTarget('/');
   // A web page the app doesn't have: open it on the website.

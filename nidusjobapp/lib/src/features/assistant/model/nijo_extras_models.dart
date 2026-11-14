@@ -1,0 +1,236 @@
+// Nijo's chat tools (search, pins), memory, daily brief, interview day and
+// mock interview. Mirrors the web's `services/jobseeker/assistant.ts`.
+
+int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+String _str(Object? v) => v == null ? '' : '$v';
+String? _strOrNull(Object? v) {
+  final s = v?.toString().trim() ?? '';
+  return s.isEmpty ? null : s;
+}
+
+List<Map<String, dynamic>> _maps(Object? v) => v is List
+    ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList()
+    : const [];
+List<String> _strings(Object? v) => v is List
+    ? v.map((e) => '$e'.trim()).where((s) => s.isNotEmpty).toList()
+    : const [];
+DateTime? _date(Object? v) => DateTime.tryParse(_str(v))?.toLocal();
+
+/// A search hit in the user's chats, or a pinned answer.
+class AssistantMessageRef {
+  final int messageId;
+  final int conversationId;
+  final String title;
+  final String snippet;
+  final DateTime? at;
+
+  const AssistantMessageRef({
+    required this.messageId,
+    required this.conversationId,
+    required this.title,
+    required this.snippet,
+    this.at,
+  });
+
+  factory AssistantMessageRef.fromJson(Map<String, dynamic> j) =>
+      AssistantMessageRef(
+        messageId: _int(j['message_id']) ?? 0,
+        conversationId: _int(j['conversation_id']) ?? 0,
+        title: _strOrNull(j['title']) ?? 'Chat',
+        snippet: _str(j['snippet']),
+        at: _date(j['at']),
+      );
+
+  static List<AssistantMessageRef> listFrom(Object? raw) =>
+      _maps(raw).map(AssistantMessageRef.fromJson).toList();
+}
+
+/// Why a 👎 (one tap), same as the web.
+const feedbackReasons = [
+  ('wrong', 'Wrong or made up'),
+  ('not_helpful', "Didn't help"),
+  ('didnt_do', "Didn't do what I asked"),
+  ('slow', 'Too slow'),
+  ('language', 'Wrong language'),
+  ('other', 'Something else'),
+];
+
+// ── Memory ─────────────────────────────────────────────────────────────────
+
+class NijoMemory {
+  final int id;
+
+  /// preference | avoid_company
+  final String kind;
+  final String text;
+  final String? company;
+
+  /// chat = Nijo saved it; page = the user typed it in.
+  final String source;
+  final DateTime? createdAt;
+
+  const NijoMemory({
+    required this.id,
+    required this.kind,
+    required this.text,
+    this.company,
+    this.source = 'chat',
+    this.createdAt,
+  });
+
+  bool get avoidCompany => kind == 'avoid_company';
+
+  factory NijoMemory.fromJson(Map<String, dynamic> j) => NijoMemory(
+        id: _int(j['id']) ?? 0,
+        kind: _strOrNull(j['kind']) ?? 'preference',
+        text: _str(j['text']),
+        company: _strOrNull(j['company']),
+        source: _strOrNull(j['source']) ?? 'chat',
+        createdAt: _date(j['created_at']),
+      );
+}
+
+class NijoMemories {
+  /// False without Nijo, or when NidusJob switched memory off (reading and
+  /// deleting still work).
+  final bool available;
+  final List<NijoMemory> items;
+  final int max;
+
+  const NijoMemories({this.available = true, this.items = const [], this.max = 40});
+
+  factory NijoMemories.fromJson(Map<String, dynamic> j) => NijoMemories(
+        available: j['available'] != false,
+        items: _maps(j['items']).map(NijoMemory.fromJson).toList(),
+        max: _int(j['max']) ?? 40,
+      );
+}
+
+// ── Daily brief ────────────────────────────────────────────────────────────
+
+class BriefState {
+  /// NidusJob has the daily brief switched on.
+  final bool available;
+
+  /// The user's own switch.
+  final bool enabled;
+
+  /// Local hour it comes; null without Nijo.
+  final int? hour;
+
+  const BriefState({this.available = false, this.enabled = false, this.hour});
+
+  factory BriefState.fromJson(Map<String, dynamic> j) => BriefState(
+        available: j['available'] == true,
+        enabled: j['enabled'] == true,
+        hour: _int(j['hour']),
+      );
+}
+
+/// "9 AM", "12 PM".
+String hourLabel(int h) => '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}';
+
+// ── Interview day + mock interview ─────────────────────────────────────────
+
+/// Today's (or the next) interview, with what to know before it.
+class InterviewDay {
+  final String title;
+  final int? jobId;
+  final String? job;
+  final String? company;
+  final bool today;
+
+  /// "3:00 PM" (Bangladesh time).
+  final String time;
+  final int? minutes;
+  final String? how;
+  final String? link;
+  final String? location;
+  final List<String> questions;
+
+  const InterviewDay({
+    required this.title,
+    this.jobId,
+    this.job,
+    this.company,
+    this.today = false,
+    this.time = '',
+    this.minutes,
+    this.how,
+    this.link,
+    this.location,
+    this.questions = const [],
+  });
+
+  static InterviewDay? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final j = v.cast<String, dynamic>();
+    return InterviewDay(
+      title: _str(j['title']),
+      jobId: _int(j['job_id']),
+      job: _strOrNull(j['job']),
+      company: _strOrNull(j['company']),
+      today: j['today'] == true,
+      time: _str(j['time']),
+      minutes: _int(j['minutes']),
+      how: _strOrNull(j['how']),
+      link: _strOrNull(j['link']),
+      location: _strOrNull(j['location']),
+      questions: _strings(j['questions']),
+    );
+  }
+}
+
+class PracticeSet {
+  final int? jobId;
+  final String? jobTitle;
+  final String? company;
+
+  /// job = questions for that job; general = everyday interview questions.
+  final String source;
+  final List<String> questions;
+
+  const PracticeSet({
+    this.jobId,
+    this.jobTitle,
+    this.company,
+    this.source = 'general',
+    this.questions = const [],
+  });
+
+  factory PracticeSet.fromJson(Map<String, dynamic> j) {
+    final job = j['job'] is Map ? (j['job'] as Map).cast<String, dynamic>() : null;
+    return PracticeSet(
+      jobId: _int(job?['id']),
+      jobTitle: _strOrNull(job?['title']),
+      company: _strOrNull(job?['company']),
+      source: _strOrNull(j['source']) ?? 'general',
+      questions: _strings(j['questions']),
+    );
+  }
+}
+
+class AnswerScore {
+  /// 0–10; null when it couldn't be rated.
+  final int? score;
+  final String? verdict;
+  final List<String> strengths;
+  final List<String> improve;
+  final String? betterAnswer;
+
+  const AnswerScore({
+    this.score,
+    this.verdict,
+    this.strengths = const [],
+    this.improve = const [],
+    this.betterAnswer,
+  });
+
+  factory AnswerScore.fromJson(Map<String, dynamic> j) => AnswerScore(
+        score: _int(j['score']),
+        verdict: _strOrNull(j['verdict']),
+        strengths: _strings(j['strengths']),
+        improve: _strings(j['improve']),
+        betterAnswer: _strOrNull(j['better_answer']),
+      );
+}
