@@ -1,5 +1,6 @@
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/feed/view/feed_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
@@ -52,6 +53,13 @@ class NotificationRouter {
         return token is String && token.isNotEmpty
             ? InvitationDetailView.pathFor(token)
             : InterviewInvitationsView.routePath;
+      case 'assistant_answers_needed':
+      case 'assistant_credits_added':
+      case 'assistant_daily_brief':
+      case 'assistant_activity':
+        final extra = data['additional_data'];
+        final link = data['link'] ?? (extra is Map ? extra['link'] : null);
+        return assistantPathForLink(link is String ? link : null);
       default:
         return FeedView.routePath;
     }

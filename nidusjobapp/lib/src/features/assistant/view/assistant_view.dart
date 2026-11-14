@@ -12,7 +12,11 @@ import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.da
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/nijo_extras_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_cards.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_tools.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_hero.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
@@ -216,6 +220,14 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
         _toBottom(animate: false);
       } else if (next.pending?.error != null && prev.pending?.error == null) {
         _toBottom();
+      } else if (next.pending != null &&
+          (next.pending!.liveText.length != (prev.pending?.liveText.length ?? 0) ||
+              next.pending!.steps.length != (prev.pending?.steps.length ?? 0))) {
+        // Live answer growing: follow it while the reader is at the bottom.
+        if (_scroll.hasClients &&
+            _scroll.position.maxScrollExtent - _scroll.position.pixels < 120) {
+          _toBottom(animate: false);
+        }
       }
     });
 
@@ -228,6 +240,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       appBar: _NijoAppBar(
         mood: _headerMood(chat),
         thinking: chat.sending,
+        writing: chat.sending && (chat.pending?.liveText.isNotEmpty ?? false),
         chatTitle: data?.allowed == true && !chat.isNew
             ? (chat.title.isEmpty ? 'Chat' : chat.title)
             : null,
@@ -246,6 +259,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
               color: AppColors.title,
               disabledColor: AppColors.subtle,
             ),
+            NijoMenuButton(autopilot: data!.autoApplyAvailable),
           ],
         ],
       ),
@@ -369,6 +383,9 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
               followUps: identical(m, last) && pending == null
                   ? followUpsFor(m.cards)
                   : const [],
+              askAgainText: identical(m, last) && !m.isError && pending == null
+                  ? _questionBefore(messages, i)
+                  : null,
               retryText: identical(m, last) && m.isError && i > 0
                   ? messages
                       .sublist(0, i)
@@ -383,7 +400,9 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
             text: pending.text,
             attachment: pending.attachmentName,
           ),
-          if (pending.error == null)
+          if (pending.error == null && pending.isLive)
+            _LiveAnswer(turn: pending)
+          else if (pending.error == null)
             _Thinking(steps: thinkingStepsFor(pending.text))
           else
             _SendError(
@@ -405,6 +424,9 @@ class _NijoAppBar extends StatelessWidget implements PreferredSizeWidget {
   final NijoMood mood;
   final bool thinking;
 
+  /// The live answer's words are coming in.
+  final bool writing;
+
   /// The open chat's title (null for a new chat); tapping opens the list.
   final String? chatTitle;
   final VoidCallback onTitleTap;
@@ -412,6 +434,7 @@ class _NijoAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _NijoAppBar({
     required this.mood,
     required this.thinking,
+    this.writing = false,
     required this.chatTitle,
     required this.onTitleTap,
     required this.actions,
@@ -472,7 +495,11 @@ class _NijoAppBar extends StatelessWidget implements PreferredSizeWidget {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        thinking ? 'Thinking…' : 'Online · ready to help',
+                        writing
+                            ? 'Writing…'
+                            : thinking
+                                ? 'Thinking…'
+                                : 'Online · ready to help',
                         style: AppText.caption.copyWith(color: AppColors.muted),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -621,6 +648,7 @@ class _Welcome extends StatelessWidget {
             ),
           ),
         ],
+        _InterviewDayCard(onPick: onPick),
         const SizedBox(height: AppSpacing.s24),
         Text('TRY ASKING',
             style: AppText.micro
@@ -675,6 +703,79 @@ class _Welcome extends StatelessWidget {
           style: AppText.caption.copyWith(color: AppColors.muted),
         ),
       ],
+    );
+  }
+}
+
+/// Today's (or the next) interview, on the welcome screen.
+class _InterviewDayCard extends ConsumerWidget {
+  final ValueChanged<String> onPick;
+  const _InterviewDayCard({required this.onPick});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(interviewDayProvider).value;
+    if (d == null) return const SizedBox.shrink();
+    final who = [if (d.job != null) d.job!, if (d.company != null) d.company!]
+        .join(' at ');
+    final link = d.link;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s16),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const AppIconTile(Icons.event_available_outlined),
+                const SizedBox(width: AppSpacing.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        d.today
+                            ? 'Interview today${d.time.isEmpty ? '' : ' at ${d.time}'}'
+                            : 'Next interview${d.time.isEmpty ? '' : ' · ${d.time}'}',
+                        style: AppText.subtitle,
+                      ),
+                      Text(
+                        [
+                          if (who.isNotEmpty) who else d.title,
+                          if (d.how != null) d.how!,
+                          if (d.minutes != null) '${d.minutes} min',
+                        ].join(' · '),
+                        style: AppText.caption.copyWith(color: AppColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              children: [
+                if (link != null && d.today)
+                  TextButton.icon(
+                    onPressed: () => openAssistantLink(context, ref, link),
+                    icon: const Icon(Icons.videocam_outlined, size: 18),
+                    label: const Text('Join'),
+                  ),
+                TextButton.icon(
+                  onPressed: () =>
+                      context.push(MockInterviewView.location(jobId: d.jobId)),
+                  icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+                  label: const Text('Practise with Nijo'),
+                ),
+                TextButton(
+                  onPressed: () => onPick(
+                      'Help me prepare for my interview${d.company != null ? ' with ${d.company}' : ''}'),
+                  child: const Text('Help me prepare'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -767,6 +868,7 @@ class _AttachmentChip extends StatelessWidget {
 
 class _Answer extends StatelessWidget {
   final AssistantMessage message;
+  final String? askAgainText;
   final NijoMood mood;
 
   /// The newest answer: its Nijo moves (older ones stay still).
@@ -779,6 +881,7 @@ class _Answer extends StatelessWidget {
 
   const _Answer({
     required this.message,
+    this.askAgainText,
     required this.mood,
     required this.live,
     required this.thread,
@@ -826,6 +929,7 @@ class _Answer extends StatelessWidget {
           ),
           _AnswerFooter(
             message: message,
+            askAgainText: askAgainText,
             retryText: retryText,
             sending: sending,
             onSend: onSend,
@@ -859,24 +963,68 @@ class _Answer extends StatelessWidget {
 }
 
 /// "What I did" (the tools Nijo ran), Copy, and Try again on an error.
-class _AnswerFooter extends StatefulWidget {
+/// "What I did", Copy, Ask again, Pin, 👍 / 👎 and Try again on an error.
+class _AnswerFooter extends ConsumerStatefulWidget {
   final AssistantMessage message;
+  final String? askAgainText;
   final String? retryText;
   final bool sending;
   final ValueChanged<String> onSend;
   const _AnswerFooter({
     required this.message,
+    this.askAgainText,
     required this.retryText,
     required this.sending,
     required this.onSend,
   });
 
   @override
-  State<_AnswerFooter> createState() => _AnswerFooterState();
+  ConsumerState<_AnswerFooter> createState() => _AnswerFooterState();
 }
 
-class _AnswerFooterState extends State<_AnswerFooter> {
+class _AnswerFooterState extends ConsumerState<_AnswerFooter> {
   bool _open = false;
+
+  AssistantChatNotifier get _chat => ref.read(assistantChatProvider.notifier);
+
+  Future<void> _thumb(String which) async {
+    final m = widget.message;
+    if (m.feedback == which) {
+      // Tap again to take it back.
+      final error = await _chat.rate(m.id, null);
+      if (error != null && mounted) context.showErrorSnackBar(error);
+      return;
+    }
+    final error = await _chat.rate(m.id, which);
+    if (!mounted) return;
+    if (error != null) {
+      context.showErrorSnackBar(error);
+      return;
+    }
+    if (which == 'up') {
+      context.showSuccessSnackBar('Thanks — glad it helped.');
+      return;
+    }
+    final why = await showFeedbackSheet(context);
+    if (why == null || !mounted) return;
+    if (why.reason.isEmpty && why.note.trim().isEmpty) return;
+    final e2 = await _chat.rate(m.id, 'down', reason: why.reason, note: why.note);
+    if (!mounted) return;
+    e2 != null
+        ? context.showErrorSnackBar(e2)
+        : context.showSuccessSnackBar('Thanks — that helps make Nijo better.');
+  }
+
+  Future<void> _pin() async {
+    final pinned = !widget.message.pinned;
+    final error = await _chat.togglePin(widget.message.id);
+    if (!mounted) return;
+    error != null
+        ? context.showErrorSnackBar(error)
+        : context.showInfoSnackBar(pinned
+            ? 'Pinned — find it in Chat history.'
+            : 'Unpinned.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -891,44 +1039,19 @@ class _AnswerFooterState extends State<_AnswerFooter> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (steps.isNotEmpty)
-              TextButton.icon(
-                style: muted,
-                onPressed: () => setState(() => _open = !_open),
-                icon: Icon(
-                    _open
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 18),
-                label: Text(
-                    'What I did · ${steps.length} step${steps.length == 1 ? '' : 's'}'),
-              ),
-            if (widget.message.content.trim().isNotEmpty)
-              IconButton(
-                tooltip: 'Copy',
-                iconSize: 18,
-                color: AppColors.muted,
-                onPressed: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: plainText(widget.message.content)));
-                  if (context.mounted) context.showCopiedSnackBar();
-                },
-                icon: const Icon(Icons.copy_rounded),
-              ),
-            if (retry != null && retry.isNotEmpty)
-              TextButton.icon(
-                style: muted.copyWith(
-                    foregroundColor:
-                        const WidgetStatePropertyAll(AppColors.brand700)),
-                onPressed: widget.sending ? null : () => widget.onSend(retry),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Try again'),
-              ),
-          ],
-        ),
+        // "What I did" on its own line so the action icons fit one row.
+        if (steps.isNotEmpty)
+          TextButton.icon(
+            style: muted,
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(
+                _open
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 18),
+            label: Text(
+                'What I did · ${steps.length} step${steps.length == 1 ? '' : 's'}'),
+          ),
         if (_open)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -960,12 +1083,208 @@ class _AnswerFooterState extends State<_AnswerFooter> {
               ],
             ),
           ),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (widget.message.content.trim().isNotEmpty)
+              IconButton(
+                tooltip: 'Copy',
+                iconSize: 18,
+                color: AppColors.muted,
+                onPressed: () async {
+                  await Clipboard.setData(
+                      ClipboardData(text: plainText(widget.message.content)));
+                  if (context.mounted) context.showCopiedSnackBar();
+                },
+                icon: const Icon(Icons.copy_rounded),
+              ),
+            if (widget.askAgainText != null && widget.askAgainText!.isNotEmpty)
+              IconButton(
+                tooltip: 'Ask again (a new answer)',
+                iconSize: 18,
+                color: AppColors.muted,
+                onPressed: widget.sending
+                    ? null
+                    : () => widget.onSend(widget.askAgainText!),
+                icon: const Icon(Icons.autorenew_rounded),
+              ),
+            if (!widget.message.isError && widget.message.id > 0) ...[
+              IconButton(
+                tooltip: widget.message.pinned ? 'Unpin this answer' : 'Pin this answer',
+                iconSize: 18,
+                color: widget.message.pinned ? AppColors.brand700 : AppColors.muted,
+                onPressed: _pin,
+                icon: Icon(widget.message.pinned
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined),
+              ),
+              IconButton(
+                tooltip: 'Helpful',
+                iconSize: 18,
+                color: widget.message.feedback == 'up'
+                    ? AppColors.brand700
+                    : AppColors.muted,
+                onPressed: () => _thumb('up'),
+                icon: Icon(widget.message.feedback == 'up'
+                    ? Icons.thumb_up_alt_rounded
+                    : Icons.thumb_up_alt_outlined),
+              ),
+              IconButton(
+                tooltip: 'Not helpful',
+                iconSize: 18,
+                color: widget.message.feedback == 'down'
+                    ? AppColors.errorText
+                    : AppColors.muted,
+                onPressed: () => _thumb('down'),
+                icon: Icon(widget.message.feedback == 'down'
+                    ? Icons.thumb_down_alt_rounded
+                    : Icons.thumb_down_alt_outlined),
+              ),
+            ],
+            if (retry != null && retry.isNotEmpty)
+              TextButton.icon(
+                style: muted.copyWith(
+                    foregroundColor:
+                        const WidgetStatePropertyAll(AppColors.brand700)),
+                onPressed: widget.sending ? null : () => widget.onSend(retry),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Try again'),
+              ),
+          ],
+        ),
       ],
     );
   }
 }
 
 /// While a reply is on its way: the step Nijo is probably on.
+/// Nijo's answer while it is being made: each tool as it starts and
+/// finishes, then the answer's words as they are written (web LiveAnswer).
+class _LiveAnswer extends StatelessWidget {
+  final PendingTurn turn;
+  const _LiveAnswer({required this.turn});
+
+  @override
+  Widget build(BuildContext context) {
+    final writing = turn.liveText.isNotEmpty;
+    final working = turn.steps.any((s) => !s.done);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.s16),
+      child: Semantics(
+        liveRegion: true,
+        label: 'Nijo is answering',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                NijoAvatar(
+                    size: 32,
+                    mood: writing ? NijoMood.happy : NijoMood.thinking),
+                const SizedBox(width: AppSpacing.s8),
+                Text('Nijo',
+                    style: AppText.label.copyWith(
+                        color: AppColors.title, fontWeight: FontWeight.w600)),
+                const SizedBox(width: AppSpacing.s8),
+                Text(
+                  writing
+                      ? 'writing…'
+                      : working
+                          ? 'working…'
+                          : 'thinking…',
+                  style: AppText.caption.copyWith(color: AppColors.brand700),
+                ),
+              ],
+            ),
+            if (turn.steps.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.s8),
+              for (final s in turn.steps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.s4),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: s.done
+                            ? Icon(
+                                s.ok
+                                    ? Icons.check_circle_rounded
+                                    : Icons.cancel_rounded,
+                                size: 18,
+                                color: s.ok ? AppColors.success : AppColors.error,
+                              )
+                            : const Padding(
+                                padding: EdgeInsets.all(2),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: AppColors.brand600),
+                              ),
+                      ),
+                      const SizedBox(width: AppSpacing.s8),
+                      Expanded(
+                        child: Text(
+                          s.label,
+                          style: AppText.label.copyWith(
+                            color: s.done ? AppColors.body : AppColors.title,
+                            fontWeight: s.done ? FontWeight.w500 : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            if (writing) ...[
+              const SizedBox(height: AppSpacing.s8),
+              AssistantRichText(turn.liveText),
+              const SizedBox(height: AppSpacing.s4),
+              const _Caret(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Blinking bar under words still being written (still under reduce motion).
+class _Caret extends StatefulWidget {
+  const _Caret();
+
+  @override
+  State<_Caret> createState() => _CaretState();
+}
+
+class _CaretState extends State<_Caret> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _c.value = 1;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: FadeTransition(
+          opacity: Tween(begin: 0.2, end: 1.0).animate(_c),
+          child: Container(width: 8, height: 14, color: AppColors.brand600),
+        ),
+      );
+}
+
 class _Thinking extends StatefulWidget {
   final List<String> steps;
   const _Thinking({required this.steps});
@@ -1292,72 +1611,205 @@ class _Composer extends StatelessWidget {
 
 // ── History ────────────────────────────────────────────────────────────────
 
-class _HistorySheet extends ConsumerWidget {
+/// Chat history: search what was said (2+ letters), pinned answers, and
+/// every chat (open / delete).
+class _HistorySheet extends ConsumerStatefulWidget {
   final VoidCallback onNew;
   final ValueChanged<int> onOpen;
   const _HistorySheet({required this.onNew, required this.onOpen});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_HistorySheet> createState() => _HistorySheetState();
+}
+
+class _HistorySheetState extends ConsumerState<_HistorySheet> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  String _searchFor = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _onType(String v) {
+    setState(() {}); // clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _searchFor = v.trim());
+    });
+  }
+
+  Widget _label(String title, IconData icon) => Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.s8, bottom: AppSpacing.s4),
+        child: Row(
+          children: [
+            Icon(icon, size: 14, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.s4),
+            Text(title.toUpperCase(),
+                style: AppText.micro.copyWith(
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4)),
+          ],
+        ),
+      );
+
+  Widget _refs(String title, IconData icon, List<AssistantMessageRef> refs) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _label(title, icon),
+          for (final r in refs)
+            InkWell(
+              onTap: () => widget.onOpen(r.conversationId),
+              borderRadius: AppRadius.smAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s4, vertical: AppSpacing.s8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.snippet,
+                        style: AppText.label.copyWith(color: AppColors.title),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      [
+                        r.title,
+                        if (r.at != null) formatDay(r.at!.toIso8601String()),
+                      ].join(' · '),
+                      style: AppText.caption.copyWith(color: AppColors.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
     final list = ref.watch(assistantConversationsProvider);
     final activeId = ref.watch(assistantChatProvider).conversationId;
-    final height = MediaQuery.sizeOf(context).height * 0.75;
+    final searching = _searchFor.length >= 2;
+    final hits = searching ? ref.watch(assistantSearchProvider(_searchFor)) : null;
+    final pins = searching ? null : ref.watch(assistantPinsProvider).value;
+    final height = MediaQuery.sizeOf(context).height * 0.8;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: height),
-      child: AppSheet(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s16),
-        child: Flexible(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+    final Widget body;
+    if (hits != null) {
+      body = switch (hits) {
+        AsyncValue(:final value?) when value.isEmpty => Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.s24),
+            child: Text('Nothing found in what was said.',
+                textAlign: TextAlign.center,
+                style: AppText.label.copyWith(color: AppColors.muted)),
+          ),
+        AsyncValue(:final value?) =>
+          _refs('In your chats', Icons.search_rounded, value),
+        AsyncValue(:final error?) when !hits.isLoading => AppErrorState(
+            message: '$error',
+            onRetry: () => ref.invalidate(assistantSearchProvider(_searchFor)),
+          ),
+        _ => const Padding(
+            padding: EdgeInsets.all(AppSpacing.s24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+      };
+    } else {
+      final hasPins = pins != null && pins.isNotEmpty;
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (hasPins) _refs('Pinned answers', Icons.push_pin_outlined, pins),
+          switch (list) {
+            AsyncValue(:final value?) when value.isEmpty => const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.s32),
+                child: AppEmptyState(
+                  icon: Icons.forum_outlined,
+                  title: 'No chats yet',
+                  message: 'Your conversations with Nijo show up here.',
+                ),
+              ),
+            AsyncValue(:final value?) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Expanded(
-                      child: Text('Chat history', style: AppText.title)),
-                  TextButton.icon(
-                    onPressed: onNew,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('New chat'),
-                  ),
+                  if (hasPins) _label('Chats', Icons.forum_outlined),
+                  for (final (i, c) in value.indexed) ...[
+                    if (i > 0) const Divider(height: 1, color: AppColors.border),
+                    _HistoryRow(
+                      chat: c,
+                      active: c.id == activeId,
+                      onOpen: () => widget.onOpen(c.id),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: AppSpacing.s8),
-              Flexible(
-                child: switch (list) {
-                  AsyncValue(:final value?) when value.isEmpty => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: AppSpacing.s32),
-                      child: AppEmptyState(
-                        icon: Icons.forum_outlined,
-                        title: 'No chats yet',
-                        message: 'Your conversations with Nijo show up here.',
-                      ),
-                    ),
-                  AsyncValue(:final value?) => ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: value.length,
-                      separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: AppColors.border),
-                      itemBuilder: (_, i) => _HistoryRow(
-                        chat: value[i],
-                        active: value[i].id == activeId,
-                        onOpen: () => onOpen(value[i].id),
-                      ),
-                    ),
-                  AsyncValue(:final error?) when !list.isLoading => AppErrorState(
-                      message: '$error',
-                      onRetry: () =>
-                          ref.invalidate(assistantConversationsProvider),
-                    ),
-                  _ => const Padding(
-                      padding: EdgeInsets.all(AppSpacing.s32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                },
+            AsyncValue(:final error?) when !list.isLoading => AppErrorState(
+                message: '$error',
+                onRetry: () => ref.invalidate(assistantConversationsProvider),
               ),
-            ],
+            _ => const Padding(
+                padding: EdgeInsets.all(AppSpacing.s32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+          },
+        ],
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: height),
+        child: AppSheet(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s16, AppSpacing.s12, AppSpacing.s16, AppSpacing.s16),
+          child: Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                        child: Text('Chat history', style: AppText.title)),
+                    TextButton.icon(
+                      onPressed: widget.onNew,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('New chat'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                TextField(
+                  controller: _query,
+                  onChanged: _onType,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Search chats and messages',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _query.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              _query.clear();
+                              setState(() => _searchFor = '');
+                            },
+                          ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.s4),
+                Flexible(child: SingleChildScrollView(child: body)),
+              ],
+            ),
           ),
         ),
       ),

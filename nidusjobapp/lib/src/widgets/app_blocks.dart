@@ -298,22 +298,27 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+    // A Material (not a coloured box) so list tiles and switches inside get
+    // their ink.
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
-      padding: padding,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: AppSheetHandle()),
-            const SizedBox(height: AppSpacing.s16),
-            child,
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: padding,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: AppSheetHandle()),
+              const SizedBox(height: AppSpacing.s16),
+              child,
+            ],
+          ),
         ),
       ),
     );

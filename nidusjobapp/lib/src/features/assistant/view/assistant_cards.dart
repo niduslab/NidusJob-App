@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/autopilot_models.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/autopilot_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_widgets.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -12,6 +18,7 @@ import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
+part 'assistant_autopilot_cards.dart';
 part 'assistant_coach_cards.dart';
 
 /// The cards under one Nijo answer. Unknown card types were already dropped
@@ -38,10 +45,23 @@ class AssistantCards extends StatelessWidget {
       for (final c in message.cards)
         if (c is! AssistantCvAttachmentCard) c,
     ];
+    // Only the chat's newest autopilot card is live; one message may carry
+    // several (one per change) — only its last counts.
+    final lastRule = cards.lastIndexWhere((c) => c is AssistantAutoApplyCard);
+    final newestRuleMessage = thread
+        .lastWhere((m) => m.cards.any((c) => c is AssistantAutoApplyCard),
+            orElse: () => message)
+        .id;
+    // A newer "turn on autopilot?" card replaces this one.
+    final newestProposalMessage = thread
+        .lastWhere((m) => m.cards.any((c) => c is AssistantAutopilotConfirmCard),
+            orElse: () => message)
+        .id;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final c in cards)
+        for (final (i, c) in cards.indexed)
+          if (c is! AssistantAutoApplyCard || i == lastRule)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.s12),
             child: switch (c) {
@@ -79,6 +99,17 @@ class AssistantCards extends StatelessWidget {
               AssistantDailyBriefCard() =>
                 _DailyBriefCard(card: c, onSend: onSend, sending: sending),
               AssistantVerificationCard() => _VerificationCard(card: c),
+              AssistantAutoApplyCard() => _AutoApplyCard(
+                  card: c, latest: message.id == newestRuleMessage),
+              AssistantAutopilotConfirmCard() => _AutopilotConfirmCard(
+                  card: c,
+                  decided: decisionFromThread(thread, c.proposal.summary),
+                  replaced: message.id != newestProposalMessage,
+                  onSend: onSend,
+                  sending: sending,
+                ),
+              AssistantScreeningHoldCard() =>
+                _ScreeningHoldCard(card: c, onSend: onSend, sending: sending),
             },
           ),
       ],
@@ -774,13 +805,19 @@ class _InterviewPrepCard extends ConsumerWidget {
                 ],
               ),
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _TextLink(
-              'Practise all in Applied jobs',
-              onTap: () =>
-                  openAssistantLink(context, ref, '/jobseeker/applied-jobs'),
-            ),
+          Wrap(
+            children: [
+              _TextLink(
+                'Practise with Nijo',
+                onTap: () => context.push(
+                    MockInterviewView.location(jobId: card.jobId)),
+              ),
+              _TextLink(
+                'All in Applied jobs',
+                onTap: () =>
+                    openAssistantLink(context, ref, '/jobseeker/applied-jobs'),
+              ),
+            ],
           ),
         ],
       ),

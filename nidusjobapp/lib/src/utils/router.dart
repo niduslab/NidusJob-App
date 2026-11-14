@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/account_action_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/model/application_model.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_tracker_view.dart';
@@ -269,6 +272,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ? AccountAction.delete
               : AccountAction.deactivate,
         ),
+      ),
+      GoRoute(
+        path: MockInterviewView.routePath,
+        builder: (ctx, state) => MockInterviewView(
+          jobId: int.tryParse(state.uri.queryParameters['job'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: AutopilotView.routePath,
+        builder: (ctx, _) => const AutopilotView(),
+      ),
+      GoRoute(
+        path: AssistantActivityView.routePath,
+        builder: (ctx, _) => const AssistantActivityView(),
       ),
       GoRoute(
         path: AssistantView.routePath,

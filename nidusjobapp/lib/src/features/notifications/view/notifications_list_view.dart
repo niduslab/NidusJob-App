@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -84,6 +85,13 @@ class _NotificationsListViewState
       case 'new_job_match':
       case 'job_alert':
         context.push(RecommendedJobsView.routePath);
+        break;
+      // Nijo: answers needed, credits added, daily brief, activity.
+      case 'assistant_answers_needed':
+      case 'assistant_credits_added':
+      case 'assistant_daily_brief':
+      case 'assistant_activity':
+        context.push(assistantPathForLink(data.link));
         break;
       case 'application_status_update':
       case 'application_accepted':
@@ -303,6 +311,7 @@ class _NotifIcon extends StatelessWidget {
 
   static IconData _icon(String type) {
     if (type.startsWith('support_ticket')) return Icons.support_agent_rounded;
+    if (type.startsWith('assistant_')) return Icons.smart_toy_outlined;
     if (type.startsWith('job_interview_invitation')) return Icons.event_outlined;
     return switch (type) {
       'new_job_match' || 'job_alert' || 'recommended_job' =>

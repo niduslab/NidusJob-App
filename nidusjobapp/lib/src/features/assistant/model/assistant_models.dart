@@ -3,6 +3,8 @@
 // payloads built in `assistant/tools/*.py`). Parsing is lenient: a newer
 // backend may add fields or card types, and unknown cards are skipped.
 
+import 'autopilot_models.dart';
+
 int? _int(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 String _str(Object? v) => v == null ? '' : '$v';
 String? _strOrNull(Object? v) {
@@ -228,6 +230,18 @@ sealed class AssistantCard {
         return AssistantSalaryCard.fromJson(j);
       case 'career_path':
         return AssistantCareerPathCard.fromJson(j);
+      case 'auto_apply':
+        return AssistantAutoApplyCard(AutoApplyData.fromJson(j));
+      case 'autopilot_confirm':
+        final id = _int(j['action_id']);
+        if (id == null) return null;
+        return AssistantAutopilotConfirmCard(
+          actionId: id,
+          proposal: AutopilotProposal.fromJson(j),
+        );
+      case 'screening_hold':
+        final items = _maps(j['items']).map(HeldJob.fromJson).toList();
+        return items.isEmpty ? null : AssistantScreeningHoldCard(items);
       case 'daily_brief':
         return AssistantDailyBriefCard(
           date: _str(j['date']),
@@ -521,6 +535,12 @@ class AssistantMessage {
   final List<AssistantStep> steps;
   final DateTime? createdAt;
 
+  /// The user's 👍 / 👎 on this answer: up | down | null.
+  final String? feedback;
+
+  /// Pinned by the user to find again.
+  final bool pinned;
+
   const AssistantMessage({
     required this.id,
     required this.role,
@@ -529,9 +549,24 @@ class AssistantMessage {
     this.isError = false,
     this.steps = const [],
     this.createdAt,
+    this.feedback,
+    this.pinned = false,
   });
 
   bool get isUser => role == 'user';
+
+  AssistantMessage copyWith({String? Function()? feedback, bool? pinned}) =>
+      AssistantMessage(
+        id: id,
+        role: role,
+        content: content,
+        cards: cards,
+        isError: isError,
+        steps: steps,
+        createdAt: createdAt,
+        feedback: feedback != null ? feedback() : this.feedback,
+        pinned: pinned ?? this.pinned,
+      );
 
   factory AssistantMessage.fromJson(Map<String, dynamic> j) => AssistantMessage(
         id: _int(j['id']) ?? 0,
@@ -544,6 +579,8 @@ class AssistantMessage {
         isError: _bool(j['is_error']),
         steps: _maps(j['steps']).map(AssistantStep.fromJson).toList(),
         createdAt: DateTime.tryParse(_str(j['created_at']))?.toLocal(),
+        feedback: _strOrNull(j['feedback']),
+        pinned: _bool(j['pinned']),
       );
 
   /// The CV the user attached to this message, if any.
@@ -610,6 +647,31 @@ class AssistantChatResponse {
 
 /// done | failed | pending | cancelled
 typedef AssistantActionStatus = String;
+
+/// What the server reports while Nijo works on a message
+/// (`POST /assistant/chat/stream/`): a tool starting / finishing, words of
+/// the answer, or "start the words again".
+sealed class AssistantLiveEvent {
+  const AssistantLiveEvent();
+}
+
+class LiveStepEvent extends AssistantLiveEvent {
+  final String name;
+  final String label;
+  final bool done;
+  final bool ok;
+  const LiveStepEvent(
+      {required this.name, required this.label, required this.done, this.ok = true});
+}
+
+class LiveDeltaEvent extends AssistantLiveEvent {
+  final String text;
+  const LiveDeltaEvent(this.text);
+}
+
+class LiveResetEvent extends AssistantLiveEvent {
+  const LiveResetEvent();
+}
 
 // ── More cards (web update 2026-11-11) ─────────────────────────────────────
 
@@ -1015,4 +1077,26 @@ class AssistantVerificationCard extends AssistantCard {
     required this.documents,
     required this.url,
   });
+}
+
+// ── Autopilot cards ────────────────────────────────────────────────────────
+
+/// The autopilot rule (a snapshot; the chat's newest one shows it live).
+class AssistantAutoApplyCard extends AssistantCard {
+  final AutoApplyData state;
+  const AssistantAutoApplyCard(this.state);
+}
+
+/// "Turn on autopilot?" — every setting, changeable before confirming.
+class AssistantAutopilotConfirmCard extends AssistantCard {
+  final int actionId;
+  final AutopilotProposal proposal;
+  const AssistantAutopilotConfirmCard(
+      {required this.actionId, required this.proposal});
+}
+
+/// Autopilot jobs waiting for the user's screening answers.
+class AssistantScreeningHoldCard extends AssistantCard {
+  final List<HeldJob> items;
+  const AssistantScreeningHoldCard(this.items);
 }

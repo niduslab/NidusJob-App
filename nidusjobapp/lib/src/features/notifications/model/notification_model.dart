@@ -28,11 +28,15 @@ class NotificationData {
   /// Interview invitation token, when the backend includes it.
   final String? invitationToken;
 
+  /// Web path to open (`additional_data.link`), e.g. `/jobseeker/assistant?c=12`.
+  final String? link;
+
   const NotificationData({
     required this.message,
     this.job,
     this.ticketId,
     this.invitationToken,
+    this.link,
   });
 
   factory NotificationData.fromJson(Map<String, dynamic> json) {
@@ -47,6 +51,9 @@ class NotificationData {
           : null,
       invitationToken: extra is Map && extra['token'] is String
           ? extra['token'] as String
+          : null,
+      link: extra is Map && extra['link'] is String
+          ? extra['link'] as String
           : null,
     );
   }
