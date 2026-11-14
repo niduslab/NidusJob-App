@@ -1,6 +1,7 @@
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:nidusjob_mobile/src/features/auth/model/account_options.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/endpoints.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
@@ -80,6 +81,20 @@ class AuthRepository {
       final user = UserModel.fromJson(res.data['user'] as Map<String, dynamic>);
       return right(user);
     } on DioException catch (e, st) {
+      // The owner deactivated this account and the password was right: the
+      // answer carries a token (valid 15 min) to turn it back on.
+      final token = ApiError.value(e, 'reactivation_token');
+      final deactivated =
+          ApiError.value(e, 'ACCOUNT_DEACTIVATED')?.toLowerCase() == 'true' ||
+              ApiError.code(e) == 'ACCOUNT_DEACTIVATED';
+      if (deactivated && token != null) {
+        return left(Failure(
+          message: 'Your account is deactivated.',
+          code: 'ACCOUNT_DEACTIVATED',
+          data: token,
+          stackTrace: st,
+        ));
+      }
       return left(Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
@@ -246,14 +261,50 @@ class AuthRepository {
     }
   }
 
-  /// Permanently deletes the signed-in user's account (Play Store requirement).
-  /// Cookies are cleared only on success — on failure the user stays signed in.
-  FutureEither<void> deleteAccount({required String password}) async {
+  /// GET /auth/account/deactivate/ — password or typed word, confirm words.
+  FutureEither<AccountOptions> getAccountOptions() async {
     try {
-      await _dio.delete(AuthEndpoints.deleteAccount, data: {
-        'password': password,
-        'confirm_deletion': true,
-      });
+      final res = await _dio.get(AuthEndpoints.deactivateAccount);
+      final body = res.data;
+      final data = body is Map ? (body['data'] ?? body) : null;
+      return right(data is Map
+          ? AccountOptions.fromJson(data.cast<String, dynamic>())
+          : const AccountOptions());
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  /// POST /auth/account/deactivate/ — a reversible break. Cookies are
+  /// cleared only on success.
+  FutureEither<void> deactivateAccount(AccountConfirm confirm) =>
+      _closeAccount(() => _dio.post(AuthEndpoints.deactivateAccount,
+          data: confirm.toJson()));
+
+  /// POST /auth/account/reactivate/ {token} — no session needed.
+  FutureEither<void> reactivateAccount(String token) async {
+    try {
+      await _dio.post(AuthEndpoints.reactivateAccount, data: {'token': token});
+      return right(null);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), code: ApiError.code(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  /// DELETE /auth/profile/ — closes the account (Play Store requirement).
+  /// Password, or the typed word for Google / LinkedIn-only accounts.
+  /// Cookies are cleared only on success — on failure the user stays signed in.
+  FutureEither<void> deleteAccount(AccountConfirm confirm) =>
+      _closeAccount(() => _dio.delete(AuthEndpoints.deleteAccount,
+          data: {...confirm.toJson(), 'confirm_deletion': true}));
+
+  FutureEither<void> _closeAccount(Future<Response<dynamic>> Function() call) async {
+    try {
+      await call();
       await _cookieJar.deleteAll();
       return right(null);
     } on DioException catch (e, st) {

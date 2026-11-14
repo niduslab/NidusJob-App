@@ -236,11 +236,17 @@ class FilterPill extends StatelessWidget {
                     color: selected ? AppColors.brand950 : AppColors.muted),
                 const SizedBox(width: 6),
               ],
-              Text(
-                label,
-                style: AppText.label.copyWith(
-                  color: fg,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              // Shrinks (with an ellipsis) instead of overflowing at large
+              // text sizes.
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(
+                    color: fg,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
               ),
               if (count != null) ...[

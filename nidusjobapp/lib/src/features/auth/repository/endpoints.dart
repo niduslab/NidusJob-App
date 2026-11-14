@@ -14,6 +14,12 @@ class AuthEndpoints {
   static String get updateProfile => '${Endpoints.baseUrl}/auth/profile/';
   // Same resource as updateProfile; DELETE removes the signed-in user's account.
   static String get deleteAccount => '${Endpoints.baseUrl}/auth/profile/';
+  // GET = what the user may do (has_password, confirm words); POST = deactivate.
+  static String get deactivateAccount =>
+      '${Endpoints.baseUrl}/auth/account/deactivate/';
+  // Public: the token comes with the login's ACCOUNT_DEACTIVATED answer.
+  static String get reactivateAccount =>
+      '${Endpoints.baseUrl}/auth/account/reactivate/';
 
   static String socialExchangeToken(String provider) =>
       '${Endpoints.baseUrl}/auth/social/$provider/exchange-token/';

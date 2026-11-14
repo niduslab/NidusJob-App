@@ -6,9 +6,13 @@ import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+
+part 'assistant_coach_cards.dart';
 
 /// The cards under one Nijo answer. Unknown card types were already dropped
 /// by the parser (a newer backend may send some).
@@ -58,6 +62,23 @@ class AssistantCards extends StatelessWidget {
               AssistantProfileCompletionCard() =>
                 _ProfileCompletionCard(card: c),
               AssistantCvAttachmentCard() => const SizedBox.shrink(),
+              AssistantCvListCard() =>
+                _CvListCard(card: c, onSend: onSend, sending: sending),
+              AssistantCvImprovedCard() =>
+                _CvImprovedCard(card: c, onSend: onSend, sending: sending),
+              AssistantJobCompareCard() =>
+                _JobCompareCard(card: c, onSend: onSend, sending: sending),
+              AssistantJobWarningCard() =>
+                _JobWarningCard(card: c, onSend: onSend, sending: sending),
+              AssistantMemoryCard() => _MemoryCard(card: c),
+              AssistantRejectionHelpCard() =>
+                _RejectionHelpCard(card: c, onSend: onSend, sending: sending),
+              AssistantSalaryCard() => _SalaryCard(card: c),
+              AssistantCareerPathCard() =>
+                _CareerPathCard(card: c, onSend: onSend, sending: sending),
+              AssistantDailyBriefCard() =>
+                _DailyBriefCard(card: c, onSend: onSend, sending: sending),
+              AssistantVerificationCard() => _VerificationCard(card: c),
             },
           ),
       ],
@@ -217,6 +238,20 @@ class _JobRow extends ConsumerWidget {
                             style: AppText.caption.copyWith(color: AppColors.muted),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis),
+                      ],
+                      if (job.risk != null || job.reply != null) ...[
+                        const SizedBox(height: AppSpacing.s4),
+                        Wrap(
+                          spacing: AppSpacing.s4,
+                          runSpacing: AppSpacing.s4,
+                          children: [
+                            if (job.risk != null) _riskChip(job.risk!),
+                            if (job.reply != null)
+                              AppStatusChip(
+                                  label: job.reply!.label,
+                                  tone: _replyTone(job.reply!)),
+                          ],
+                        ),
                       ],
                     ],
                   ),

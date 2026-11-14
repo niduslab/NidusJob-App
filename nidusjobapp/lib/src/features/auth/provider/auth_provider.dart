@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/auth/model/account_options.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
 import 'package:nidusjob_mobile/src/features/auth/repository/auth_repository.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/google_auth_service.dart';
 import 'package:nidusjob_mobile/src/features/auth/service/linkedin_auth_service.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/services/fcm/fcm_service.dart';
 import 'package:nidusjob_mobile/src/utils/auth_cleanup.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
@@ -44,8 +46,10 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
   }
 
   /// Returns null on success, or an error message string.
-  /// Returns 'EMAIL_NOT_VERIFIED' code inside Failure when email needs verification.
-  Future<({String? error, String? code})> login({
+  /// [code] is 'EMAIL_NOT_VERIFIED' when the email needs verification, or
+  /// 'ACCOUNT_DEACTIVATED' (with [reactivationToken]) when the owner
+  /// deactivated the account — the view offers to reactivate it.
+  Future<({String? error, String? code, String? reactivationToken})> login({
     required String email,
     required String password,
   }) async {
@@ -54,16 +58,24 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     return result.fold(
       (failure) {
         state = const AsyncData(null);
-        return (error: failure.message, code: failure.code);
+        return (
+          error: failure.message,
+          code: failure.code,
+          reactivationToken: failure.data is String ? failure.data as String : null,
+        );
       },
       (user) async {
         if (user.userType == 'employer') {
-          return (error: LocalErrors.employerNotSupported, code: null);
+          return (
+            error: LocalErrors.employerNotSupported,
+            code: null,
+            reactivationToken: null,
+          );
         }
         await _persist(user);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
-        return (error: null, code: null);
+        return (error: null, code: null, reactivationToken: null);
       },
     );
   }
@@ -82,22 +94,45 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     return null;
   }
 
-  /// Deletes the account on the server, then clears local session like logout.
-  /// Returns null on success, or an error message string (user stays signed in).
-  Future<String?> deleteAccount({required String password}) async {
-    final result = await _repo.deleteAccount(password: password);
+  /// Deletes the account on the server, then clears the local session like
+  /// logout. Returns null on success, or an error message (still signed in).
+  Future<String?> deleteAccount(AccountConfirm confirm) =>
+      _closeAccount(() => _repo.deleteAccount(confirm));
+
+  /// Deactivates the account (a break; signing in again offers Reactivate),
+  /// then clears the local session. Returns null or an error message.
+  Future<String?> deactivateAccount(AccountConfirm confirm) =>
+      _closeAccount(() => _repo.deactivateAccount(confirm));
+
+  Future<String?> _closeAccount(FutureEither<void> Function() call) async {
+    // The server drops the account's devices; the unregister below still
+    // deletes this phone's local token so it gets nothing more.
+    final dio = ref.read(dioProvider);
+    final result = await call();
     return result.fold(
       (failure) => failure.message,
       (_) async {
-        // The server dropped the account (and its devices); still delete the
-        // local token so this phone gets nothing more.
-        await FcmService.unregister(ref.read(dioProvider));
+        await FcmService.unregister(dio);
         await GoogleAuthService.signOut();
         await _persist(null);
         invalidateAllUserProviders(ref);
         state = const AsyncData(null);
         return null;
       },
+    );
+  }
+
+  /// Turns a deactivated account back on with the token from the login
+  /// answer, then signs in. Returns null on success, or an error message.
+  Future<String?> reactivateAndLogin({
+    required String token,
+    required String email,
+    required String password,
+  }) async {
+    final result = await _repo.reactivateAccount(token);
+    return result.fold(
+      (failure) async => failure.message,
+      (_) async => (await login(email: email, password: password)).error,
     );
   }
 

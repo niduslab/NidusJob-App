@@ -11,9 +11,10 @@
 
 ## 🔴 HIGH — needed before Play Store / core flows broken
 
-### 1. Delete Account 🟡 BUILT, SWITCHED OFF — waiting for backend API
-- **Now (2026-11-04):** backend dev says the delete-account API isn't officially built yet. `_kAccountDeletionEnabled = false` in `settings_view.dart` → tile shows a "Coming soon" dialog. Full flow below is kept.
-- **Before Play Store:** backend ships the API (+ fixes below) → set flag to `true` → re-test with a throwaway account.
+### 1. Delete Account ✅ BUILT (2026-11-14, `feature/account_controls`) — + Deactivate / Reactivate
+- **Now:** backend shipped account controls (web `services/auth/account.ts`). App: Settings → Account → Deactivate account / Delete account (`account_action_view.dart`); password or typed word for social-only accounts; optional reason. Login of a deactivated account → "Welcome back!" → reactivate + sign in. See WorkLog 2026-11-14.
+- **Before Play Store:** test both with a throwaway email account and a Google-only account on the real server.
+- **Older notes (2026-11-04), kept for history:**
 - **Why:** Google Play policy requires in-app account deletion for any app that lets users sign up. Store review will reject without it.
 - **App (2026-11-04):** Settings → Account → "Delete Account" → type `DELETE` → `DELETE /auth/profile/` → local session cleared → Login screen. Server error message is shown as-is if the call fails.
 - **Body (learned from 500 error):** `{password, confirm_deletion}` — app sends `confirm_deletion: true`; dialog now asks for password.
@@ -43,7 +44,7 @@
 - ✅ `codemagic.yaml` removed. ✅ Release AAB builds and is signed with the new upload key (SHA-1 `96:D3:…:39:81`, 96.5 MB). Release signing documented in `setup/LocalSetup.md` §8.
 - ⏳ Back up `.jks` + password · GCP client for new upload SHA-1 · declare trader status (Feb 2027) · 12-testers/14-days closed test before Production · after reset approval: bump version code, upload AAB to Closed testing, test login / Google login / FCM / payment.
 - **Gradle / AGP / Kotlin warnings (deferred, not blocking)** — "support will soon be dropped" only; build works. Tried Gradle 9.3.1 + AGP 9.1.0 + Kotlin 2.4.0 → fails: `file_picker` 8.x compiles against SDK 34, and `device_info_plus`, `flutter_web_auth_2`, `package_info_plus`, `share_plus` still apply the Kotlin Gradle Plugin. Needs major plugin upgrades first (file_picker 8→13, share_plus 10→13 with API changes, etc.) — do as its own tested branch after the store release.
-- **Delete account** (item 1) must be switched on first.
+- **Delete account** (item 1) ✅ built 2026-11-14 — test on the real server. Play Console's data-deletion URL: nidusjob.com → Settings → Account (sign-in needed) — confirm with the team that this is acceptable or add a public request page.
 
 ---
 
@@ -57,7 +58,14 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
 ### Nijo, the AI assistant 🟡 PHASE 1 BUILT (2026-11-10, `feature/nijo_assistant`)
 - **Web:** `/jobseeker/assistant`, `/jobseeker/assistant/activity` (2026-11-08/09). Endpoints: `GET /assistant/access/`, `POST /assistant/chat/`, `GET/DELETE /assistant/conversations/{id}/`, `POST /assistant/actions/{id}/confirm|cancel/`, `GET /assistant/activity/`, `GET/PATCH /assistant/auto-apply/`, `GET /assistant/held/`, `POST /assistant/held/{id}/answer|dismiss/`.
 - **App (phase 1):** `features/assistant/` — `/assistant` chat (welcome, cards, confirm, history, CV attach, messages left, upgrade screen) + Home "Ask Nijo" card.
-- **Phase 2 (not done):** Autopilot panel + `auto_apply` card, held screening jobs (`screening_hold` card) + notifications `assistant_answers_needed` / `assistant_credits_added`, Activity page, `verification` card.
+- **Still missing vs web (audit 2026-11-14, web @ `4c48747`)** — in priority order:
+  1. ✅ **New answer cards** (2026-11-14, `assistant_coach_cards.dart`): `cv_list`, `cv_improved`, `job_compare`, `job_warning` (scam shield), `salary`, `career_path`, `rejection_help`, `memory`, `daily_brief`, `verification` (summary → Verification screen); jobs show scam-shield + reply-rate chips.
+  2. **Autopilot**: `auto_apply` + `autopilot_confirm` cards (proposal edit `PATCH /assistant/auto-apply/proposal/{id}/`), panel (min match, focus, pace, pause today, stop), held screening jobs (`screening_hold`, `GET /assistant/held/`, answer/dismiss) + notifications `assistant_answers_needed` / `assistant_credits_added`, Activity page (`/assistant/activity/` with filters + summary).
+  3. **Live answers**: `POST /assistant/chat/stream/` (SSE: tool steps, then the answer word by word; falls back to the normal call).
+  4. **Chat tools**: search (`/assistant/search/`), pins (`/assistant/pins/`, `messages/{id}/pin/`), answer feedback (`messages/{id}/feedback/`).
+  5. **Nijo settings**: memories (`/assistant/memories/`), daily brief on/off + hour (`/assistant/brief/`).
+  6. **Mock interview** (`/assistant/mock-interview/`, scored answers) + interview day (`/assistant/interview-day/`); **journey** milestones (`/assistant/journey/`).
+  - Web-only cosmetics not planned: 3D look, gear, dance.
 - **Mascot:** web's Nijo cricket ported 1:1 (`nijo_avatar.dart`): 8 moods, blink, antennae, hop/shake, sparkles; still under reduce motion. Header BETA + "Online · ready to help" + chat-title pill.
 - **Welcome hero:** web's orbits + drop-in + landing burst + typed speech bubble + tap reactions (`nijo_hero.dart`).
 - **Not ported on purpose:** aurora background, floating icons, eye tracking (no cursor on phones), typewriter on the main text, guided tour, centred composer.
@@ -118,7 +126,7 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
 
 | Pending Item | Priority | Effort |
 |---|---|---|
-| Delete account | 🔴 High (Play Store) — built, waiting for backend API | Low |
+| Delete account (+ deactivate / reactivate) | ✅ Built 2026-11-14 — test on real server | Low |
 | Play Store tech prep (keystore, SHA-1, Gradle) | 🔴 High (Play Store) | Low–Medium |
 | Interview invitations | ✅ Done | Medium–High |
 | Support tickets | ✅ Done | Medium |

@@ -119,6 +119,30 @@ class ApiError {
     return null;
   }
 
+  /// The first value the error body carries under [key] — top level,
+  /// `errors`, `details` or `_legacy.errors` (lists give their first item).
+  /// e.g. `value(e, 'reactivation_token')`.
+  static String? value(DioException e, String key) {
+    final data = e.response?.data;
+    if (data is! Map) return null;
+    final legacy = data['_legacy'];
+    for (final source in [
+      data,
+      data['errors'],
+      data['details'],
+      if (legacy is Map) legacy['errors'],
+      if (legacy is Map) legacy,
+    ]) {
+      if (source is! Map || !source.containsKey(key)) continue;
+      var v = source[key];
+      if (v is List) v = v.isEmpty ? null : v.first;
+      if (v == null) continue;
+      final s = '$v'.trim();
+      if (s.isNotEmpty) return s;
+    }
+    return null;
+  }
+
   // Sentinel codes are ALL_CAPS_WITH_UNDERSCORES (e.g. EMAIL_NOT_VERIFIED).
   // Regular field names from Django are always lowercase snake_case.
   static bool _isSentinelCode(Object? key) {
