@@ -184,11 +184,17 @@ class AssistantRichText extends StatelessWidget {
         for (final s in line)
           TextSpan(
             text: s.text,
-            style: s.bold
-                ? const TextStyle(fontWeight: FontWeight.w600)
-                : s.italic
-                    ? const TextStyle(fontStyle: FontStyle.italic)
-                    : null,
+            style: s.code
+                ? const TextStyle(
+                    color: AppColors.brand700,
+                    backgroundColor: AppColors.sunken,
+                    fontWeight: FontWeight.w500,
+                  )
+                : s.bold
+                    ? const TextStyle(fontWeight: FontWeight.w600)
+                    : s.italic
+                        ? const TextStyle(fontStyle: FontStyle.italic)
+                        : null,
           ),
       ];
 }

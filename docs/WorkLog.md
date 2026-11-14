@@ -2,6 +2,10 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-14 (Nijo text format)
+
+- Web check after PR #28 merged: one new web commit (`e129029`, 2026-11-14) — Nijo's text parser handles bits of HTML the model writes. Branch `fix/nijo_text_format`: `<br>` → line break (also inside table cells), `<b>`/`<strong>` → bold, `<i>`/`<em>` → italic, other common tags dropped, `&nbsp;` / `&amp;` decoded — never rendered as HTML. Also added `inline code` (backticks: URLs, handles, file names) shown in teal on a grey background — the web had it, the app showed the backticks. Copy text strips both. Test added (136 pass). With this the app matches web `main` @ `e129029` for Nijo, except the items listed in STATUS_LEFT (voice answers, per-job-type CVs, journey, activity status filter).
+
 ## 2026-11-14 (Nijo Autopilot)
 
 - Branch `feature/nijo_autopilot` (from main after PR #27). Port of the web's Autopilot (`AutopilotSummary`, `MinMatchEditor`, `FocusEditor`, `PaceEditor`, `AutoApplyCard`, `AutopilotConfirmCard`, `ScreeningHoldCard`, `AssistantActivity`).
