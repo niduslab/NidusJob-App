@@ -2,6 +2,19 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-15 (Play closed test: testers)
+
+- Play Console, no code change. Production is locked until the closed-test rule is met (new personal account: 12+ testers opted in for 14 days in a row, then "Apply for production"). Dashboard showed 0 testers opted in.
+- Closed track **NidusLabOffice** (release 3 / 1.1.0): new email list **NidusJob Testers** (12 personal Gmail accounts, one per real person; duplicates and university emails removed) ticked next to the old "Niduslab Testers" (2). Submitted 2026-11-15 10:02 → **Published** the same morning (submission 3).
+- Submission 1 (2026-08-24) already sent Store listing + App content → re-check those forms against the checklist (Data safety likely outdated: Nijo, CV upload, account delete) rather than fill from scratch.
+- Tester install worked once the Play Store was switched to the joined Gmail (blank Play sheet = wrong account). Installed build was 3 (1.1.0, uploaded 2026-11-10) — before Nijo / account controls. Branch `release/1.1.1`: version `1.1.1+4`; analyze clean, 136 tests pass; signed `app-release.aab` (84 MB, upload key SHA-1 96:D3:…:81) built for the NidusLabOffice closed track.
+- Next: send the "Join on the web" link; watch "testers currently opted-in" reach 12; keep collecting 3-5 more testers for margin. Check the track's Countries / regions (only 2 of 178) includes Bangladesh. Meanwhile: App content forms (checklist artifact) and trader declaration.
+
+## 2026-11-15 (install on Xiaomi phone fails)
+
+- `flutter run` on a real phone (Redmi 13C, `23106RN0DA`): APK built fine, install failed (`ADB exited with exit code 1`). Manual `adb install` showed the USB link dropping mid-install (`abb_exec. Error: closed`, `no devices/emulators found`; device reconnected with a new transport id). No code change — phone settings / cable. Fix steps added to `docs/setup/LocalSetup.md` §5 (Install via USB, unlock + accept pop-up, File transfer mode, direct data cable).
+- Retry: `flutter run` failed again (also after "Uninstalling old version"). `adb install` and even `adb shell getprop` hung for minutes; after `adb kill-server` the phone stayed `offline` → the ADB link is broken, not the app. Fix = revoke USB debugging authorisations, re-accept the RSA prompt, cable/port; added to LocalSetup.
+
 ## 2026-11-14 (Nijo text format)
 
 - Web check after PR #28 merged: one new web commit (`e129029`, 2026-11-14) — Nijo's text parser handles bits of HTML the model writes. Branch `fix/nijo_text_format`: `<br>` → line break (also inside table cells), `<b>`/`<strong>` → bold, `<i>`/`<em>` → italic, other common tags dropped, `&nbsp;` / `&amp;` decoded — never rendered as HTML. Also added `inline code` (backticks: URLs, handles, file names) shown in teal on a grey background — the web had it, the app showed the backticks. Copy text strips both. Test added (136 pass). With this the app matches web `main` @ `e129029` for Nijo, except the items listed in STATUS_LEFT (voice answers, per-job-type CVs, journey, activity status filter).
