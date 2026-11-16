@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
-import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/auth_widgets.dart';
@@ -31,6 +30,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
   bool _loading = false;
   bool _googleLoading = false;
   bool _linkedInLoading = false;
+  // Shown under the fields, like the web ("Email is required").
+  String? _emailError;
+  String? _passwordError;
 
   void _onFocusChange(FocusNode node, TextEditingController controller) {
     if (node.hasFocus && controller.text.isNotEmpty) {
@@ -69,10 +71,11 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    if (email.isEmpty || password.isEmpty) {
-      context.showErrorSnackBar('Please fill in all fields');
-      return;
-    }
+    setState(() {
+      _emailError = email.isEmpty ? 'Email is required' : null;
+      _passwordError = password.isEmpty ? 'Password is required' : null;
+    });
+    if (_emailError != null || _passwordError != null) return;
 
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
@@ -85,7 +88,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
     if (result.error == null) return; // router redirect handles success
 
     // The owner deactivated this account: offer to turn it back on.
-    if (result.code == 'ACCOUNT_DEACTIVATED' && result.reactivationToken != null) {
+    if (result.code == 'ACCOUNT_DEACTIVATED' &&
+        result.reactivationToken != null) {
       await _offerReactivation(result.reactivationToken!, email, password);
       return;
     }
@@ -105,13 +109,17 @@ class _LoginViewState extends ConsumerState<LoginView> {
   /// "Welcome back!" — reactivate, then sign in with the same details
   /// (web: Signin `ReactivateDialog`).
   Future<void> _offerReactivation(
-      String token, String email, String password) async {
+    String token,
+    String email,
+    String password,
+  ) async {
     final messenger = ScaffoldMessenger.of(context);
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Center(
-            child: AppIconTile(Icons.wb_twilight_rounded, size: 48)),
+          child: AppIconTile(Icons.wb_twilight_rounded, size: 48),
+        ),
         title: const Text('Welcome back!'),
         content: const Text(
           'Your account is deactivated. Reactivate it to sign in: employers '
@@ -134,14 +142,17 @@ class _LoginViewState extends ConsumerState<LoginView> {
     );
     if (yes != true || !mounted) return;
     setState(() => _loading = true);
-    final error = await ref.read(authProvider.notifier).reactivateAndLogin(
-        token: token, email: email, password: password);
+    final error = await ref
+        .read(authProvider.notifier)
+        .reactivateAndLogin(token: token, email: email, password: password);
     if (!mounted) return;
     setState(() => _loading = false);
     if (error != null) {
       messenger.showErrorSnackBar("Couldn't reactivate: $error");
     } else {
-      messenger.showSuccessSnackBar('Welcome back! Your account is active again.');
+      messenger.showSuccessSnackBar(
+        'Welcome back! Your account is active again.',
+      );
     }
   }
 
@@ -171,119 +182,120 @@ class _LoginViewState extends ConsumerState<LoginView> {
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.s24,
-              AppSpacing.s32,
-              AppSpacing.s24,
-              AppSpacing.s32 + MediaQuery.of(context).viewInsets.bottom,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AuthLogo(),
-                const SizedBox(height: AppSpacing.s32 + AppSpacing.s16),
-                const AuthHeading(
-                  title: 'Welcome back',
-                  subtitle: 'Sign in to let AI find your dream job.',
+          // Fills the screen when it fits (employer line pinned to the
+          // bottom, no dead gap) and scrolls on short screens / keyboard.
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s24,
+                  AppSpacing.s16,
+                  AppSpacing.s24,
+                  AppSpacing.s8,
                 ),
-                const SizedBox(height: AppSpacing.s32),
-
-                // Email
-                const AuthLabel('Email address'),
-                AuthTextField(
-                  controller: _emailController,
-                  focusNode: _emailFocusNode,
-                  hint: 'alex@example.com',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                ),
-                const SizedBox(height: AppSpacing.s16),
-
-                // Password
-                const AuthLabel('Password'),
-                AuthTextField(
-                  controller: _passwordController,
-                  focusNode: _passwordFocusNode,
-                  hint: '••••••••',
-                  icon: Icons.lock_outline_rounded,
-                  obscureText: !_isPasswordVisible,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _login(),
-                  suffix: PasswordVisibilityButton(
-                    visible: _isPasswordVisible,
-                    onPressed: () => setState(
-                        () => _isPasswordVisible = !_isPasswordVisible),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => context.push(ForgotPasswordView.routePath),
-                    child: const Text('Forgot password?'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s16),
-
-                AuthPrimaryButton(
-                  label: 'Sign in',
-                  loading: _loading,
-                  onPressed: _login,
-                ),
-                const SizedBox(height: AppSpacing.s12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: () => context.push(SignupView.routePath),
-                    child: const Text('Create an account'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s24),
-
-                const AuthOrDivider(),
-                const SizedBox(height: AppSpacing.s24),
-                AuthSocialButtons(
-                  googleLoading: _googleLoading,
-                  linkedInLoading: _linkedInLoading,
-                  onGoogle: _loginWithGoogle,
-                  onLinkedIn: _loginWithLinkedIn,
-                ),
-                const SizedBox(height: AppSpacing.s32),
-
-                // Employers sign up on the web.
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
-                      AppSpacing.s12, AppSpacing.s8, AppSpacing.s12),
-                  decoration: const BoxDecoration(
-                    color: AppColors.sunken,
-                    borderRadius: AppRadius.mdAll,
-                  ),
-                  child: Row(
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Hiring?', style: AppText.subtitle),
-                            Text('Post jobs on the NidusJob website.',
-                                style: AppText.caption),
-                          ],
+                      const AuthLogo(height: 32),
+                      const SizedBox(height: AppSpacing.s24),
+                      const AuthHeading(title: 'Welcome to NidusJob'),
+                      const SizedBox(height: AppSpacing.s24),
+
+                      const AuthLabel('Email'),
+                      AuthTextField(
+                        controller: _emailController,
+                        focusNode: _emailFocusNode,
+                        hint: 'Enter your email',
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        errorText: _emailError,
+                        onChanged: (_) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.s12),
+
+                      const AuthLabel('Password'),
+                      AuthTextField(
+                        controller: _passwordController,
+                        focusNode: _passwordFocusNode,
+                        hint: 'Enter your password',
+                        obscureText: !_isPasswordVisible,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _login(),
+                        errorText: _passwordError,
+                        onChanged: (_) {
+                          if (_passwordError != null) {
+                            setState(() => _passwordError = null);
+                          }
+                        },
+                        suffix: PasswordVisibilityButton(
+                          visible: _isPasswordVisible,
+                          onPressed: () => setState(
+                            () => _isPasswordVisible = !_isPasswordVisible,
+                          ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => launchUrl(
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () =>
+                              context.push(ForgotPasswordView.routePath),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s4,
+                            ),
+                            minimumSize: const Size(0, 40),
+                          ),
+                          child: const Text('Forgot password'),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.s8),
+
+                      AuthPrimaryButton(
+                        label: 'Sign in',
+                        loading: _loading,
+                        onPressed: _login,
+                      ),
+                      const SizedBox(height: AppSpacing.s24),
+
+                      const AuthOrDivider(label: 'or continue with social'),
+                      const SizedBox(height: AppSpacing.s16),
+                      AuthSocialButtons(
+                        googleLoading: _googleLoading,
+                        linkedInLoading: _linkedInLoading,
+                        onGoogle: _loginWithGoogle,
+                        onLinkedIn: _loginWithLinkedIn,
+                      ),
+                      const SizedBox(height: AppSpacing.s16),
+                      AuthFooterLink(
+                        question: 'New to NidusJob?',
+                        action: 'Create account',
+                        onTap: () => context.push(SignupView.routePath),
+                      ),
+
+                      // Pushes the employer line to the bottom when the
+                      // screen is taller than the form.
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.s16),
+
+                      // Employers sign up on the web.
+                      AuthFooterLink(
+                        question: 'Hiring?',
+                        action: 'Post jobs on nidusjob.com',
+                        onTap: () => launchUrl(
                           Uri.parse('https://nidusjob.com/employer-signup'),
                         ),
-                        child: const Text('Visit NidusJob'),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

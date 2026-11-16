@@ -13,13 +13,15 @@ const _kLinkedIn = Color(0xFF0A66C2);
 /// The NidusJob wordmark, used as-is, with a text fallback.
 class AuthLogo extends StatelessWidget {
   final double height;
-  const AuthLogo({super.key, this.height = 48});
+  const AuthLogo({super.key, this.height = 36});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Image.asset(
-        'assets/images/Nidusjob.png',
+        // Tightly cropped wordmark. The original Nidusjob.png is a 3750px
+        // square with the logo in a thin middle strip, so it rendered tiny.
+        'assets/images/nidusjob_wordmark.png',
         height: height,
         fit: BoxFit.contain,
         errorBuilder: (_, _, _) => Text(
@@ -55,13 +57,13 @@ class AuthBackButton extends StatelessWidget {
 /// Page title (`display`) + one line of `body` under it.
 class AuthHeading extends StatelessWidget {
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Widget? badge;
 
   const AuthHeading({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.badge,
   });
 
@@ -71,12 +73,11 @@ class AuthHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: AppText.display),
-        if (badge != null) ...[
-          const SizedBox(height: AppSpacing.s8),
-          badge!,
+        if (badge != null) ...[const SizedBox(height: AppSpacing.s8), badge!],
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpacing.s4),
+          Text(subtitle!, style: AppText.body),
         ],
-        const SizedBox(height: AppSpacing.s8),
-        Text(subtitle, style: AppText.body),
       ],
     );
   }
@@ -90,7 +91,7 @@ class AuthLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.s8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text,
         style: AppText.label.copyWith(
@@ -109,17 +110,22 @@ InputDecoration authInputDecoration({
   IconData? icon,
   Widget? suffix,
   Widget? prefix,
+  String? errorText,
 }) {
   return InputDecoration(
     hintText: hint,
+    errorText: errorText,
     prefixIcon: prefix ?? (icon == null ? null : Icon(icon, size: 20)),
-    prefixIconConstraints:
-        prefix == null ? null : const BoxConstraints(minWidth: 0, minHeight: 0),
+    prefixIconConstraints: prefix == null
+        ? null
+        : const BoxConstraints(minWidth: 0, minHeight: 0),
     suffixIcon: suffix,
     filled: true,
     fillColor: AppColors.surface,
     contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.s16, vertical: 14),
+      horizontal: AppSpacing.s16,
+      vertical: AppSpacing.s12,
+    ),
   );
 }
 
@@ -128,24 +134,30 @@ class AuthTextField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String hint;
-  final IconData icon;
+  final IconData? icon;
   final bool obscureText;
   final TextInputType keyboardType;
   final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onChanged;
   final Widget? suffix;
+
+  /// Red line under the field ("Email is required"); null = none.
+  final String? errorText;
 
   const AuthTextField({
     super.key,
     required this.controller,
     this.focusNode,
     required this.hint,
-    required this.icon,
+    this.icon,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
     this.textInputAction = TextInputAction.next,
     this.onSubmitted,
+    this.onChanged,
     this.suffix,
+    this.errorText,
   });
 
   @override
@@ -157,8 +169,14 @@ class AuthTextField extends StatelessWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       onSubmitted: onSubmitted,
+      onChanged: onChanged,
       style: AppText.body.copyWith(color: AppColors.title),
-      decoration: authInputDecoration(hint: hint, icon: icon, suffix: suffix),
+      decoration: authInputDecoration(
+        hint: hint,
+        icon: icon,
+        suffix: suffix,
+        errorText: errorText,
+      ),
     );
   }
 }
@@ -206,7 +224,7 @@ class AuthPrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 52,
+      height: 48,
       child: FilledButton(
         onPressed: onPressed == null ? null : (loading ? () {} : onPressed),
         child: loading
@@ -224,9 +242,42 @@ class AuthPrimaryButton extends StatelessWidget {
   }
 }
 
+/// "New to NidusJob? Create account" — one line of text with a link.
+class AuthFooterLink extends StatelessWidget {
+  final String question;
+  final String action;
+  final VoidCallback onTap;
+
+  const AuthFooterLink({
+    super.key,
+    required this.question,
+    required this.action,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(child: Text(question, style: AppText.label)),
+        TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+            minimumSize: const Size(0, 40),
+          ),
+          child: Text(action),
+        ),
+      ],
+    );
+  }
+}
+
 /// "Or continue with" rule between the form and the social buttons.
 class AuthOrDivider extends StatelessWidget {
-  const AuthOrDivider({super.key});
+  final String label;
+  const AuthOrDivider({super.key, this.label = 'Or continue with'});
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +286,7 @@ class AuthOrDivider extends StatelessWidget {
         const Expanded(child: Divider()),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
-          child: Text('Or continue with', style: AppText.caption),
+          child: Text(label, style: AppText.caption),
         ),
         const Expanded(child: Divider()),
       ],
@@ -265,8 +316,11 @@ class AuthSocialButtons extends StatelessWidget {
         Expanded(
           child: _SocialButton(
             label: 'Google',
-            icon: const FaIcon(FontAwesomeIcons.google,
-                size: 18, color: AppColors.title),
+            icon: const FaIcon(
+              FontAwesomeIcons.google,
+              size: 18,
+              color: AppColors.title,
+            ),
             loading: googleLoading,
             onPressed: googleLoading ? null : onGoogle,
           ),
@@ -275,8 +329,11 @@ class AuthSocialButtons extends StatelessWidget {
         Expanded(
           child: _SocialButton(
             label: 'LinkedIn',
-            icon: const FaIcon(FontAwesomeIcons.linkedin,
-                size: 18, color: _kLinkedIn),
+            icon: const FaIcon(
+              FontAwesomeIcons.linkedin,
+              size: 18,
+              color: _kLinkedIn,
+            ),
             loading: linkedInLoading,
             onPressed: linkedInLoading ? null : onLinkedIn,
           ),

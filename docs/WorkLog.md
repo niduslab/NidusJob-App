@@ -2,6 +2,22 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-16 (login screen: logo size + bottom gap)
+
+- Logo looked tiny: `assets/images/Nidusjob.png` is a 3750×3750 square with the wordmark in a thin middle strip, so at 48px tall only ~8px was logo. Added a tightly cropped `assets/images/nidusjob_wordmark.png` (1200×222, transparent). `AuthLogo` now uses it at height 36 (affects login, forgot password, OTP, reset password). Original PNG kept.
+- Login layout: `SingleChildScrollView` → `CustomScrollView` + `SliverFillRemaining(hasScrollBody: false)` with a `Spacer` before the "Hiring?" card, so the card sits at the bottom of the screen instead of being cut off below the fold with a blank gap above it. Still scrolls on short screens / with the keyboard. Top gaps reduced (padding 32→24, logo→heading 48→32).
+- `flutter analyze lib/src/features/auth` clean. Not yet checked on device.
+- Follow-up (user: pages too long, placeholders feel AI-made): shorter login + sign-up.
+  - Shared `auth_widgets.dart`: field padding 14→12, label gap 8→6, primary button 52→48, heading→subtitle 8→4; `AuthTextField.icon` optional; `AuthOrDivider(label:)`; new `AuthFooterLink` ("question + link" row). Also used by forgot password / OTP / reset, so those get a little tighter too.
+  - Copy: placeholders are now plain instructions ("Enter your email", "Enter your password", "Create a password", "Re-enter your password", "Mobile number") instead of `alex@example.com` / John / Doe. Login subtitle "Sign in to continue your job search."; sign-up subtitle "Sign up as a job seeker." (replaces the badge chip). "Log in" → "Sign in" everywhere.
+  - Login: big "Create an account" button → footer link "New to NidusJob? Create account"; Hiring card → one line "Hiring? Post jobs on nidusjob.com" at the bottom.
+  - Sign-up: Google / LinkedIn moved to the top ("Or sign up with email" below); name fields without icons; field gaps 16→12; phone labelled "(optional)" (it already was optional in code); referral field hidden behind "Have a referral code?"; smaller terms checkbox row; button "Create account"; footer "Already have an account? Sign in".
+  - Analyze clean, 136 tests pass. Uncommitted on `main`.
+- Follow-up (user: follow the web sign-up). Sign-up now matches web: **Full name** (one field, was first + last), **Email address**, **Phone number** (now required, as on web), Password, Confirm password, Terms & Conditions + Privacy Policy, all required. Web copy: "Create your job seeker account" / "Start building your profile and get matched with better opportunities.", hints "Enter your full name / email address / phone number", button "Sign up", then "Or sign up faster with" + Google / LinkedIn at the bottom, "Already have an account? Sign in". Kept sentence case (app style) instead of the web's Title Case.
+  - Login now follows the web login too: title "Welcome to NidusJob" (no subtitle), Email / Password fields without icons, **inline red errors** "Email is required" / "Password is required" under the fields (were a snackbar; cleared as you type), "Forgot password", "Sign in", "or continue with social" + Google / LinkedIn. Kept the app-only "New to NidusJob? Create account" link and the "Hiring?" line (the app has no other way to reach sign-up / employers). `AuthTextField` gained `errorText` + `onChanged`; `AuthHeading.subtitle` optional.
+  - Only difference kept on purpose: small optional "Have a referral code?" link. Web gets the code from the invite link (`?referral=`), the app has no deep link for that, so without the field app sign-ups can't be credited in Refer & Earn. Remove it if the business doesn't need that.
+  - Analyze clean, 136 tests pass.
+
 ## 2026-11-15 (Play closed test: testers)
 
 - Play Console, no code change. Production is locked until the closed-test rule is met (new personal account: 12+ testers opted in for 14 days in a row, then "Apply for production"). Dashboard showed 0 testers opted in.
