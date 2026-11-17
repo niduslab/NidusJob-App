@@ -385,65 +385,62 @@ class _SignupViewState extends ConsumerState<SignupView> {
   }
 
   Widget _buildPhoneField() {
-    return TextField(
+    return AuthTextField(
       controller: _phoneController,
       focusNode: _phoneFocusNode,
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.next,
-      style: AppText.body.copyWith(color: AppColors.title),
-      decoration: authInputDecoration(
-        hint: 'Enter your phone number',
-        prefix: InkWell(
-          onTap: () {
-            showCountryPicker(
-              context: context,
-              showPhoneCode: true,
-              countryListTheme: CountryListThemeData(
-                backgroundColor: AppColors.surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(AppRadius.lg),
-                ),
-                textStyle: AppText.body.copyWith(color: AppColors.title),
-                inputDecoration: authInputDecoration(
-                  hint: 'Search country',
-                  icon: Icons.search_rounded,
+      hint: 'Enter your phone number',
+      prefix: InkWell(
+        onTap: () {
+          showCountryPicker(
+            context: context,
+            showPhoneCode: true,
+            countryListTheme: CountryListThemeData(
+              backgroundColor: AppColors.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(AppRadius.lg),
+              ),
+              textStyle: AppText.body.copyWith(color: AppColors.title),
+              inputDecoration: authInputDecoration(
+                hint: 'Search country',
+                icon: Icons.search_rounded,
+              ),
+            ),
+            onSelect: (country) => setState(() => _selectedCountry = country),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s12,
+            AppSpacing.s12,
+            AppSpacing.s4,
+            AppSpacing.s12,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_selectedCountry.flagEmoji, style: AppText.title),
+              const SizedBox(width: AppSpacing.s4),
+              Text(
+                '+${_selectedCountry.phoneCode}',
+                style: AppText.label.copyWith(
+                  color: AppColors.title,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              onSelect: (country) => setState(() => _selectedCountry = country),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.s12,
-              AppSpacing.s12,
-              AppSpacing.s4,
-              AppSpacing.s12,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_selectedCountry.flagEmoji, style: AppText.title),
-                const SizedBox(width: AppSpacing.s4),
-                Text(
-                  '+${_selectedCountry.phoneCode}',
-                  style: AppText.label.copyWith(
-                    color: AppColors.title,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_drop_down_rounded,
-                  size: 20,
-                  color: AppColors.muted,
-                ),
-                Container(
-                  width: 1,
-                  height: 24,
-                  margin: const EdgeInsets.only(left: AppSpacing.s4),
-                  color: AppColors.border,
-                ),
-              ],
-            ),
+              const Icon(
+                Icons.arrow_drop_down_rounded,
+                size: 20,
+                color: AppColors.muted,
+              ),
+              Container(
+                width: 1,
+                height: 24,
+                margin: const EdgeInsets.only(left: AppSpacing.s4),
+                color: AppColors.border,
+              ),
+            ],
           ),
         ),
       ),
