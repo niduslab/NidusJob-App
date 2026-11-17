@@ -2,6 +2,11 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (Release 1.1.2 (6): portrait feature fix)
+
+- Play blocked review of 1.1.2 (5): "android.hardware.screen.portrait" required, limiting Phone/Tablet/Desktop/XR. Source: `flutter_sslcommerz` -> `com.sslwireless.sdk:card-scan:1.0.7` `io.card.payment.CardIOActivity` with `screenOrientation=portrait` (Play infers the feature).
+- Fix: AndroidManifest `<uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>`. versionCode 5 is used on Play, so pubspec -> `1.1.2+6`. Rebuilt AAB; merged manifest shows required=false; signed with upload key SHA-1 96:D3...:39:81.
+
 ## 2026-11-17 (Release 1.1.2 (5) build)
 
 - Play: 12 testers opted in on closed track; 14-day run in progress (earliest production apply ~2026-12-01 if the 12th joined today).
