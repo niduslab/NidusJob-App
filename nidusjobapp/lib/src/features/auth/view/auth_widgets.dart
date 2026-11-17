@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -129,18 +131,38 @@ InputDecoration authInputDecoration({
   );
 }
 
-/// Single-line auth field (email, name, password…).
-class AuthTextField extends StatelessWidget {
+final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
+
+/// True when [text] looks like an email address (for the live ✓ only; the
+/// server still decides).
+bool looksLikeEmail(String text) => _emailShape.hasMatch(text.trim());
+
+/// Single-line auth field (email, name, password…) that reacts to the user:
+///
+/// * idle: soft `sunken` fill, grey icon;
+/// * focused: white fill, teal border + a soft teal ring, teal icon
+///   (fades in over `AppMotion.fast`);
+/// * valid: a green ✓ at the end (email fields by default, or [isValid]);
+/// * error: red border, "⚠ message" under the field and a short shake when
+///   the error first appears (no shake with reduced motion).
+class AuthTextField extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String hint;
   final IconData? icon;
+
+  /// Leading widget instead of [icon] (the phone field's country picker).
+  final Widget? prefix;
   final bool obscureText;
   final TextInputType keyboardType;
   final TextInputAction textInputAction;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
   final Widget? suffix;
+
+  /// Shows the green ✓ while it returns true. Email fields use
+  /// [looksLikeEmail] when this is null; other fields show no ✓.
+  final bool Function(String text)? isValid;
 
   /// Red line under the field ("Email is required"); null = none.
   final String? errorText;
@@ -151,32 +173,240 @@ class AuthTextField extends StatelessWidget {
     this.focusNode,
     required this.hint,
     this.icon,
+    this.prefix,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
     this.textInputAction = TextInputAction.next,
     this.onSubmitted,
     this.onChanged,
     this.suffix,
+    this.isValid,
     this.errorText,
   });
 
   @override
+  State<AuthTextField> createState() => _AuthTextFieldState();
+}
+
+class _AuthTextFieldState extends State<AuthTextField>
+    with SingleTickerProviderStateMixin {
+  FocusNode? _ownFocus;
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+  bool _focused = false;
+  bool _valid = false;
+
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+
+  bool Function(String)? get _validator =>
+      widget.isValid ??
+      (widget.keyboardType == TextInputType.emailAddress
+          ? looksLikeEmail
+          : null);
+
+  bool _computeValid() => _validator?.call(widget.controller.text) ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+    widget.controller.addListener(_onText);
+    _focused = _focus.hasFocus;
+    _valid = _computeValid();
+  }
+
+  @override
+  void didUpdateWidget(AuthTextField old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _ownFocus)?.removeListener(_onFocus);
+      _focus.addListener(_onFocus);
+      _focused = _focus.hasFocus;
+    }
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_onText);
+      widget.controller.addListener(_onText);
+    }
+    _valid = _computeValid();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (old.errorText == null && widget.errorText != null && !reduceMotion) {
+      _shake.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocus);
+    widget.controller.removeListener(_onText);
+    _ownFocus?.dispose();
+    _shake.dispose();
+    super.dispose();
+  }
+
+  void _onFocus() {
+    if (_focused != _focus.hasFocus) setState(() => _focused = _focus.hasFocus);
+  }
+
+  void _onText() {
+    final valid = _computeValid();
+    if (valid != _valid) setState(() => _valid = valid);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onSubmitted: onSubmitted,
-      onChanged: onChanged,
-      style: AppText.body.copyWith(color: AppColors.title),
-      decoration: authInputDecoration(
-        hint: hint,
-        icon: icon,
-        suffix: suffix,
-        errorText: errorText,
+    final error = widget.errorText;
+    final hasError = error != null;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final duration = reduceMotion ? Duration.zero : AppMotion.fast;
+
+    final ring = hasError ? AppColors.error : AppColors.brand600;
+    final iconColor = hasError
+        ? AppColors.errorText
+        : _focused
+        ? AppColors.brand700
+        : AppColors.muted;
+
+    OutlineInputBorder outline(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    final suffix =
+        widget.suffix ??
+        (_valid && !hasError
+            ? const _PopIn(
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: AppColors.success,
+                  semanticLabel: 'Looks good',
+                ),
+              )
+            : null);
+
+    final field = AnimatedContainer(
+      duration: duration,
+      curve: AppMotion.enter,
+      decoration: BoxDecoration(
+        color: _focused ? AppColors.surface : AppColors.sunken,
+        borderRadius: AppRadius.mdAll,
+        boxShadow: [
+          BoxShadow(
+            color: ring.withValues(alpha: _focused ? 0.16 : 0),
+            spreadRadius: _focused ? 4 : 0,
+          ),
+        ],
       ),
+      child: TextField(
+        controller: widget.controller,
+        focusNode: _focus,
+        obscureText: widget.obscureText,
+        keyboardType: widget.keyboardType,
+        textInputAction: widget.textInputAction,
+        onSubmitted: widget.onSubmitted,
+        onChanged: widget.onChanged,
+        style: AppText.body.copyWith(color: AppColors.title),
+        cursorColor: AppColors.brand700,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          filled: false,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16,
+            vertical: 14,
+          ),
+          prefixIcon:
+              widget.prefix ??
+              (widget.icon == null
+                  ? null
+                  : TweenAnimationBuilder<Color?>(
+                      tween: ColorTween(end: iconColor),
+                      duration: duration,
+                      builder: (_, c, _) =>
+                          Icon(widget.icon, size: 20, color: c),
+                    )),
+          prefixIconConstraints: widget.prefix == null
+              ? null
+              : const BoxConstraints(minWidth: 0, minHeight: 0),
+          suffixIcon: suffix,
+          enabledBorder: outline(
+            hasError ? AppColors.error : AppColors.borderStrong,
+          ),
+          focusedBorder: outline(ring, 1.5),
+          border: outline(AppColors.borderStrong),
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedBuilder(
+          animation: _shake,
+          builder: (_, child) {
+            final t = _shake.value;
+            final dx = math.sin(t * math.pi * 6) * 6 * (1 - t);
+            return Transform.translate(offset: Offset(dx, 0), child: child);
+          },
+          child: field,
+        ),
+        AnimatedSize(
+          duration: duration,
+          curve: AppMotion.enter,
+          alignment: Alignment.topLeft,
+          child: hasError
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.error_outline_rounded,
+                          size: 14,
+                          color: AppColors.errorText,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          error,
+                          style: AppText.caption.copyWith(
+                            color: AppColors.errorText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+/// Scales + fades its child in once (the ✓ appearing).
+class _PopIn extends StatelessWidget {
+  final Widget child;
+  const _PopIn({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduceMotion) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.5, end: 1),
+      duration: AppMotion.base,
+      curve: Curves.easeOutBack,
+      builder: (_, v, child) => Opacity(
+        opacity: ((v - 0.5) * 2).clamp(0.0, 1.0),
+        child: Transform.scale(scale: v, child: child),
+      ),
+      child: child,
     );
   }
 }

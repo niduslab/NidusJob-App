@@ -2,6 +2,17 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (interactive auth fields)
+
+- Owner: login / sign-up fields felt plain. Agreed direction: subtle and interactive, no gradients / glass / floating labels. Same branch `fix/login_layout` (owner: no new branch).
+- `AuthTextField` (auth_widgets.dart) is now stateful and used by every auth screen (login, sign-up incl. the phone field, forgot, reset): idle = `sunken` fill + grey icon; focused = white fill, 1.5px `brand600` border + soft teal ring (alpha .16, spread 4) + teal icon, fading over `AppMotion.fast`; green check pops in when the value is valid (`looksLikeEmail` for email fields, or `isValid`); errors = red border, "(!) message" row under the field, short shake when the error appears. Reduced motion: no shake, no fades. New `prefix` param (phone country picker). Login fields gained mail / lock icons.
+- `PasswordRules` (sign-up, reset password): 4-part strength bar above the checklist, Weak / Fair / Good / Strong (red / amber / teal / green, always with the word), from the same 4 rules.
+- Checked with phone-size renders (idle, focused + valid, errors, sign-up strength). New `test/features/auth_fields_test.dart` (4 tests). Analyze clean, 140 tests pass.
+
+## 2026-11-17 (login: no logo, centred, no Hiring line)
+
+- User feedback on a phone screenshot: remove the logo on Login and the big empty gap above "Hiring?". Branch `fix/login_layout`, `login_view.dart` only: `AuthLogo` removed (heading is first; other auth screens keep it), `Spacer` removed so "Hiring? Post jobs on nidusjob.com" follows "New to NidusJob? Create account" directly, and (2nd round of feedback) the whole form is centred top-to-bottom (`SliverFillRemaining` + `MainAxisAlignment.center`, padding 24 all round) so the space above and below is equal; still scrolls with the keyboard. Checked with renders at 1080x2400 and 1080x1920. Then (3rd round, owner decision) the "Hiring? Post jobs on nidusjob.com" line was removed: the login is for job seekers only; `url_launcher` import dropped from the file. Analyze clean, 136 tests pass.
+
 ## 2026-11-16 (login screen: logo size + bottom gap)
 
 - Logo looked tiny: `assets/images/Nidusjob.png` is a 3750×3750 square with the wordmark in a thin middle strip, so at 48px tall only ~8px was logo. Added a tightly cropped `assets/images/nidusjob_wordmark.png` (1200×222, transparent). `AuthLogo` now uses it at height 36 (affects login, forgot password, OTP, reset password). Original PNG kept.

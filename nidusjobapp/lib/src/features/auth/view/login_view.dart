@@ -10,7 +10,6 @@ import 'package:nidusjob_mobile/src/features/auth/view/forgot_password_view.dart
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/otp_view.dart';
 import 'package:nidusjob_mobile/src/features/auth/view/signup_view.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class LoginView extends ConsumerStatefulWidget {
   const LoginView({super.key});
@@ -182,24 +181,19 @@ class _LoginViewState extends ConsumerState<LoginView> {
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
         child: SafeArea(
-          // Fills the screen when it fits (employer line pinned to the
-          // bottom, no dead gap) and scrolls on short screens / keyboard.
+          // One block from the heading to "Create account", centred
+          // top-to-bottom (same space above and below); scrolls on short
+          // screens / with the keyboard.
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.s24,
-                  AppSpacing.s16,
-                  AppSpacing.s24,
-                  AppSpacing.s8,
-                ),
+                padding: const EdgeInsets.all(AppSpacing.s24),
                 sliver: SliverFillRemaining(
                   hasScrollBody: false,
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AuthLogo(height: 32),
-                      const SizedBox(height: AppSpacing.s24),
                       const AuthHeading(title: 'Welcome to NidusJob'),
                       const SizedBox(height: AppSpacing.s24),
 
@@ -208,6 +202,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         controller: _emailController,
                         focusNode: _emailFocusNode,
                         hint: 'Enter your email',
+                        icon: Icons.email_outlined,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
                         errorText: _emailError,
@@ -224,6 +219,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         controller: _passwordController,
                         focusNode: _passwordFocusNode,
                         hint: 'Enter your password',
+                        icon: Icons.lock_outline_rounded,
                         obscureText: !_isPasswordVisible,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _login(),
@@ -276,20 +272,6 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         question: 'New to NidusJob?',
                         action: 'Create account',
                         onTap: () => context.push(SignupView.routePath),
-                      ),
-
-                      // Pushes the employer line to the bottom when the
-                      // screen is taller than the form.
-                      const Spacer(),
-                      const SizedBox(height: AppSpacing.s16),
-
-                      // Employers sign up on the web.
-                      AuthFooterLink(
-                        question: 'Hiring?',
-                        action: 'Post jobs on nidusjob.com',
-                        onTap: () => launchUrl(
-                          Uri.parse('https://nidusjob.com/employer-signup'),
-                        ),
                       ),
                     ],
                   ),
