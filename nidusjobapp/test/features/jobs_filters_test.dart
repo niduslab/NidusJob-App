@@ -99,7 +99,7 @@ void main() {
   });
 
   test('labels for filter values', () {
-    expect(labelFor(kJobTypeOptions, 'full_time'), 'Full time');
+    expect(labelFor(kJobTypeOptions, 'full_time'), 'Full Time');
     expect(labelFor(kCategoryOptions, 'it_software'), 'IT & Software');
     expect(labelFor(kCategoryOptions, 'data-science'), 'Data Science');
   });
@@ -182,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.bySemanticsLabel('Remove filter Dhaka'), findsOneWidget);
-    expect(find.bySemanticsLabel('Remove filter Full time'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove filter Full Time'), findsOneWidget);
     expect(find.text('Clear all'), findsOneWidget);
     expect(find.textContaining('your filters'), findsOneWidget);
 
@@ -198,50 +198,84 @@ void main() {
   });
 
   testWidgets(
-      'filter sheet on a small phone: above the tab bar, scrolls, no overflow',
-      (tester) async {
-    tester.view.physicalSize = const Size(720, 1440); // 360 x 720
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    final api = _FakeApi();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        dioProvider.overrideWithValue(Dio()..httpClientAdapter = api),
-      ],
-      child: MaterialApp(
-        theme: buildAppTheme(),
-        // Like the app shell: the tab's own navigator above a bottom bar.
-        home: Scaffold(
-          extendBody: true,
-          bottomNavigationBar: const ColoredBox(
-            color: Colors.black,
-            child: SizedBox(height: 90, width: double.infinity),
-          ),
-          body: Navigator(
-            onGenerateRoute: (_) => MaterialPageRoute(
-              builder: (ctx) => Center(
-                child: TextButton(
-                  onPressed: () => showJobsFilterSheet(ctx,
-                      current: SearchFilters.empty),
-                  child: const Text('open'),
+    'filter sheet on a small phone: above the tab bar, scrolls, no overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 1440); // 360 x 720
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final api = _FakeApi();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dioProvider.overrideWithValue(Dio()..httpClientAdapter = api),
+          ],
+          child: MaterialApp(
+            theme: buildAppTheme(),
+            // Like the app shell: the tab's own navigator above a bottom bar.
+            home: Scaffold(
+              extendBody: true,
+              bottomNavigationBar: const ColoredBox(
+                color: Colors.black,
+                child: SizedBox(height: 90, width: double.infinity),
+              ),
+              body: Navigator(
+                onGenerateRoute: (_) => MaterialPageRoute(
+                  builder: (ctx) => Center(
+                    child: TextButton(
+                      onPressed: () => showJobsFilterSheet(
+                        ctx,
+                        current: SearchFilters.empty,
+                      ),
+                      child: const Text('open'),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
-    // The sheet's button is not hidden under the tab bar.
-    expect(find.text('Show all jobs').hitTestable(), findsOneWidget);
+      // The sheet's button is not hidden under the tab bar.
+      expect(find.text('Show all jobs').hitTestable(), findsOneWidget);
 
-    // The last option is reachable by scrolling.
-    await tester.scrollUntilVisible(find.text('Not Required'), 200,
-        scrollable: find.byType(Scrollable).last);
-    expect(find.text('Not Required').hitTestable(), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      // Web-style groups: closed until tapped; one open at a time.
+      expect(find.text('Not Required'), findsNothing);
+      await tester.tap(find.text('Education'));
+      await tester.pumpAndSettle();
+      // The last option is reachable by scrolling, no overflow.
+      await tester.scrollUntilVisible(
+        find.text('Not Required'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Not Required').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Choosing closes the group; the group shows the choice and the badge.
+      await tester.tap(find.text('Not Required'));
+      await tester.pumpAndSettle();
+      expect(find.text('Diploma'), findsNothing);
+      expect(find.bySemanticsLabel('Education, Not Required'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Show jobs'), findsOneWidget);
+
+      // Opening another group closes nothing else wrongly; choosing the same
+      // option again clears it.
+      await tester.tap(find.text('Education'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Not Required').last,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Not Required').last);
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsNothing);
+      expect(find.text('Show all jobs'), findsOneWidget);
+    },
+  );
 }
