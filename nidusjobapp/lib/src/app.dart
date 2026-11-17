@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
+import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_launcher.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
 // ignore: unused_import
@@ -33,6 +35,9 @@ const _noFabPaths = <String>{
   '/support', // has its own "New Ticket" FAB
   '/verification', // submit button sits at the bottom
 };
+
+/// The 4 main shell tabs (their messages button sits beside the nav bar).
+const _shellTabPaths = <String>{'/', '/jobs/all', '/companies', '/settings'};
 
 class Applications extends ConsumerStatefulWidget {
   const Applications({super.key});
@@ -79,8 +84,10 @@ class _ApplicationsState extends ConsumerState<Applications> {
           !prev.isLoading) {
         final newest = next.items.first;
         if (!newest.isRead) {
-          _showNotificationToast(newest.notificationTypeDisplay,
-              newest.data.message);
+          _showNotificationToast(
+            newest.notificationTypeDisplay,
+            newest.data.message,
+          );
         }
       }
     });
@@ -90,9 +97,7 @@ class _ApplicationsState extends ConsumerState<Applications> {
       debugShowCheckedModeBanner: false,
       title: 'NidusJob',
       routerConfig: router,
-      localizationsDelegates: const [
-        quill.FlutterQuillLocalizations.delegate,
-      ],
+      localizationsDelegates: const [quill.FlutterQuillLocalizations.delegate],
       // Design-system theme: tokens, bundled Satoshi + Inter (no runtime
       // font download). See lib/src/const/app_theme.dart.
       theme: buildAppTheme(),
@@ -105,16 +110,36 @@ class _ApplicationsState extends ConsumerState<Applications> {
           builder: (context, ref, _) {
             final isLoggedIn = ref.watch(isLoggedInForChatProvider);
             final currentPath = ref.watch(currentRoutePathProvider);
-            final t =
-                (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
+            final t = (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
             final hMargin = 40.0 * t;
             // Ticket detail (/support/:id) and invitation detail
             // (/interviews/:token) have an action bar at the bottom.
-            final showFab = isLoggedIn &&
+            final showFab =
+                isLoggedIn &&
                 !_noFabPaths.contains(currentPath) &&
                 !currentPath.startsWith('/support/') &&
                 !currentPath.startsWith('/interviews/') &&
                 !currentPath.startsWith('/offer/');
+            // Nijo floats above the messages button: on the shell tabs (whose
+            // messages button sits beside the nav bar) and on every page that
+            // shows the global one. Never inside Nijo itself.
+            final onTab = _shellTabPaths.contains(currentPath);
+            final showNijo =
+                isLoggedIn &&
+                (onTab || showFab) &&
+                !currentPath.startsWith('/assistant');
+            // Tabs: SafeArea + nav bar (6 below, 64 tall). Pages: the
+            // messages button (24 below, 56 tall). Then a 12px gap.
+            final nijoBottom = onTab
+                ? MediaQuery.viewPaddingOf(context).bottom + 6 + 64 + 12
+                : 24.0 + 56 + 12;
+            // Same right edge as the messages button under it (the nav bar
+            // uses 12 / 16 side margins, pages use hMargin).
+            final nijoRight = onTab
+                ? (MediaQuery.sizeOf(context).width < 400
+                      ? AppSpacing.s12
+                      : AppSpacing.s16)
+                : hMargin;
             return Stack(
               children: [
                 child!,
@@ -123,6 +148,12 @@ class _ApplicationsState extends ConsumerState<Applications> {
                     bottom: 24,
                     right: hMargin,
                     child: const FloatingChatButton(),
+                  ),
+                if (showNijo)
+                  Positioned(
+                    bottom: nijoBottom,
+                    right: nijoRight,
+                    child: const NijoLauncher(),
                   ),
               ],
             );
