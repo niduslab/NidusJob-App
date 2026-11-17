@@ -2,6 +2,12 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (Release 1.1.2 (5) build)
+
+- Play: 12 testers opted in on closed track; 14-day run in progress (earliest production apply ~2026-12-01 if the 12th joined today).
+- Branch `release/1.1.2` from main (after PR #33 merge): pubspec `1.1.1+4` -> `1.1.2+5`. Includes login layout + interactive fields, Nijo launcher, Jobs filters, web filter sheet, Hero search bar/tags/icon, Home hero.
+- `flutter build appbundle --release` -> `build/app/outputs/bundle/release/app-release.aab` (84.3 MB), signed with upload key SHA-1 96:D3:...:39:81 (matches Play).
+
 ## 2026-11-17 (Home hero like the web hero)
 
 - Owner compared web nidusjob.com hero with the app Home: colours and pattern did not match (grey wash, teal circle + spinning orbit, floating job chips that repeated the tags, "Let AI / Handle / it." breaking badly, search bar on a separate white sheet). Same branch `feature/web_filter_sheet`.
