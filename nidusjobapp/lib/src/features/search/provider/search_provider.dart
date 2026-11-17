@@ -33,6 +33,23 @@ class SearchFilters {
     return n;
   }
 
+  /// Any filter set, location included.
+  bool get hasAny => activeCount > 0 || locationQuery.trim().isNotEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SearchFilters &&
+      other.locationQuery == locationQuery &&
+      other.jobType == jobType &&
+      other.experienceLevel == experienceLevel &&
+      other.education == education &&
+      other.jobCategory == jobCategory &&
+      other.payRange == payRange;
+
+  @override
+  int get hashCode => Object.hash(locationQuery, jobType, experienceLevel,
+      education, jobCategory, payRange);
+
   SearchFilters copyWith({
     String? locationQuery,
     String? jobType,

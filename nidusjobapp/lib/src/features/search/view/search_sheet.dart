@@ -7,6 +7,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
+import 'package:nidusjob_mobile/src/features/search/model/job_filter_options.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
@@ -34,73 +35,26 @@ const _kAutocompletePool = [
 
 // ── Filter label → API value maps ─────────────────────────────────────────────
 
-const _kJobTypeMap = {
-  'Full time': 'full_time',
-  'Part time': 'part_time',
-  'Internship': 'internship',
-  'Freelance': 'freelance',
-  'Temporary': 'temporary',
-};
+const _kJobTypeMap = kJobTypeOptions;
 
-const _kExperienceMap = {
-  '0-1 yr': '0_1_years',
-  '1-2 yrs': '1_2_years',
-  '2-4 yrs': '2_4_years',
-  '4-5 yrs': '4_5_years',
-  '6-7 yrs': '6_7_years',
-  '8-9 yrs': '8_9_years',
-};
+const _kExperienceMap = kExperienceOptions;
 
-const _kEducationMap = {
-  'High School': 'high_school',
-  'Diploma': 'diploma',
-  'Associate Degree': 'associate',
-  'Bachelor Degree': 'bachelor',
-  'Master Degree': 'master',
-  'PhD': 'phd',
-  'Certificate': 'certificate',
-  'Professional Certification': 'professional',
-  'Not Required': 'none',
-};
+const _kEducationMap = kEducationOptions;
 
 /// Fallback only — the sheet loads the live list from `GET /jobs/categories/`
 /// (sorted by open jobs) and uses this if that call fails.
-const _kCategoryMap = {
-  'Sales': 'sales',
-  'Marketing': 'marketing',
-  'Human Resources': 'human_resources',
-  'Management': 'management',
-  'Development': 'development',
-  'AI': 'ai',
-  'AI Engineer': 'ai-engineer',
-  'Business': 'business',
-  'Customer Service': 'customer_service',
-  'Design': 'design',
-  'HR & Recruiting': 'hr-recruiting',
-  'IT & Software': 'it_software',
-  'Law & Firm': 'law-firm',
-  'Security': 'security',
-};
+const _kCategoryMap = kCategoryOptions;
 
 /// Live categories (label → slug), loaded once per app run.
 Map<String, String>? _cachedCategories;
 
 /// Same as web: "Customer_Service" → "Customer Service".
-String _categoryLabel(String name) => name
-    .trim()
-    .replaceAll(RegExp(r'[_-]'), ' ')
-    .replaceAllMapped(RegExp(r'\b\w'), (m) => m[0]!.toUpperCase());
+String _categoryLabel(String name) => labelFromSlug(name);
 
 /// How many categories show before "+N more".
 const _kCollapsedCategories = 12;
 
-const _kPayRangeMap = {
-  '0 – 10,000': '0_10000',
-  '10,000 – 30,000': '10000_30000',
-  '30,000 – 80,000': '30000_80000',
-  '80,000 – 150,000': '80000_150000',
-  '150,000 – 500,000': '150000_500000',
-};
+const _kPayRangeMap = kPayRangeOptions;
 
 // In-memory recents (resets on app restart)
 final List<String> _recents = [];

@@ -34,6 +34,7 @@ void invalidateAllUserProviders(Ref ref) {
   // Jobs
   ref.invalidate(recommendedJobsProvider);
   ref.invalidate(allJobsProvider);
+  ref.invalidate(jobsFiltersProvider);
   ref.invalidate(externalJobsProvider);
   ref.invalidate(savedJobsProvider);
   ref.invalidate(applicationsProvider);

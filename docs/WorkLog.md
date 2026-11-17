@@ -2,6 +2,16 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (Jobs tab filters)
+
+- Owner: filters only on Home, none on the Jobs tab. Web `/jobs` has keyword + location + job type / experience / education / salary / category with removable chips, all via `POST /ai/search/jobs/` (empty keyword allowed). Branch `feature/jobs_filters` (from main after PR #31; `feature/nijo_launcher` is separate, pushed, not merged yet).
+- `search/model/job_filter_options.dart`: the option maps (label -> API value) moved out of `search_sheet.dart` so Home search and the Jobs tab offer the same choices; `labelFor` / `labelFromSlug`.
+- `all_jobs_provider.dart`: `jobsFiltersProvider`; no filters = `GET /jobs/posts/` as before, any filter = `/ai/search/jobs/` (search API has no work-mode field, so "Remote only" adds "remote" to the keyword); `applyFilters()`. Reset on logout (`auth_cleanup`). `SearchFilters` gained `hasAny` + value equality.
+- Jobs tab: "Filters" pill (count) first in a scrollable row with All jobs / Remote only; removable chips "Dhaka x  Full time x  Clear all"; "N jobs match your filters"; empty state "No jobs match these filters" + Clear filters. New `jobs_filter_sheet.dart`: location, category (live list, first 12 + Show all), job type, experience, salary, education; one choice per group, tap again to clear; Clear all / Show jobs.
+- `JobModel.fromSearch` now keeps city/country, work mode, contract type, salary, category, deadline, positions and the full description (was empty location and always "Full-time") - Home search results benefit too.
+- Checked with renders (Jobs tab with 3 filters, filter sheet). New `test/features/jobs_filters_test.dart` (7 tests). Analyze clean, 147 tests pass (3 runs).
+- Phone test (owner screenshot): the sheet opened inside the Jobs tab navigator, so the tab bar covered its bottom, and the body overflowed by 47px (max height was 78% of the whole screen, not of the space the sheet gets). Fix: `useRootNavigator: true` + body height from a LayoutBuilder (92% of the real space minus handle / padding / bottom inset). Regression test: 360x720 phone, nested navigator over an opaque bar with `extendBody` -> button hit-testable, last option reachable by scrolling, no overflow (fails without the fix). 148 tests pass.
+
 ## 2026-11-17 (interactive auth fields)
 
 - Owner: login / sign-up fields felt plain. Agreed direction: subtle and interactive, no gradients / glass / floating labels. Same branch `fix/login_layout` (owner: no new branch).

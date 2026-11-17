@@ -316,9 +316,31 @@ class JobModel {
             .toList() ??
         [];
 
-    final rawInstructions = json['special_instructions'] as String?;
-    final description =
-        rawInstructions != null ? _stripHtml(rawInstructions) : '';
+    // Prefer the full description; older responses only had the
+    // special instructions.
+    final rawDesc = (json['job_description'] as String?)?.trim().isNotEmpty ==
+            true
+        ? json['job_description'] as String
+        : json['special_instructions'] as String?;
+    final description = rawDesc != null ? _stripHtml(rawDesc) : '';
+
+    // Same fields as GET /jobs/posts/ (web SearchJob): city / country,
+    // `location` = work mode, contract type, salary.
+    final city = json['city'] as String? ?? '';
+    final country = json['country'] as String? ?? '';
+    final displayLocation =
+        [city, country].where((s) => s.isNotEmpty).join(', ');
+    final rawWorkType = json['location'] as String? ?? '';
+    final contractType = (json['contract_type'] as String?) ??
+        (json['job_type'] as String?) ??
+        '';
+    final salaryMinRaw =
+        double.tryParse(json['salary_min']?.toString() ?? '0') ?? 0;
+    final salaryMaxRaw =
+        double.tryParse(json['salary_max']?.toString() ?? '0') ?? 0;
+    final salaryMin = salaryMinRaw > 0 ? salaryMinRaw.round() : null;
+    final salaryMax = salaryMaxRaw > 0 ? salaryMaxRaw.round() : null;
+    final rawDeadline = json['application_deadline'] as String?;
 
     final postedDate =
         DateTime.tryParse(json['posted_date'] as String? ?? '') ??
@@ -334,12 +356,23 @@ class JobModel {
       title: json['job_title'] as String? ?? '',
       company: json['company_name'] as String? ?? '',
       companyLogoUrl: logoUrl,
-      location: '',
-      jobType: 'Full-time',
+      location: displayLocation,
+      workType: rawWorkType.isEmpty ? null : _mapWorkType(rawWorkType),
+      jobType: _mapContractType(contractType),
       description: description,
+      rawDescription: rawDesc,
       skills: skills,
       educationFields: educationFields,
+      categoryName: json['category_name'] as String?,
       postedAt: postedDate,
+      numberOfPositions: json['number_of_positions'] as int?,
+      applicationDeadline:
+          rawDeadline != null ? DateTime.tryParse(rawDeadline) : null,
+      salaryMin: salaryMin,
+      salaryMax: salaryMax,
+      salaryCurrency: salaryMin != null || salaryMax != null
+          ? (json['salary_currency'] as String?)
+          : null,
       badgeText: badgeText,
       isSaved: json['is_saved'] as bool? ?? false,
       isApplied: json['is_applied'] as bool? ?? false,
