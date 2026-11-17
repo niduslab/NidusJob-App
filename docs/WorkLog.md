@@ -2,6 +2,13 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (Nijo on every page)
+
+- Owner: Nijo only showed on Home; wanted it on every page. Asked where (messages button already floats bottom-right) → owner chose "above the messages button". Same branch `fix/login_layout`.
+- New `features/assistant/view/nijo_launcher.dart` (web `AssistantLauncher`): 56px animated `NijoAvatar` with float shadow; red count badge when Autopilot jobs wait for answers (tap opens that chat, else `/assistant`); small mint moon circling while Autopilot is on (still with reduced motion); hidden when Nijo is disabled / not a job seeker or neither allowed nor upgradable (same rule as the Home card). Navigates via `routerProvider` (it lives above the Navigator).
+- `app.dart` overlay: shown on the 4 shell tabs (above the chat button beside the nav bar: safe area + 6 + 64 + 12; right 12/16 like the bar) and on every page that shows the global messages button (24 + 56 + 12, right `hMargin`); never on `/assistant*`, auth, messages, job detail, support, verification, interview / offer detail.
+- `test/features/nijo_launcher_test.dart` (3 tests). Analyze clean, 143 tests pass. Not yet seen on a phone.
+
 ## 2026-11-17 (interactive auth fields)
 
 - Owner: login / sign-up fields felt plain. Agreed direction: subtle and interactive, no gradients / glass / floating labels. Same branch `fix/login_layout` (owner: no new branch).
