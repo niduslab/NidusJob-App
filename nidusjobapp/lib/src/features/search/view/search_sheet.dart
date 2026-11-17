@@ -10,6 +10,7 @@ import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart
 import 'package:nidusjob_mobile/src/features/search/model/job_filter_options.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/repository/search_repository.dart';
+import 'package:nidusjob_mobile/src/features/search/view/job_filter_panel.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_results_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
@@ -33,13 +34,7 @@ const _kAutocompletePool = [
   'Cybersecurity Analyst', 'Graphic Designer', 'Motion Designer',
 ];
 
-// ── Filter label → API value maps ─────────────────────────────────────────────
-
-const _kJobTypeMap = kJobTypeOptions;
-
-const _kExperienceMap = kExperienceOptions;
-
-const _kEducationMap = kEducationOptions;
+// ── Categories ───────────────────────────────────────────────────────────────
 
 /// Fallback only — the sheet loads the live list from `GET /jobs/categories/`
 /// (sorted by open jobs) and uses this if that call fails.
@@ -51,16 +46,43 @@ Map<String, String>? _cachedCategories;
 /// Same as web: "Customer_Service" → "Customer Service".
 String _categoryLabel(String name) => labelFromSlug(name);
 
-/// How many categories show before "+N more".
-const _kCollapsedCategories = 12;
-
-const _kPayRangeMap = kPayRangeOptions;
-
 // In-memory recents (resets on app restart)
 final List<String> _recents = [];
 
-// ── RotatingSearchBar ─────────────────────────────────────────────────────────
+// ── Home search bar (web Hero) ────────────────────────────────────────────────
 
+/// Job tags under the Home search bar (web Hero `jobTags`).
+const kHeroSearchTags = [
+  'AI Engineer',
+  'Product Designer',
+  'UI/UX Designer',
+  'Sales Executive',
+  'Web Developer',
+  'Designer',
+  'Project Manager',
+  'Marketing Intern',
+  'Python Developer',
+];
+
+/// Runs a job search for [term] (no filters) and opens the results, like
+/// tapping a web Hero tag.
+void searchJobsNow(BuildContext context, WidgetRef ref, String term) {
+  final q = term.trim();
+  if (q.isEmpty) return;
+  _recents.remove(q);
+  _recents.insert(0, q);
+  if (_recents.length > 8) _recents.removeLast();
+  ref
+      .read(searchProvider.notifier)
+      .search(query: q, filters: SearchFilters.empty);
+  context.push(SearchResultsView.routePath);
+}
+
+/// The Home search bar, as on the web Hero: a 2px green ↔ orange border
+/// that slowly moves, a sparkle-search icon, a placeholder typed letter by
+/// letter with a blinking cursor, and a dark "Search" button inside. Tapping
+/// anywhere opens the search sheet. With reduced motion the border and the
+/// placeholder stand still.
 class RotatingSearchBar extends StatefulWidget {
   final VoidCallback onTap;
   const RotatingSearchBar({super.key, required this.onTap});
@@ -69,69 +91,356 @@ class RotatingSearchBar extends StatefulWidget {
   State<RotatingSearchBar> createState() => _RotatingSearchBarState();
 }
 
-class _RotatingSearchBarState extends State<RotatingSearchBar> {
+class _RotatingSearchBarState extends State<RotatingSearchBar>
+    with TickerProviderStateMixin {
+  // Web Hero, phone texts (`heroSearchPlaceholderTitlesMobile`) + one more.
   static const _placeholders = [
-    'Find jobs by title, skill, or company…',
-    'Find your dream job',
-    'Onsite, hybrid or remote — anywhere',
-    'Discover roles that match you',
-    'AI handles the hunt — just type',
+    'Find anything…',
+    'Find jobs by title…',
+    'Find any jobs…',
+    'Find remote or onsite roles…',
   ];
 
-  int _index = 0;
-  Timer? _timer;
+  late final AnimationController _glow = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
+  late final AnimationController _blink = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
+  Timer? _typer;
+  int _phrase = 0;
+  int _chars = 0;
+  bool _deleting = false;
+  bool _reduced = false;
+  bool _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 4500), (_) {
-      if (mounted) setState(() => _index = (_index + 1) % _placeholders.length);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  // Hot reload keeps this State without calling didChangeDependencies, so
+  // the placeholder never started typing after a reload.
+  @override
+  void reassemble() {
+    super.reassemble();
+    _started = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sync();
     });
+  }
+
+  /// Starts (or switches) the motion to match the reduced-motion setting.
+  void _sync() {
+    final reduced = AppMotion.reduced(context);
+    if (_started && reduced == _reduced) return;
+    _started = true;
+    _reduced = reduced;
+    _typer?.cancel();
+    if (reduced) {
+      // No movement: the border stands still and whole phrases swap every
+      // 3 s (no typing, no cursor).
+      _glow.stop();
+      _blink.stop();
+      _deleting = false;
+      _chars = _placeholders[_phrase].length;
+      _typer = Timer.periodic(const Duration(seconds: 3), (_) {
+        if (!mounted) return;
+        setState(() {
+          _phrase = (_phrase + 1) % _placeholders.length;
+          _chars = _placeholders[_phrase].length;
+        });
+      });
+      if (mounted) setState(() {});
+    } else {
+      _glow.repeat();
+      _blink.repeat();
+      _tick();
+    }
+  }
+
+  void _tick() {
+    _typer?.cancel();
+    final text = _placeholders[_phrase];
+    Duration next;
+    if (!_deleting && _chars < text.length) {
+      _chars++;
+      next = const Duration(milliseconds: 70);
+    } else if (!_deleting) {
+      _deleting = true;
+      next = const Duration(milliseconds: 1100); // web pause after typing
+    } else if (_chars > 0) {
+      _chars--;
+      next = const Duration(milliseconds: 35);
+    } else {
+      _deleting = false;
+      _phrase = (_phrase + 1) % _placeholders.length;
+      next = const Duration(milliseconds: 300);
+    }
+    if (mounted) setState(() {});
+    _typer = Timer(next, _tick);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _typer?.cancel();
+    _glow.dispose();
+    _blink.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadius.mdAll,
-          border: Border.all(color: AppColors.borderStrong),
-          boxShadow: AppShadows.card,
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 500),
-                transitionBuilder: (child, anim) => SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.6),
-                    end: Offset.zero,
-                  ).animate(anim),
-                  child: FadeTransition(opacity: anim, child: child),
-                ),
-                child: Text(
-                  _placeholders[_index],
-                  key: ValueKey(_index),
-                  style: AppText.body.copyWith(color: AppColors.muted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+    final typed = _placeholders[_phrase].substring(0, _chars);
+    return Semantics(
+      button: true,
+      label: 'Search jobs',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedBuilder(
+          animation: _glow,
+          builder: (_, child) => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.mdAll,
+              boxShadow: AppShadows.card,
+              gradient: LinearGradient(
+                colors: const [AppColors.aiGlowGreen, AppColors.aiGlowOrange],
+                tileMode: TileMode.mirror,
+                transform: _SlideGradient(_glow.value),
               ),
             ),
-            const Icon(Icons.tune_rounded, color: AppColors.brand950, size: 20),
-          ],
+            child: child,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s12, 6, 6, 6),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+              ),
+              child: Row(
+                children: [
+                  const _SparkleSearchIcon(),
+                  const SizedBox(width: AppSpacing.s12),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            typed,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            softWrap: false,
+                            style: AppText.body.copyWith(
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                        // Blinking cursor after the typed text.
+                        FadeTransition(
+                          opacity: _reduced
+                              ? const AlwaysStoppedAnimation(0)
+                              : _blink.drive(
+                                  TweenSequence([
+                                    TweenSequenceItem(
+                                        tween: ConstantTween(1.0), weight: 1),
+                                    TweenSequenceItem(
+                                        tween: ConstantTween(0.0), weight: 1),
+                                  ]),
+                                ),
+                          child: Container(
+                            width: 1.5,
+                            height: 18,
+                            margin: const EdgeInsets.only(left: 1),
+                            color: AppColors.title,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.s8),
+                  Material(
+                    color: AppColors.brand950,
+                    borderRadius: AppRadius.smAll,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onTap,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.s12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.auto_awesome_outlined,
+                                size: 16, color: AppColors.mint200),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Search',
+                              style: AppText.label.copyWith(
+                                color: AppColors.mint200,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slides the mirrored gradient one full period per turn (web
+/// `borderGradient`, background-position over 300%).
+class _SlideGradient extends GradientTransform {
+  final double t;
+  const _SlideGradient(this.t);
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) =>
+      Matrix4.translationValues(bounds.width * 2 * t, 0, 0);
+}
+
+/// The web Hero search icon: a magnifier with a sparkle, filled with a
+/// light-to-dark green gradient (same 20x20 SVG path as the web).
+class _SparkleSearchIcon extends StatelessWidget {
+  const _SparkleSearchIcon();
+
+  @override
+  Widget build(BuildContext context) => const CustomPaint(
+        size: Size(22, 22),
+        painter: _SparkleSearchPainter(),
+      );
+}
+
+class _SparkleSearchPainter extends CustomPainter {
+  const _SparkleSearchPainter();
+
+  // Web Hero SVG path, viewBox 0 0 20 20.
+  static final Path _icon = Path()
+    ..moveTo(9.16699, 1.66635)
+    ..cubicTo(9.38691, 1.66635, 9.60449, 1.67788, 9.81966, 1.69646)
+    ..cubicTo(9.53566, 2.1952, 9.33533, 2.74761, 9.23699, 3.33465)
+    ..cubicTo(9.21366, 3.33437, 9.19033, 3.33302, 9.16699, 3.33302)
+    ..cubicTo(5.94418, 3.33302, 3.33383, 5.94359, 3.33366, 9.1664)
+    ..cubicTo(3.33366, 12.3893, 5.94408, 14.9997, 9.16699, 14.9997)
+    ..cubicTo(10.7467, 14.9997, 12.1793, 14.3723, 13.2295, 13.3534)
+    ..lineTo(13.354, 13.2289)
+    ..cubicTo(14.3728, 12.1787, 15.0003, 10.7459, 15.0003, 9.1664)
+    ..cubicTo(15.0003, 9.14281, 14.9982, 9.11906, 14.9979, 9.09556)
+    ..cubicTo(15.5852, 8.99731, 16.1372, 8.7969, 16.6361, 8.5129)
+    ..cubicTo(16.6547, 8.72823, 16.667, 8.94623, 16.667, 9.1664)
+    ..cubicTo(16.667, 10.9362, 16.053, 12.5641, 15.0263, 13.8474)
+    ..lineTo(18.5949, 17.4159)
+    ..lineTo(17.4165, 18.5943)
+    ..lineTo(13.848, 15.0257)
+    ..cubicTo(12.5647, 16.0525, 10.937, 16.6664, 9.16699, 16.6664)
+    ..cubicTo(5.02699, 16.6664, 1.66699, 13.3064, 1.66699, 9.1664)
+    ..cubicTo(1.66717, 5.0265, 5.0271, 1.66635, 9.16699, 1.66635)
+    ..close()
+    ..moveTo(13.7747, 1.09913)
+    ..cubicTo(13.9219, 0.744306, 14.4122, 0.744296, 14.5592, 1.09913)
+    ..lineTo(14.77, 1.60857)
+    ..cubicTo(15.13, 2.47756, 15.8017, 3.1715, 16.6458, 3.54705)
+    ..lineTo(17.244, 3.81316)
+    ..cubicTo(17.5858, 3.96551, 17.5858, 4.46318, 17.244, 4.61557)
+    ..lineTo(16.6108, 4.89715)
+    ..cubicTo(15.7877, 5.26321, 15.1282, 5.93257, 14.7619, 6.77296)
+    ..lineTo(14.556, 7.24416)
+    ..cubicTo(14.4057, 7.58927, 13.9284, 7.58927, 13.778, 7.24416)
+    ..lineTo(13.5729, 6.77296)
+    ..cubicTo(13.2067, 5.93244, 12.5463, 5.26325, 11.7232, 4.89715)
+    ..lineTo(11.09, 4.61557)
+    ..cubicTo(10.7482, 4.46319, 10.7482, 3.9655, 11.09, 3.81316)
+    ..lineTo(11.6882, 3.54705)
+    ..cubicTo(12.5324, 3.1715, 13.2041, 2.47758, 13.564, 1.60857)
+    ..lineTo(13.7747, 1.09913)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 20, size.height / 20);
+    final paint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [AppColors.aiIconLight, AppColors.aiIconDark],
+      ).createShader(const Rect.fromLTRB(0, 0.833, 20, 18.594));
+    canvas.drawPath(_icon, paint);
+  }
+
+  @override
+  bool shouldRepaint(_SparkleSearchPainter oldDelegate) => false;
+}
+
+/// White round tag with a border (web Hero tags): the job tags on Home and
+/// the "Popular" searches in the sheet.
+class SearchTagChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const SearchTagChip({super.key, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: AppRadius.fullAll,
+        side: BorderSide(color: AppColors.borderStrong, width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: AppSpacing.s8),
+          child: Text(
+            label,
+            style: AppText.label.copyWith(
+              color: AppColors.title,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One scrolling row of [kHeroSearchTags] under the Home search bar; a tap
+/// searches right away.
+class HeroSearchTags extends ConsumerWidget {
+  const HeroSearchTags({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: kHeroSearchTags.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.s8),
+        itemBuilder: (_, i) => Center(
+          child: SearchTagChip(
+            label: kHeroSearchTags[i],
+            onTap: () => searchJobsNow(context, ref, kHeroSearchTags[i]),
+          ),
         ),
       ),
     );
@@ -190,25 +499,26 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   List<String> _apiHistory = [];
   List<String> _apiPopular = [];
 
-  // Filter display labels (converted to API values on submit)
-  String _jobType = '';
-  String _experience = '';
-  String _education = '';
-  String _category = '';
-  String _payRange = '';
+  // Chosen filters as API values (location comes from its own field).
+  SearchFilters _filters = SearchFilters.empty;
+
+  /// A category label from Home that isn't in the built-in list: matched
+  /// again once the live categories arrive.
+  String? _pendingCategory;
 
   // Category label → slug: live list once loaded, built-in list until then.
   Map<String, String> _categories = _cachedCategories ?? _kCategoryMap;
-  bool _showAllCategories = false;
 
-  int get _activeFilterCount {
-    int n = 0;
-    if (_jobType.isNotEmpty) n++;
-    if (_experience.isNotEmpty) n++;
-    if (_education.isNotEmpty) n++;
-    if (_category.isNotEmpty) n++;
-    if (_payRange.isNotEmpty) n++;
-    return n;
+  int get _activeFilterCount => _filters.activeCount;
+
+  void _preselectCategory(String label) {
+    final slug = _categories[label] ?? _kCategoryMap[label];
+    if (slug == null) {
+      _pendingCategory = label;
+      return;
+    }
+    _pendingCategory = null;
+    _filters = _filters.copyWith(jobCategory: slug);
   }
 
   @override
@@ -218,7 +528,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     _query = widget.prefill ?? '';
     _locationCtrl = TextEditingController();
     if (widget.preselectedCategory != null) {
-      _category = widget.preselectedCategory!;
+      _preselectCategory(widget.preselectedCategory!);
       _filtersOpen = true;
     }
 
@@ -258,18 +568,11 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     });
     if (live.isEmpty) return;
     _cachedCategories = live;
-    if (mounted) setState(() => _categories = live);
-  }
-
-  /// Top categories (most open jobs first) + the selected one, or all.
-  List<String> get _visibleCategories {
-    final all = _categories.keys.toList();
-    if (_showAllCategories || all.length <= _kCollapsedCategories + 2) {
-      return all;
-    }
-    final top = all.take(_kCollapsedCategories).toList();
-    if (_category.isNotEmpty && !top.contains(_category)) top.add(_category);
-    return top;
+    if (!mounted) return;
+    setState(() {
+      _categories = live;
+      if (_pendingCategory != null) _preselectCategory(_pendingCategory!);
+    });
   }
 
   Future<void> _loadApiData() async {
@@ -304,14 +607,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     _recents.insert(0, q);
     if (_recents.length > 8) _recents.removeLast();
 
-    final filters = SearchFilters(
-      locationQuery: _locationCtrl.text.trim(),
-      jobType: _kJobTypeMap[_jobType] ?? '',
-      experienceLevel: _kExperienceMap[_experience] ?? '',
-      education: _kEducationMap[_education] ?? '',
-      jobCategory: _categories[_category] ?? _kCategoryMap[_category] ?? '',
-      payRange: _kPayRangeMap[_payRange] ?? '',
-    );
+    final filters = _filters.copyWith(locationQuery: _locationCtrl.text.trim());
 
     ref.read(searchProvider.notifier).search(query: q, filters: filters);
     Navigator.pop(context);
@@ -325,13 +621,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
   }
 
   void _clearFilters() {
-    setState(() {
-      _jobType = '';
-      _experience = '';
-      _education = '';
-      _category = '';
-      _payRange = '';
-    });
+    setState(() => _filters = SearchFilters.empty);
   }
 
   @override
@@ -400,7 +690,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         textInputAction: TextInputAction.search,
                         onSubmitted: _submit,
                         style: AppText.body.copyWith(color: AppColors.title),
-                        decoration: _fieldDecoration(
+                        decoration: searchFieldDecoration(
                           hint: 'Job title, keyword, or company',
                           icon: Icons.search_rounded,
                           suffix: _query.isNotEmpty
@@ -423,7 +713,7 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                         controller: _locationCtrl,
                         textInputAction: TextInputAction.next,
                         style: AppText.body.copyWith(color: AppColors.title),
-                        decoration: _fieldDecoration(
+                        decoration: searchFieldDecoration(
                           hint: 'City, country, or "Remote"',
                           icon: Icons.location_on_outlined,
                         ),
@@ -457,31 +747,18 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
                                   children: [
-                                    if (_payRange.isNotEmpty)
-                                      _FilterPill(
-                                          label: _payRange,
-                                          onRemove: () =>
-                                              setState(() => _payRange = '')),
-                                    if (_jobType.isNotEmpty)
-                                      _FilterPill(
-                                          label: _jobType,
-                                          onRemove: () =>
-                                              setState(() => _jobType = '')),
-                                    if (_category.isNotEmpty)
-                                      _FilterPill(
-                                          label: _category,
-                                          onRemove: () =>
-                                              setState(() => _category = '')),
-                                    if (_experience.isNotEmpty)
-                                      _FilterPill(
-                                          label: _experience,
+                                    for (final (label, without)
+                                        in activeFilterChips(_filters,
+                                            categories: _categories))
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                            right: AppSpacing.s8),
+                                        child: ActiveFilterChip(
+                                          label: label,
                                           onRemove: () => setState(
-                                              () => _experience = '')),
-                                    if (_education.isNotEmpty)
-                                      _FilterPill(
-                                          label: _education,
-                                          onRemove: () => setState(
-                                              () => _education = '')),
+                                              () => _filters = without),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -545,50 +822,12 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
     );
   }
 
-  /// Sheet search field: `sunken` fill, `radius-md`, `brand600` ring on
-  /// focus.
-  InputDecoration _fieldDecoration({
-    required String hint,
-    required IconData icon,
-    Widget? suffix,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: AppText.body.copyWith(color: AppColors.subtle),
-      prefixIcon: Icon(icon, size: 20, color: AppColors.muted),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: AppColors.sunken,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-      border: const OutlineInputBorder(
-        borderRadius: AppRadius.mdAll,
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mdAll,
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: const OutlineInputBorder(
-        borderRadius: AppRadius.mdAll,
-        borderSide: BorderSide(color: AppColors.brand600, width: 1.5),
-      ),
-    );
-  }
-
+  /// The shared web-style filter groups (same widget as the Jobs tab).
   Widget _buildFilterPanel() {
-    return Container(
-      // Only a top gap: the scroll view already applies the side gutter
-      // (this used to add its own 24px, insetting the panel twice).
-      margin: const EdgeInsets.only(top: AppSpacing.s8),
-      padding: const EdgeInsets.all(AppSpacing.s16),
-      decoration: BoxDecoration(
-        color: AppColors.canvas,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: AppColors.border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s8),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_activeFilterCount > 0)
             Align(
@@ -598,91 +837,19 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 36),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
                 ),
-                child: const Text('Clear all'),
+                child: const Text('Reset Filters'),
               ),
             ),
-          _filterChips(
-            'Pay range (BDT)',
-            _kPayRangeMap.keys.toList(),
-            _payRange,
-            (v) => setState(() => _payRange = v),
-          ),
-          _filterChips(
-            'Category',
-            _visibleCategories,
-            _category,
-            (v) => setState(() => _category = v),
-            trailing: _categories.length > _kCollapsedCategories + 2
-                ? _moreChip(
-                    _showAllCategories
-                        ? 'Show less'
-                        : '+${_categories.length - _kCollapsedCategories} more',
-                    () => setState(
-                        () => _showAllCategories = !_showAllCategories),
-                  )
-                : null,
-          ),
-          _filterChips(
-            'Job type',
-            _kJobTypeMap.keys.toList(),
-            _jobType,
-            (v) => setState(() => _jobType = v),
-          ),
-          _filterChips(
-            'Experience',
-            _kExperienceMap.keys.toList(),
-            _experience,
-            (v) => setState(() => _experience = v),
-          ),
-          _filterChips(
-            'Education',
-            _kEducationMap.keys.toList(),
-            _education,
-            (v) => setState(() => _education = v),
-            last: true,
+          JobFilterPanel(
+            filters: _filters,
+            categories: _categories,
+            onChanged: (f) => setState(() => _filters = f),
           ),
         ],
       ),
-    );
-  }
-
-  /// "+28 more" / "Show less": an outlined chip with a `brand700` label.
-  Widget _moreChip(String label, VoidCallback onTap) {
-    return _OptionChip(
-      label: label,
-      selected: false,
-      onTap: onTap,
-      accent: true,
-    );
-  }
-
-  Widget _filterChips(String title, List<String> options, String selected,
-      void Function(String) onSelect,
-      {Widget? trailing, bool last = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title,
-            style: AppText.label
-                .copyWith(color: AppColors.title, fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSpacing.s8),
-        Wrap(
-          spacing: AppSpacing.s8,
-          runSpacing: AppSpacing.s8,
-          children: options.map<Widget>((opt) {
-            final sel = selected == opt;
-            return _OptionChip(
-              label: opt,
-              selected: sel,
-              onTap: () => onSelect(sel ? '' : opt),
-            );
-          }).followedBy([?trailing]).toList(),
-        ),
-        if (!last) const SizedBox(height: AppSpacing.s16),
-      ],
     );
   }
 
@@ -770,8 +937,8 @@ class _SearchSheetState extends ConsumerState<SearchSheet> {
           spacing: AppSpacing.s8,
           runSpacing: AppSpacing.s8,
           children: popularList
-              .map((term) => _PopularChip(
-                    term: term,
+              .map((term) => SearchTagChip(
+                    label: term,
                     onTap: () => _fillQuery(term),
                   ))
               .toList(),
@@ -793,57 +960,6 @@ class _Eyebrow extends StatelessWidget {
       Text(text.toUpperCase(), style: AppText.micro.copyWith(letterSpacing: 0.6));
 }
 
-/// Selectable filter option (design system: Chip / selected filter):
-/// selected = `brand50` + `brand600` border + `brand950` text; otherwise
-/// `surface` + `borderStrong` + `body`. [accent] = the "+N more" toggle.
-class _OptionChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool accent;
-
-  const _OptionChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.accent = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected
-        ? AppColors.brand950
-        : accent
-            ? AppColors.brand700
-            : AppColors.body;
-    return Material(
-      color: selected ? AppColors.brand50 : AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.smAll,
-        side: BorderSide(
-            color: selected ? AppColors.brand600 : AppColors.borderStrong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
-          child: Text(
-            label,
-            style: AppText.label.copyWith(
-              color: fg,
-              fontWeight:
-                  selected || accent ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Small 40×40 icon action inside a suggestion row.
 class _RowAction extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -908,31 +1024,6 @@ class _RecentRow extends StatelessWidget {
   }
 }
 
-/// Popular search: neutral chip (`sunken`, `body`).
-class _PopularChip extends StatelessWidget {
-  final String term;
-  final VoidCallback onTap;
-
-  const _PopularChip({required this.term, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.sunken,
-      borderRadius: AppRadius.smAll,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.s12, vertical: AppSpacing.s8),
-          child: Text(term, style: AppText.label),
-        ),
-      ),
-    );
-  }
-}
-
 class _AutocompleteRow extends StatelessWidget {
   final String term;
   final String query;
@@ -991,43 +1082,3 @@ class _AutocompleteRow extends StatelessWidget {
 }
 
 /// Active filter, removable: selected-chip colours + a close icon.
-class _FilterPill extends StatelessWidget {
-  final String label;
-  final VoidCallback onRemove;
-
-  const _FilterPill({required this.label, required this.onRemove});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.s8),
-      child: Material(
-        color: AppColors.brand50,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.fullAll,
-          side: BorderSide(color: AppColors.brand600),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onRemove,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s12, AppSpacing.s8, AppSpacing.s8, AppSpacing.s8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label,
-                    style: AppText.label.copyWith(
-                        color: AppColors.brand950,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(width: AppSpacing.s4),
-                const Icon(Icons.close_rounded,
-                    size: 16, color: AppColors.brand950),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

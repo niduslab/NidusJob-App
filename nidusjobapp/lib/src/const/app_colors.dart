@@ -81,6 +81,20 @@ class AppColors {
   /// Shapes inside a hero (the circle behind the orbit): teal at ~10%.
   static const Color heroWashDeep = Color(0xFFE6EFEE);
 
+  /// Home hero wash (web Home hero gradient): [heroMintEdge] at the sides,
+  /// [heroMintMid] between, [heroMintCenter] in the middle.
+  static const Color heroMintEdge = Color(0xFFD7F5E5);
+  static const Color heroMintMid = Color(0xFFEBF9F2);
+  static const Color heroMintCenter = Color(0xFFF5FDF8);
+
+  /// Thin wave lines and pulsing dots on the Home hero (web #B7EACF / #8EDBB0).
+  static const Color heroWave = Color(0xFFB7EACF);
+  static const Color heroDot = Color(0xFF8EDBB0);
+
+  /// "AI Handle It." in the Home hero headline only (web green.600). Not a
+  /// brand colour: buttons, links and tabs stay teal.
+  static const Color heroHeadline = Color(0xFF16A34A);
+
   /// Frosted bottom-bar fill, over a 20px blur.
   static const Color glass = Color(0xDBFFFFFF); // white @ 86%
 
@@ -111,4 +125,12 @@ class AppColors {
   static const Color boostedGold3 = Color(0xFFD2AC47);
   static const Color boostedGold4 = Color(0xFFEDC967);
   static const Color boostedText = Color(0xFF3E2A00);
+
+  // ── AI search glow (web Hero search border) ───────────────────────────────
+  // The moving green ↔ orange border of the Home search bar. Only there:
+  // nowhere else in the app, so it keeps meaning "AI search".
+  static const Color aiGlowGreen = Color(0xFF4EE19C);
+  static const Color aiGlowOrange = Color(0xFFF69335);
+  static const Color aiIconLight = Color(0xFF93FDA8);
+  static const Color aiIconDark = Color(0xFF139048);
 }

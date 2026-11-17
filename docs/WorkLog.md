@@ -2,6 +2,32 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-17 (Home hero like the web hero)
+
+- Owner compared web nidusjob.com hero with the app Home: colours and pattern did not match (grey wash, teal circle + spinning orbit, floating job chips that repeated the tags, "Let AI / Handle / it." breaking badly, search bar on a separate white sheet). Same branch `feature/web_filter_sheet`.
+- New `feed/view/home_hero_backdrop.dart` `HomeHeroBackdrop`: web hero gradient (#D7F5E5 -> #EBF9F2 -> #F5FDF8 -> #EBF9F2 -> #D7F5E5), 6+6 thin S-wave lines (bottom-left, top-right) that draw in and out over 6 s like web stroke-dashoffset, 5 pulsing mint dots, 48px fade into the page canvas. IgnorePointer + RepaintBoundary. Reduced motion: still.
+- `feed_view.dart`: removed SpinnerOrbit, its chips, AI node painter, teal circle, edge fades, `_categories` / `_categoryFilterMap` / `_orbitKey`. Hero now = greeting row, `_HeroHeadline` ("Job Hunting?" / "Let AI Handle It.", centred, 32, each line FittedBox so it never wraps), search bar, tags, all on the mint wash. Content follows on the canvas (no rounded white sheet).
+- Tokens: `heroMintEdge/Mid/Center`, `heroWave`, `heroDot`, `heroHeadline` (#16A34A, web green.600, only for "AI Handle It."; buttons/tabs stay teal). Old `heroWash` kept (onboarding, notifications use it).
+- Test `test/features/home_hero_test.dart` (moves, still with reduced motion, never takes taps). Render checked both modes. Analyze clean, 157 tests pass.
+
+## 2026-11-17 (Home search bar like the web Hero)
+
+- Owner: the web Hero search (nidusjob.com) has a moving gradient border, AI icon, typed placeholder, "Search" button and job tags; the app Home bar was plain. Same branch `feature/web_filter_sheet`.
+- `RotatingSearchBar` (search_sheet.dart) rebuilt from web `Hero.tsx`: 2px green -> orange border sliding over 6 s (`_SlideGradient`, mirrored), sparkle-search icon, placeholder typed 70 ms / pause 1.1 s / deleted 35 ms with a blinking cursor (web phone texts), dark "Search" button inside (mint text). Tap anywhere still opens the search sheet. Reduced motion: still border, full text, no cursor.
+- New `HeroSearchTags` under the bar on Home: the 9 web tags in one horizontal row (web wraps two rows; one row keeps Home short); tap = `searchJobsNow` (adds to recents, runs the search, opens results). Sheet "Popular" chips now use the same `SearchTagChip` (white, round, 1.5px border); `_PopularChip` removed.
+- Tokens `AppColors.aiGlowGreen` / `aiGlowOrange` (web #4EE19C / #F69335), used only by this bar so the look keeps meaning "AI search".
+- Render checked. Analyze clean, 151 tests pass.
+- Phone check: the placeholder did not type. Causes: the timer only started in didChangeDependencies (a hot reload keeps the old State and never calls it) and reduced motion showed one fixed phrase. Fix: `_sync()` also runs from `reassemble()`; with reduced motion whole phrases now swap every 3 s (no typing, no cursor, still border). `test/features/hero_search_test.dart` (typing advances, reduced swaps, taps). 154 tests pass.
+- Search icon now the exact web Hero SVG (magnifier + sparkle, #93FDA8 -> #139048 top-down gradient) drawn by `_SparkleSearchPainter` (no svg package). Tokens `AppColors.aiIconLight` / `aiIconDark`. Render checked; 154 tests pass.
+
+## 2026-11-17 (one filter design, web pattern)
+
+- Owner: Home search filters and Jobs tab filters looked different (Home: square option chips in a grey card, "+N more"; Jobs: round pills, outlined location field). Owner: follow the web job seeker pattern. Branch `feature/web_filter_sheet` (from main; the old `feature/jobs_filters` upstream to `origin/main` is unset - it had pushed straight to main).
+- Web `/jobs` (`JobSearchBar.tsx`): five filter buttons with a chevron - Job Type, Experience Level, Education, Pay Range, Job Categories - each opening a radio list; chosen = mint fill, green border, "1" badge; "Reset Filters"; location sits beside the keyword.
+- New shared `search/view/job_filter_panel.dart`: `JobFilterPanel` (those five groups in web order; tap opens a radio list, one group open at a time, choosing closes it, choosing again clears; chosen group shows its value + badge), `searchFieldDecoration`, `activeFilterChips` + `ActiveFilterChip` (web ActiveFilterChips). Labels now the web's ("Full Time", "0 - 1 Years", "0 to 10000"; categories unchanged).
+- Home `SearchSheet`: state is now one `SearchFilters` (API values) instead of five label strings; preselected category resolved to a slug (again when live categories arrive); filter area = "Reset Filters" + `JobFilterPanel`; active pills = `ActiveFilterChip`; private `_OptionChip` / `_FilterPill` / field decoration removed. Jobs sheet: location (same field) + `JobFilterPanel`, "Reset Filters", "Show jobs". Jobs tab chips use the shared chip.
+- Renders of both sheets side by side (same groups, badge, radio list, field). Tests updated (labels, groups closed until tapped, choose closes / re-choose clears). Analyze clean, 151 tests pass.
+
 ## 2026-11-17 (Jobs tab filters)
 
 - Owner: filters only on Home, none on the Jobs tab. Web `/jobs` has keyword + location + job type / experience / education / salary / category with removable chips, all via `POST /ai/search/jobs/` (empty keyword allowed). Branch `feature/jobs_filters` (from main after PR #31; `feature/nijo_launcher` is separate, pushed, not merged yet).

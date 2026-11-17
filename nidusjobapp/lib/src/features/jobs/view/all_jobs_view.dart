@@ -12,6 +12,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/jobs_filter_sheet.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/autopilot_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/model/job_filter_options.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
+import 'package:nidusjob_mobile/src/features/search/view/job_filter_panel.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 import 'package:nidusjob_mobile/src/utils/search_debounce.dart';
@@ -329,26 +330,7 @@ class _ActiveFilters extends ConsumerWidget {
         ? kCategoryOptions
         : {for (final c in live) c.name: c.slug};
 
-    final chips = <(String, SearchFilters)>[
-      if (f.locationQuery.trim().isNotEmpty)
-        (f.locationQuery.trim(), f.copyWith(locationQuery: '')),
-      if (f.jobCategory.isNotEmpty)
-        (labelFor(categories, f.jobCategory), f.copyWith(jobCategory: '')),
-      if (f.jobType.isNotEmpty)
-        (labelFor(kJobTypeOptions, f.jobType), f.copyWith(jobType: '')),
-      if (f.experienceLevel.isNotEmpty)
-        (
-          labelFor(kExperienceOptions, f.experienceLevel),
-          f.copyWith(experienceLevel: ''),
-        ),
-      if (f.payRange.isNotEmpty)
-        (
-          'BDT ${labelFor(kPayRangeOptions, f.payRange)}',
-          f.copyWith(payRange: ''),
-        ),
-      if (f.education.isNotEmpty)
-        (labelFor(kEducationOptions, f.education), f.copyWith(education: '')),
-    ];
+    final chips = activeFilterChips(f, categories: categories);
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -358,7 +340,7 @@ class _ActiveFilters extends ConsumerWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           for (final (label, without) in chips)
-            _RemovableChip(label: label, onRemove: () => onChanged(without)),
+            ActiveFilterChip(label: label, onRemove: () => onChanged(without)),
           TextButton(
             onPressed: () => onChanged(SearchFilters.empty),
             style: TextButton.styleFrom(
@@ -368,57 +350,6 @@ class _ActiveFilters extends ConsumerWidget {
             child: const Text('Clear all'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// "Full time x": `brand50` pill, `brand950` text; tap anywhere removes it.
-class _RemovableChip extends StatelessWidget {
-  final String label;
-  final VoidCallback onRemove;
-
-  const _RemovableChip({required this.label, required this.onRemove});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Remove filter $label',
-      excludeSemantics: true,
-      child: Material(
-        color: AppColors.brand50,
-        shape: const RoundedRectangleBorder(
-          borderRadius: AppRadius.fullAll,
-          side: BorderSide(color: AppColors.mint200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onRemove,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.s12, 6, AppSpacing.s8, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.caption.copyWith(
-                      color: AppColors.brand950,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.s4),
-                const Icon(Icons.close_rounded,
-                    size: 14, color: AppColors.brand950),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

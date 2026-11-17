@@ -20,6 +20,7 @@ import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.d
 import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/external_jobs/view/external_jobs_view.dart';
+import 'package:nidusjob_mobile/src/features/feed/view/home_hero_backdrop.dart';
 import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/search/view/search_sheet.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
@@ -53,33 +54,6 @@ class FeedView extends ConsumerStatefulWidget {
 
 class _FeedViewState extends ConsumerState<FeedView>
     with SingleTickerProviderStateMixin {
-  static const _categories = [
-    'AI Engineer', 'Product Designer', 'UI/UX Designer', 'Sales Executive',
-    'Web Developer', 'Designer', 'Project Manager', 'Marketing Intern',
-    'Python Developer', 'Data Scientist', 'DevOps Engineer', 'Mobile Developer',
-    'QA Engineer', 'Content Writer', 'Business Analyst',
-  ];
-
-  // Maps spinner role labels to the Category filter labels used in SearchSheet.
-  static const _categoryFilterMap = {
-    'AI Engineer':       'AI Engineer',
-    'Product Designer':  'Design',
-    'UI/UX Designer':    'Design',
-    'Sales Executive':   'Sales',
-    'Web Developer':     'Development',
-    'Designer':          'Design',
-    'Project Manager':   'Management',
-    'Marketing Intern':  'Marketing',
-    'Python Developer':  'Development',
-    'Data Scientist':    'AI',
-    'DevOps Engineer':   'IT & Software',
-    'Mobile Developer':  'Development',
-    'QA Engineer':       'IT & Software',
-    'Content Writer':    'Marketing',
-    'Business Analyst':  'Business',
-  };
-
-  final _orbitKey = GlobalKey<SpinnerOrbitState>();
   final _searchBarKey = GlobalKey();
   final _scrollCtrl = ScrollController();
   bool _stickyVisible = false;
@@ -170,9 +144,6 @@ class _FeedViewState extends ConsumerState<FeedView>
     final fullName = (profileData?.fullName ?? user?.name ?? '').trim();
     final initial = _initial(user, profileData);
     final topInset = MediaQuery.paddingOf(context).top;
-    final screenW = MediaQuery.sizeOf(context).width;
-    // Scale orbit so leftmost chip stays at ≥45% of screen width on any device.
-    final orbitSize = (screenW * 0.46 + 68).clamp(140.0, 250.0);
 
     // Light hero → dark status-bar icons.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -182,315 +153,208 @@ class _FeedViewState extends ConsumerState<FeedView>
       extendBody: true,
       body: Stack(
         children: [
-          NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n is ScrollUpdateNotification) {
-                _orbitKey.currentState?.resumeSpinFromOutside();
-              }
-              return false;
-            },
-            child: SingleChildScrollView(
-              controller: _scrollCtrl,
-              physics: const AlwaysScrollableScrollPhysics(),
-              child: Stack(
-                children: [
-                  // ── Hero background: teal-tinted neutral (brand hue, ~5%) ──
-                  Container(
-                    height: orbitSize + 160 + topInset,
-                    width: double.infinity,
-                    color: AppColors.heroWash,
-                  ),
-                  // ── Soft circle behind the orbit ──
-                  const Positioned(
-                    top: -50,
-                    right: -100,
-                    child: IgnorePointer(
-                      child: SizedBox(
-                        width: 400,
-                        height: 400,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.heroWashDeep,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // ── SpinnerOrbit — rotating category ring ──
-                  Positioned(
-                    right: -220,
-                    top: topInset + 24,
-                    child: SpinnerOrbit(
-                      key: _orbitKey,
-                      size: orbitSize,
-                      categories: _categories,
-                      onCategorySelected: (cat) => SearchSheet.show(
-                        context,
-                        preselectedCategory: _categoryFilterMap[cat],
-                      ),
-                    ),
-                  ),
-                  // ── Bottom fade so chips dissolve into the content sheet ──
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: orbitSize + 90 + topInset,
-                    height: 70,
-                    child: IgnorePointer(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              AppColors.heroWash.withValues(alpha: 0),
-                              AppColors.canvas,
+          SingleChildScrollView(
+            controller: _scrollCtrl,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Hero (web Home hero): mint wash, waves, dots ──
+                Stack(
+                  children: [
+                    const Positioned.fill(child: HomeHeroBackdrop()),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(AppSpacing.s16,
+                          topInset + AppSpacing.s16, AppSpacing.s16,
+                          AppSpacing.s24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Greeting + profile ring
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: 'Hi, ',
+                                            style: AppText.subtitle.copyWith(
+                                              color: AppColors.body,
+                                              fontWeight: FontWeight.w400,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: fullName.isNotEmpty
+                                                ? fullName
+                                                : 'there',
+                                            style: AppText.subtitle,
+                                          ),
+                                          if (profileData?.isVerified == true)
+                                            const WidgetSpan(
+                                              alignment:
+                                                  PlaceholderAlignment.middle,
+                                              child: Padding(
+                                                padding: EdgeInsets.only(left: 5),
+                                                child: VerifiedBadge(size: 17),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text('Find your next job',
+                                        style: AppText.caption),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.s12),
+                              _ProfileRingMenu(
+                                progress: completionFraction,
+                                profileLoaded: profileData != null,
+                                initial: initial,
+                                photoUrl: profileData?.profileImage,
+                                onTap: () => context.push(ProfileView.routePath),
+                              ),
                             ],
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // ── Right-edge fade so chips dissolve naturally ──
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    height: orbitSize + 160 + topInset,
-                    width: 60,
-                    child: IgnorePointer(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [
-                              AppColors.heroWash.withValues(alpha: 0),
-                              AppColors.heroWash,
-                            ],
+                          const SizedBox(height: AppSpacing.s24),
+                          const _HeroHeadline(),
+                          const SizedBox(height: AppSpacing.s24),
+                          // ── Search bar ──
+                          KeyedSubtree(
+                            key: _searchBarKey,
+                            child: RotatingSearchBar(
+                              onTap: () => SearchSheet.show(context),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: AppSpacing.s12),
+                          // ── Job tags: tap = search (web Hero tags) ──
+                          const HeroSearchTags(),
+                        ],
                       ),
                     ),
-                  ),
-                  Column(
+                  ],
+                ),
+                // ── Content ──
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.s16, 0, AppSpacing.s16, 120),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ── Header content ──
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(AppSpacing.s16,
-                            topInset + AppSpacing.s16, AppSpacing.s16, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Greeting + profile ring
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text.rich(
-                                        TextSpan(
-                                          children: [
-                                            TextSpan(
-                                              text: 'Hi, ',
-                                              style: AppText.subtitle.copyWith(
-                                                color: AppColors.body,
-                                                fontWeight: FontWeight.w400,
-                                              ),
-                                            ),
-                                            TextSpan(
-                                              text: fullName.isNotEmpty
-                                                  ? fullName
-                                                  : 'there',
-                                              style: AppText.subtitle,
-                                            ),
-                                            if (profileData?.isVerified == true)
-                                              const WidgetSpan(
-                                                alignment:
-                                                    PlaceholderAlignment.middle,
-                                                child: Padding(
-                                                  padding: EdgeInsets.only(left: 5),
-                                                  child: VerifiedBadge(size: 17),
-                                                ),
-                                              ),
-                                          ],
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text('Find your next job',
-                                          style: AppText.caption),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.s12),
-                                _ProfileRingMenu(
-                                  progress: completionFraction,
-                                  profileLoaded: profileData != null,
-                                  initial: initial,
-                                  photoUrl: profileData?.profileImage,
-                                  onTap: () => context.push(ProfileView.routePath),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.s12),
-                            Text.rich(
-                              const TextSpan(
+                      // ── Interview invitations waiting for a reply ──
+                      const PendingInvitationsBanner(),
+                      // ── Live promo offer (admin-managed) ──
+                      const OfferBanner(),
+                      // ── Nijo, the AI assistant (hidden when off) ──
+                      const AssistantHomeCard(),
+                      // ── My Activity ──
+                      const _MyActivitySection(),
+                      const SizedBox(height: AppSpacing.s24),
+                      // ── Quick actions ──
+                      const _QuickActionsSection(),
+                      // ── Next steps / pipeline / weekly activity ──
+                      const DashboardInsightsSection(),
+                      // ── Refer & Earn (hidden when program is off) ──
+                      const ReferEarnBanner(),
+                      const SizedBox(height: AppSpacing.s24),
+                      // ── AI Resume promotional banner ──
+                      Material(
+                          color: AppColors.brand950,
+                          borderRadius: AppRadius.lgAll,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => context.push(ProfileView.routePath),
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.s16),
+                              child: Row(
                                 children: [
-                                  TextSpan(text: 'Job Hunting?\nLet '),
-                                  TextSpan(
-                                    text: 'AI',
-                                    style:
-                                        TextStyle(color: AppColors.brand700),
-                                  ),
-                                  TextSpan(text: '\nHandle\nit.'),
-                                ],
-                              ),
-                              style: AppText.display.copyWith(
-                                fontSize: 30,
-                                height: 1.15,
-                              ),
-                            ),
-                            const SizedBox(height: 80),
-                          ],
-                        ),
-                      ),
-                      // ── Content sheet ──
-                      Container(
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          color: AppColors.canvas,
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(AppSpacing.s24),
-                            topRight: Radius.circular(AppSpacing.s24),
-                          ),
-                        ),
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
-                            AppSpacing.s24, AppSpacing.s16, 120),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // ── Search bar ──
-                            KeyedSubtree(
-                              key: _searchBarKey,
-                              child: RotatingSearchBar(
-                                onTap: () => SearchSheet.show(context),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.s24),
-                            // ── Interview invitations waiting for a reply ──
-                            const PendingInvitationsBanner(),
-                            // ── Live promo offer (admin-managed) ──
-                            const OfferBanner(),
-                            // ── Nijo, the AI assistant (hidden when off) ──
-                            const AssistantHomeCard(),
-                            // ── My Activity ──
-                            const _MyActivitySection(),
-                            const SizedBox(height: AppSpacing.s24),
-                            // ── Quick actions ──
-                            const _QuickActionsSection(),
-                            // ── Next steps / pipeline / weekly activity ──
-                            const DashboardInsightsSection(),
-                            // ── Refer & Earn (hidden when program is off) ──
-                            const ReferEarnBanner(),
-                            const SizedBox(height: AppSpacing.s24),
-                            // ── AI Resume promotional banner ──
-                            Material(
-                                color: AppColors.brand950,
-                                borderRadius: AppRadius.lgAll,
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => context.push(ProfileView.routePath),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(AppSpacing.s16),
-                                    child: Row(
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                        Text.rich(
+                                          const TextSpan(children: [
+                                            TextSpan(text: 'Get '),
+                                            TextSpan(
+                                              text: '3x',
+                                              style: TextStyle(
+                                                  color: AppColors.mint200),
+                                            ),
+                                            TextSpan(
+                                                text: ' more interviews.'),
+                                          ]),
+                                          style: AppText.title.copyWith(
+                                              color: AppColors.surface),
+                                        ),
+                                        const SizedBox(height: AppSpacing.s4),
+                                        Text(
+                                          'AI analyzes your resume to match top employer criteria.',
+                                          style: AppText.label.copyWith(
+                                            color: AppColors.surface
+                                                .withValues(alpha: 0.8),
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.s12),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.s12,
+                                              vertical: 6),
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.surface,
+                                            borderRadius: AppRadius.fullAll,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Text.rich(
-                                                const TextSpan(children: [
-                                                  TextSpan(text: 'Get '),
-                                                  TextSpan(
-                                                    text: '3x',
-                                                    style: TextStyle(
-                                                        color: AppColors.mint200),
-                                                  ),
-                                                  TextSpan(
-                                                      text: ' more interviews.'),
-                                                ]),
-                                                style: AppText.title.copyWith(
-                                                    color: AppColors.surface),
-                                              ),
-                                              const SizedBox(height: AppSpacing.s4),
+                                              const Icon(Icons.bolt_rounded,
+                                                  color: AppColors.brand950,
+                                                  size: 16),
+                                              const SizedBox(
+                                                  width: AppSpacing.s4),
                                               Text(
-                                                'AI analyzes your resume to match top employer criteria.',
+                                                'One Click Resume',
                                                 style: AppText.label.copyWith(
-                                                  color: AppColors.surface
-                                                      .withValues(alpha: 0.8),
-                                                  fontWeight: FontWeight.w400,
-                                                ),
-                                              ),
-                                              const SizedBox(height: AppSpacing.s12),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: AppSpacing.s12,
-                                                    vertical: 6),
-                                                decoration: const BoxDecoration(
-                                                  color: AppColors.surface,
-                                                  borderRadius: AppRadius.fullAll,
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    const Icon(Icons.bolt_rounded,
-                                                        color: AppColors.brand950,
-                                                        size: 16),
-                                                    const SizedBox(
-                                                        width: AppSpacing.s4),
-                                                    Text(
-                                                      'One Click Resume',
-                                                      style: AppText.label.copyWith(
-                                                        color: AppColors.brand950,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ],
+                                                  color: AppColors.brand950,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(width: AppSpacing.s12),
-                                        const Icon(
-                                          Icons.description_outlined,
-                                          color: AppColors.mint200,
-                                          size: 44,
-                                        ),
                                       ],
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(width: AppSpacing.s12),
+                                  const Icon(
+                                    Icons.description_outlined,
+                                    color: AppColors.mint200,
+                                    size: 44,
+                                  ),
+                                ],
                               ),
-                            // ── Recommended Jobs section ──
-                            const SizedBox(height: AppSpacing.s32),
-                            _RecommendedSection(),
-                            // ── Hiring Companies ──
-                            const SizedBox(height: AppSpacing.s32),
-                            const _CompaniesHiringSection(),
-                          ],
+                            ),
+                          ),
                         ),
-                      ),
+                      // ── Recommended Jobs section ──
+                      const SizedBox(height: AppSpacing.s32),
+                      _RecommendedSection(),
+                      // ── Hiring Companies ──
+                      const SizedBox(height: AppSpacing.s32),
+                      const _CompaniesHiringSection(),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -914,270 +778,49 @@ class _RingProgressPainter extends CustomPainter {
       progress != old.progress || ringColor != old.ringColor;
 }
 
-// ── Spinner orbit (rotating category ring) ───────────────────────────────────
+// ── Hero headline (web: "Hiring or Job Hunting? Let AI Handle It.") ───────────
 
-class SpinnerOrbit extends StatefulWidget {
-  final double size;
-  final List<String> categories;
-  final ValueChanged<String> onCategorySelected;
-
-  const SpinnerOrbit({
-    super.key,
-    required this.size,
-    required this.categories,
-    required this.onCategorySelected,
-  });
-
-  @override
-  State<SpinnerOrbit> createState() => SpinnerOrbitState();
-}
-
-class SpinnerOrbitState extends State<SpinnerOrbit>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _rotCtrl;
-  bool _userDragging = false;
-
-  static const _selectedSlotAngle = math.pi;
-
-  @override
-  void initState() {
-    super.initState();
-    _rotCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 28),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _rotCtrl.dispose();
-    super.dispose();
-  }
-
-  void resumeSpinFromOutside() {
-    if (_userDragging) return;
-    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
-  }
-
-  double _totalAngle() => _rotCtrl.value * 2 * math.pi;
-
-  double _currentAngleOf(int i) {
-    final n = widget.categories.length;
-    return (i / n) * 2 * math.pi - _totalAngle();
-  }
-
-  void _onDragStart(DragStartDetails _) {
-    _userDragging = true;
-    _rotCtrl.stop();
-  }
-
-  void _onDragUpdate(DragUpdateDetails d) {
-    // Map vertical pixel drag onto arc length at the chip's circle:
-    //   deltaAngle = dy / orbitRadius  (radians)
-    // then convert radians to controller units (1.0 == full rotation).
-    final orbitRadius = widget.size * 0.7;
-    final delta = (d.delta.dy / orbitRadius) / (2 * math.pi);
-    double next = _rotCtrl.value + delta;
-    next = next - next.floorToDouble();
-    _rotCtrl.value = next;
-  }
-
-  void _onDragEnd(DragEndDetails _) {
-    _userDragging = false;
-    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
-  }
-
-  void _onDragCancel() {
-    _userDragging = false;
-    if (!_rotCtrl.isAnimating) _rotCtrl.repeat();
-  }
+/// "Job Hunting?" / "Let AI Handle It." — two centred lines, the AI phrase in
+/// the web hero green. Each line shrinks to fit instead of wrapping.
+class _HeroHeadline extends StatelessWidget {
+  const _HeroHeadline();
 
   @override
   Widget build(BuildContext context) {
-    final orbitSize = widget.size + 280;
-    final orbitRadius = widget.size * 0.7;
-
-    return SizedBox(
-      width: orbitSize,
-      height: orbitSize,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: _onDragStart,
-        onVerticalDragUpdate: _onDragUpdate,
-        onVerticalDragEnd: _onDragEnd,
-        onVerticalDragCancel: _onDragCancel,
-        child: AnimatedBuilder(
-          animation: _rotCtrl,
-          builder: (_, _) {
-            final n = widget.categories.length;
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                // ── AI node vector ──
-                SizedBox(
-                  width: widget.size,
-                  height: widget.size,
-                  child: Transform.rotate(
-                    angle: _totalAngle() * 0.4,
-                    child: CustomPaint(
-                      painter: _AiNodePainter(_rotCtrl.value),
+    final style = AppText.display.copyWith(fontSize: 32, height: 1.25);
+    return Semantics(
+      header: true,
+      label: 'Job Hunting? Let AI Handle It.',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Job Hunting?', maxLines: 1, style: style),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                const TextSpan(
+                  children: [
+                    TextSpan(text: 'Let '),
+                    TextSpan(
+                      text: 'AI Handle It.',
+                      style: TextStyle(color: AppColors.heroHeadline),
                     ),
-                  ),
+                  ],
                 ),
-                // ── Category chips ──
-                SizedBox(
-                  width: orbitSize,
-                  height: orbitSize,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: List.generate(n, (i) {
-                      final angle = _currentAngleOf(i);
-                      final dx = math.cos(angle) * orbitRadius;
-                      final dy = math.sin(angle) * orbitRadius;
-                      double alignment =
-                          math.cos(angle - _selectedSlotAngle);
-                      alignment = (alignment + 1) / 2;
-                      final visibility =
-                          math.pow(alignment, 2.5).toDouble();
-                      final scale = 0.6 + visibility * 0.4;
-                      final opacity =
-                          (0.15 + visibility * 0.85).clamp(0.0, 1.0);
-                      // GestureDetector lives OUTSIDE Transform.scale so the
-                      // tap target doesn't shrink with the chip's visual scale.
-                      return Transform.translate(
-                        offset: Offset(dx, dy),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => widget.onCategorySelected(
-                              widget.categories[i]),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12),
-                            child: Opacity(
-                              opacity: opacity,
-                              child: Transform.scale(
-                                scale: scale,
-                                child: _CategoryChip(
-                                    label: widget.categories[i]),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            );
-          },
+                maxLines: 1,
+                style: style,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
-}
-
-class _CategoryChip extends StatelessWidget {
-  final String label;
-
-  const _CategoryChip({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.smAll,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.card,
-      ),
-      child: Text(
-        label,
-        style: AppText.label.copyWith(
-          color: AppColors.title,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _AiNodePainter extends CustomPainter {
-  final double progress;
-
-  _AiNodePainter(this.progress);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final maxRadius = size.width / 2;
-    const brandAccent = AppColors.brand600;
-    final pulseValue = (math.sin(progress * 2 * math.pi * 2) + 1) / 2;
-
-    canvas.drawCircle(
-      center,
-      maxRadius * 0.4 + pulseValue * maxRadius * 0.15,
-      Paint()
-        ..color = AppColors.brand600.withValues(alpha: 0.12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20),
-    );
-
-    final ringPaint = Paint()
-      ..color = AppColors.brand950.withValues(alpha: 0.16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    const dashCount = 40;
-    const sweepAngle = (2 * math.pi) / (dashCount * 2);
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(progress * 2 * math.pi);
-    for (int i = 0; i < dashCount * 2; i++) {
-      if (i % 2 == 0) {
-        canvas.drawArc(
-          Rect.fromCircle(center: Offset.zero, radius: maxRadius * 0.65),
-          i * sweepAngle,
-          sweepAngle,
-          false,
-          ringPaint,
-        );
-      }
-    }
-    canvas.restore();
-
-    final innerPaint = Paint()
-      ..color = brandAccent.withValues(alpha: 0.8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.0
-      ..strokeCap = StrokeCap.round;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(-progress * 4 * math.pi);
-    for (int i = 0; i < 3; i++) {
-      canvas.drawArc(
-        Rect.fromCircle(center: Offset.zero, radius: maxRadius * 0.45),
-        i * ((2 * math.pi) / 3),
-        math.pi / 2.5,
-        false,
-        innerPaint,
-      );
-    }
-    canvas.restore();
-
-    final dotPaint = Paint()..color = AppColors.brand950.withValues(alpha: 0.55);
-    for (int i = 0; i < 4; i++) {
-      final angle = (i * math.pi / 2) + (progress * 2 * math.pi);
-      final r = maxRadius * 0.8 + math.sin(progress * math.pi * 6 + i) * 8;
-      canvas.drawCircle(
-        Offset(center.dx + math.cos(angle) * r,
-            center.dy + math.sin(angle) * r),
-        3.5,
-        dotPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => true;
 }
 
 // ── Quick actions section ─────────────────────────────────────────────────────
