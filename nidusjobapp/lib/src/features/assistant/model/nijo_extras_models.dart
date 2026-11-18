@@ -234,3 +234,124 @@ class AnswerScore {
         betterAnswer: _strOrNull(j['better_answer']),
       );
 }
+
+// ── Nijo's journey (web assistant/journey) ──────────────────────────────────
+
+/// One of the eight steps (first application … hired). Each one earns Nijo
+/// something to wear ([reward], e.g. "smart glasses").
+class JourneyMilestone {
+  final String key;
+  final String title;
+  final String reward;
+  final String hint;
+
+  /// Web path of the page that helps with this step (`/jobseeker/resume`).
+  final String url;
+  final bool done;
+  final DateTime? at;
+
+  const JourneyMilestone({
+    required this.key,
+    required this.title,
+    required this.reward,
+    required this.hint,
+    required this.url,
+    required this.done,
+    this.at,
+  });
+
+  factory JourneyMilestone.fromJson(Map<String, dynamic> j) => JourneyMilestone(
+        key: '${j['key'] ?? ''}',
+        title: '${j['title'] ?? ''}',
+        reward: '${j['reward'] ?? ''}',
+        hint: '${j['hint'] ?? ''}',
+        url: '${j['url'] ?? ''}',
+        done: j['done'] == true,
+        at: DateTime.tryParse('${j['at'] ?? ''}')?.toLocal(),
+      );
+}
+
+/// The job the user was hired for (shown in the "You got hired!" party).
+class JourneyHired {
+  final int? applicationId;
+  final int? jobId;
+  final String jobTitle;
+  final String company;
+
+  const JourneyHired({
+    this.applicationId,
+    this.jobId,
+    required this.jobTitle,
+    required this.company,
+  });
+
+  static JourneyHired? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final j = v.cast<String, dynamic>();
+    return JourneyHired(
+      applicationId: (j['application_id'] as num?)?.toInt(),
+      jobId: (j['job_id'] as num?)?.toInt(),
+      jobTitle: '${j['job_title'] ?? ''}',
+      company: '${j['company'] ?? ''}',
+    );
+  }
+}
+
+class NijoJourney {
+  final List<JourneyMilestone> milestones;
+  final List<String> unlocked;
+
+  /// Unlocked but not celebrated yet.
+  final List<String> fresh;
+  final int level;
+  final JourneyMilestone? next;
+  final JourneyHired? hired;
+  final bool festivalSkins;
+
+  const NijoJourney({
+    required this.milestones,
+    required this.unlocked,
+    required this.fresh,
+    required this.level,
+    this.next,
+    this.hired,
+    this.festivalSkins = true,
+  });
+
+  factory NijoJourney.fromJson(Map<String, dynamic> j) {
+    List<String> keys(Object? v) =>
+        v is List ? v.map((e) => '$e').toList() : const [];
+    final milestones = (j['milestones'] as List? ?? const [])
+        .whereType<Map>()
+        .map((m) => JourneyMilestone.fromJson(m.cast<String, dynamic>()))
+        .toList();
+    final next = j['next'];
+    return NijoJourney(
+      milestones: milestones,
+      unlocked: keys(j['unlocked']),
+      fresh: keys(j['new']),
+      level: (j['level'] as num?)?.toInt() ??
+          milestones.where((m) => m.done).length,
+      next: next is Map
+          ? JourneyMilestone.fromJson(next.cast<String, dynamic>())
+          : null,
+      hired: JourneyHired.fromJson(j['hired']),
+      festivalSkins: j['festival_skins'] != false,
+    );
+  }
+
+  bool get allDone => milestones.isNotEmpty && level >= milestones.length;
+
+  JourneyMilestone? milestone(String key) =>
+      milestones.where((m) => m.key == key).firstOrNull;
+
+  NijoJourney withoutFresh() => NijoJourney(
+        milestones: milestones,
+        unlocked: unlocked,
+        fresh: const [],
+        level: level,
+        next: next,
+        hired: hired,
+        festivalSkins: festivalSkins,
+      );
+}

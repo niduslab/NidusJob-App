@@ -4,6 +4,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_gear_scope.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_launcher.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/provider/env_provider.dart';
@@ -142,7 +143,8 @@ class _ApplicationsState extends ConsumerState<Applications> {
                 : hMargin;
             return Stack(
               children: [
-                child!,
+                // Every Nijo wears what the user earned (+ festival outfit).
+                NijoGearHost(signedIn: isLoggedIn, child: child!),
                 if (showFab)
                   Positioned(
                     bottom: 24,

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_home_card.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_journey.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -56,6 +58,7 @@ class FeedView extends ConsumerStatefulWidget {
 class _FeedViewState extends ConsumerState<FeedView>
     with SingleTickerProviderStateMixin {
   final _searchBarKey = GlobalKey();
+  final _journeyKey = GlobalKey();
   final _scrollCtrl = ScrollController();
   bool _stickyVisible = false;
   late final AnimationController _stickyCtrl;
@@ -101,6 +104,14 @@ class _FeedViewState extends ConsumerState<FeedView>
       // 1.5s after dashboard load). A live offer pop-up (web OfferModal, also
       // after 1.5s) goes first; only one pop-up per Home open.
       ref.invalidate(referralDashboardProvider);
+      // Nijo's journey: new milestones are celebrated first (web, 1.5 s);
+      // then no promo pop-up this time.
+      ref.invalidate(journeyProvider);
+      Future.delayed(const Duration(milliseconds: 1500), () async {
+        if (!mounted) return;
+        final celebrated = await maybeCelebrateJourney(context, ref,
+            onSeeJourney: _scrollToJourney);
+        if (!celebrated && mounted) maybeShowReferEarnPromo(context, ref);
       ref.invalidate(popupOffersProvider);
       Future.delayed(const Duration(milliseconds: 1500), () async {
         if (!mounted) return;
@@ -115,6 +126,17 @@ class _FeedViewState extends ConsumerState<FeedView>
     _scrollCtrl.dispose();
     _stickyCtrl.dispose();
     super.dispose();
+  }
+
+  void _scrollToJourney() {
+    final ctx = _journeyKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: AppMotion.reduced(context) ? Duration.zero : AppMotion.slow,
+      curve: AppMotion.enter,
+      alignment: 0.1,
+    );
   }
 
   void _onScroll() {
@@ -260,6 +282,8 @@ class _FeedViewState extends ConsumerState<FeedView>
                       const OfferBanner(),
                       // ── Nijo, the AI assistant (hidden when off) ──
                       const AssistantHomeCard(),
+                      // ── Nijo's journey (milestones) ──
+                      JourneyCard(key: _journeyKey),
                       // ── My Activity ──
                       const _MyActivitySection(),
                       const SizedBox(height: AppSpacing.s24),

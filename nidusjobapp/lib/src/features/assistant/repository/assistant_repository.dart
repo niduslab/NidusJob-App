@@ -333,6 +333,17 @@ class AssistantRepository {
   // ── Interview day & mock interview ───────────────────────────────────────
 
   /// GET /assistant/interview-day/ — null when no interview is coming up.
+  /// GET /assistant/journey/ — Nijo's milestones with the user.
+  FutureEither<NijoJourney> getJourney() => _call(() async {
+        final resp = await _dio.get(AssistantEndpoints.journey);
+        return NijoJourney.fromJson(_data(resp));
+      });
+
+  /// POST /assistant/journey/ {seen: [...]} — milestones celebrated.
+  FutureEither<void> markJourneySeen(List<String> keys) => _call(() async {
+        await _dio.post(AssistantEndpoints.journey, data: {'seen': keys});
+      });
+
   FutureEither<InterviewDay?> getInterviewDay() => _call(() async {
         final resp = await _dio.get(AssistantEndpoints.interviewDay);
         return InterviewDay.fromJson(resp.data is Map ? resp.data['data'] : null);

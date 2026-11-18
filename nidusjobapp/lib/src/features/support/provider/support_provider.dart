@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 
+// ── Ticket list (filter = status)
 class SupportUnreadNotifier extends Notifier<int> {
   static const pollEvery = Duration(minutes: 2);
 
@@ -120,6 +121,8 @@ final supportTicketsProvider =
       SupportTicketsNotifier,
       BackendPaginatedState<SupportTicketModel>
     >(SupportTicketsNotifier.new);
+
+// ── Single ticket (detail + reply + reopen) ──────────────────────────────────
 
 class SupportTicketDetailNotifier extends AsyncNotifier<SupportTicketModel> {
   SupportTicketDetailNotifier(this.ticketId);

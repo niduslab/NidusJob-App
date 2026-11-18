@@ -2,6 +2,41 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-18 (Nijo welcome screen like the web)
+
+- Owner sent nidusjob.com/jobseeker/assistant screenshots. Same branch `feature/nijo_journey`. Web `AssistantWelcome.tsx`, `ChatComposer.tsx`, `slashCommands.ts`.
+- Welcome (`nijo_welcome_parts.dart`): soft mint glow background (`WelcomeGlow`); "I can <phrase>" rolling every 2.6 s with a mint underline (`CapabilitiesLine`, 6 web phrases, still when motion off); chips "Autopilot off / on · >=N%" (tap = Autopilot) + messages left ("Unlimited messages" if none); 6 web idea tiles with coloured icon squares (`IdeaTiles`, tokens `AppColors.idea*`; one per row on phones like web base, 2 from 520dp; tap sends; dimmed when out of messages); tips "Tip: type / or press Commands" + "Nijo is new and can make mistakes". Old TRY ASKING list and "Check my CV for ATS" starter removed (now `/cv`).
+- Message box (`_Composer`): on the welcome it is the web hero layout (box on its own row, hint "Type / to see everything I can do...", labelled Attach CV + Commands keys that shrink with ... on small screens / big text, send on the right); in a chat it stays one row. "/" commands (`nijo_commands.dart`: 14 web commands, `matchSlash` same rules) show a menu above the box; a pick fills the text (never sends); Commands toggles "/"; send is off while the menu is open.
+- Not done: Speak (mic, after production), the 1-minute guide (separate job), web header buttons (phone keeps history / new chat / menu), floating icons (web hides them on phones too).
+- Tests in `assistant_test.dart`: tiles / chips / tips, "/" menu + pick + send off, Commands toggle, matchSlash; helper `pump(openChat:)`. Fixed a 79px overflow at 360dp / text 1.3. Render checked. Analyze clean, 174 tests pass.
+
+## 2026-11-18 (Nijo welcome: podium, pill, festival line)
+
+- Same branch. Web `AssistantWelcome.tsx`: `NijoHero` now stands on a mint podium (stacked rims, soft shadow, mint ring pulsing 0.45-1 over 2.8 s; still with reduced motion; stays put while he drops in). On festival days the speech bubble starts with the greeting (only when the gear scope has a festival, i.e. festival_skins on), then "Hi <name>! I'm Nijo." and "What shall we do today?" (2.8 s each). Pill "Nijo · here to help with your job search" + NEW under the hero.
+- Owner Q: Nijo answers in Bangla? Yes: the server answers in the language the user writes (web guide: "in English or Bangla"); app sends text as typed, Bangla renders with the system font, mood detection already handles Bangla / Banglish.
+- Render checked. 170 tests pass.
+
+## 2026-11-18 (Nijo gear, festival outfits, dance)
+
+- Same branch `feature/nijo_journey` (journey not committed yet; gear builds on it). Web: `nijoGear.ts`, `festival.ts`, `nijoDance.ts`, `useNijoDance.ts`, gear parts of `AssistantOrb.tsx`.
+- `model/nijo_gear.dart`: `NijoGear` (star / glasses / verifiedPin / headset / gradCap / scarf / medal / crown + festival), `gearFromMilestones`, `festivalOn` (New Year, Ekushe (solemn), Independence, Pohela Boishakh, Victory, Christmas, Eid 2026-2028 from 2 days before to 3 after, same dates as web), `DanceMove` + `danceSpecs` (web moves; the app Nijo is head + shoulders, so only the body part of each move: hop, sway, lean, spin, robot steps), `danceOrder`.
+- `view/nijo_gear_paint.dart`: 1:1 port of the web gear on the 100x100 grid (headset band + cups + mic, verified pin replaces the knot, scarf, medal, star, crown, graduation cap with swinging tassel, glasses; festival hats: Eid tupi + moon/star, Boishakh flower crown, flag on the cap, Ekushe red flower, party hat, Santa hat). Added to the colour-guard allow-list (mascot colours).
+- `NijoAvatar`: new `gear` (null = app scope, `NijoGear.none` = nothing) and `dance` params; draw order as web (band behind head, chest items, hat, eyes, glasses / headset, festival top). Small (<30) shows only the hat, like web.
+- `view/nijo_gear_scope.dart`: `NijoGearScope` + `NijoGearHost` wraps the whole app (app.dart builder) so every Nijo (launcher, chat, Home card, toasts) wears the signed-in user's items + today's festival (unless `festival_skins` false). Nothing when logged out or Nijo off.
+- Journey card: festival greeting before the subtitle; tap Nijo -> next dance for 5.6 s. Hired party: Nijo wears everything + the real cap and dances a new move every 5.2 s (web routine); share picture shows him in his cap (no festival hat). Reduced motion: no dancing, still gear.
+- Not ported: the web full-body Nijo (arms / legs, used by the web tour, guide and homepage showcase).
+- `test/features/nijo_gear_test.dart` (6: festival dates incl. Eid window, milestone -> item, scope signed in / out / Nijo off, every dance + festival paints). Render checked all items, festivals, small size, party, dance frames. Analyze clean, 170 tests pass.
+
+## 2026-11-18 (Nijo journey + "You got hired!" party)
+
+- Branch `feature/nijo_journey` (from main). Web: `JourneyCard.tsx`, `NijoGearProvider.tsx` (celebrations), `HiredParty.tsx`, `shareCard.ts`; API `GET /assistant/journey/` + `POST /assistant/journey/ {seen: [...]}` (live server answers 401 without login).
+- Data: `NijoJourney` / `JourneyMilestone` / `JourneyHired` (nijo_extras_models.dart; `new` -> `fresh`), repo `getJourney` / `markJourneySeen`, `journeyProvider` (`markSeen` clears `fresh` then POSTs). Reset on logout.
+- Home: `JourneyCard` under the Ask Nijo card (Nijo + "Level N of 8" bar; rows done = check + "Nijo got X", next = amber + hint + Go (web url -> app route via `openAssistantLink`), locked = grey + "Unlocks X"). Hidden when Nijo is off / load fails; skeleton while loading.
+- Celebrations (`maybeCelebrateJourney`, Home 1.5 s): "hired" -> full-screen `HiredParty` (brand950, confetti, Nijo + cap with wobble, Share your win / Get salary tips -> Nijo with the question typed / Close); otherwise a "NIJO LEVELLED UP" card above the bottom bar for 9 s with "See Nijo's journey" (scrolls Home to the card). All new milestones marked seen after one is shown (web). When something is celebrated, the Refer & Earn pop-up is skipped that time. Reduced motion: no confetti / wobble / slide.
+- Share: `HiredShareCard` (1200x630 like web: Nijo + cap, I GOT HIRED!, job, company, referral link) captured to PNG -> share sheet with text + link; Facebook / LinkedIn share links; Copy text. Referral link from `referralDashboardProvider`, fallback nidusjob.com.
+- Not done: Nijo gear on the avatar (item 5), festival skins, dancing.
+- Merge note: `feature/offer_popup` also edits the Home 1.5 s pop-up block; when merging both, order = journey celebration -> offer pop-up -> Refer & Earn.
+- `test/features/nijo_journey_test.dart` (7). Render checked (fixed white-filled outline buttons on dark and a grey toast). Analyze clean, 164 tests pass.
 ## 2026-11-18 (Offer pop-up, web OfferModal)
 
 - Branch `feature/offer_popup` (from main; support badge stays on `feature/support_unread`).

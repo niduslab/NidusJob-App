@@ -3,7 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/nijo_gear.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_gear_paint.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_gear_scope.dart';
 
 // Nijo, NidusJob's AI job assistant: a little green cricket in a cap and bow
 // tie. A 1:1 port of the web's `Assistant/AssistantOrb.tsx` (same 100×100
@@ -62,6 +65,13 @@ class _Frame {
   /// Celebration sparkles: (scale, opacity) for each of the three.
   final List<(double, double)> sparkles;
 
+  /// Seconds since start (gear motion: tassel, flag, Eid moon).
+  final double t;
+
+  /// Dance: extra lean (degrees) and the spin (1 = facing, -1 = turned).
+  final double danceTilt;
+  final double danceFlip;
+
   const _Frame({
     required this.mood,
     required this.lid,
@@ -71,6 +81,9 @@ class _Frame {
     this.antennaLeft = 0,
     this.antennaRight = 0,
     this.sparkles = const [],
+    this.t = 0,
+    this.danceTilt = 0,
+    this.danceFlip = 1,
   });
 }
 
@@ -87,11 +100,20 @@ class NijoAvatar extends StatefulWidget {
   final NijoMood mood;
   final bool animate;
 
+  /// What he wears. Null = the app's [NijoGearScope] (the user's earned
+  /// items + today's festival); [NijoGear.none] = nothing extra.
+  final NijoGear? gear;
+
+  /// A dance move to play on a loop (null = none). Needs [animate].
+  final DanceMove? dance;
+
   const NijoAvatar({
     super.key,
     this.size = 32,
     this.mood = NijoMood.idle,
     this.animate = true,
+    this.gear,
+    this.dance,
   });
 
   @override
@@ -106,6 +128,7 @@ class _NijoAvatarState extends State<NijoAvatar>
 
   double _t = 0; // seconds since start
   double _moodAt = 0; // when the mood last changed
+  double _danceAt = 0; // when the dance move started
   NijoMood _prevMood = NijoMood.idle;
 
   // Lid tween (blinks are 0.06 s, mood changes 0.25 s).
@@ -151,6 +174,7 @@ class _NijoAvatarState extends State<NijoAvatar>
       _moodAt = _t;
       _retarget();
     }
+    if (old.dance != widget.dance) _danceAt = _t;
     _sync();
   }
 
@@ -223,7 +247,15 @@ class _NijoAvatarState extends State<NijoAvatar>
 
     // Body: a hop to celebrate, a little shake when concerned, else a slow bob.
     Offset body;
-    if (m == NijoMood.celebrate && since < 0.6) {
+    var tilt = 0.0, flip = 1.0;
+    final dance = widget.dance == null ? null : danceSpecs[widget.dance];
+    if (dance != null) {
+      // A dance move on a loop (web nijoDance): hop / sway / lean / spin.
+      final p = ((_t - _danceAt) % dance.dur) / dance.dur;
+      body = Offset(_keys(dance.x, p) * s, _keys(dance.y, p) * s);
+      tilt = _keys(dance.rotate, p);
+      if (dance.flip) flip = math.cos(p * 2 * math.pi);
+    } else if (m == NijoMood.celebrate && since < 0.6) {
       body = Offset(0, _keys(const [0, -0.14, 0, -0.05, 0], since / 0.6) * s);
     } else if (m == NijoMood.concerned && since < 0.6) {
       body = Offset(_keys(const [0, -0.03, 0.03, -0.02, 0], since / 0.6) * s, 0);
@@ -240,6 +272,9 @@ class _NijoAvatarState extends State<NijoAvatar>
       antennaLeft: _antenna(-1, since),
       antennaRight: _antenna(1, since),
       sparkles: m == NijoMood.celebrate ? _sparkleFrames(since) : const [],
+      t: _t,
+      danceTilt: tilt,
+      danceFlip: flip,
     );
   }
 
@@ -312,7 +347,14 @@ class _NijoAvatarState extends State<NijoAvatar>
         dimension: widget.size,
         child: RepaintBoundary(
           child: CustomPaint(
-            painter: _NijoPainter(_frame, small: widget.size < 30),
+            painter: _NijoPainter(
+              _frame,
+              small: widget.size < 30,
+              gear: widget.gear ??
+                  NijoGearScope.maybeOf(context) ??
+                  NijoGear.none,
+              anim: _moving,
+            ),
           ),
         ),
       ),
@@ -323,13 +365,25 @@ class _NijoAvatarState extends State<NijoAvatar>
 class _NijoPainter extends CustomPainter {
   final ValueNotifier<_Frame> frame;
   final bool small;
-  _NijoPainter(this.frame, {required this.small}) : super(repaint: frame);
+  final NijoGear gear;
+  final bool anim;
+  _NijoPainter(this.frame,
+      {required this.small, required this.gear, required this.anim})
+      : super(repaint: frame);
 
   @override
   void paint(Canvas canvas, Size size) {
     final f = frame.value;
+    final g = gear;
     canvas.save();
     canvas.translate(f.body.dx, f.body.dy);
+    if (f.danceTilt != 0 || f.danceFlip != 1) {
+      // Lean around his shoulders; the spin turns him around his middle.
+      canvas.translate(size.width / 2, size.height * 0.9);
+      canvas.rotate(f.danceTilt * math.pi / 180);
+      canvas.scale(f.danceFlip, 1);
+      canvas.translate(-size.width / 2, -size.height * 0.9);
+    }
     canvas.scale(size.width / 100, size.height / 100);
 
     Paint fill(Color c) => Paint()..color = c;
@@ -394,6 +448,9 @@ class _NijoPainter extends CustomPainter {
     antenna(-1, f.antennaLeft);
     antenna(1, f.antennaRight);
 
+    // First interview: headset band, behind the head.
+    if (g.headset && !small) paintHeadsetBand(canvas);
+
     // Head.
     final head = Rect.fromCenter(center: const Offset(50, 59), width: 60, height: 54);
     canvas.drawOval(head, Paint()..shader = skin(head));
@@ -418,21 +475,45 @@ class _NijoPainter extends CustomPainter {
           ..lineTo(60, 93.5)
           ..close(),
         fill(_bow));
-    canvas.drawCircle(const Offset(50, 88), 2.6, fill(_bowKnot));
+    if (g.verifiedPin && !small) {
+      paintVerifiedPin(canvas);
+    } else {
+      canvas.drawCircle(const Offset(50, 88), 2.6, fill(_bowKnot));
+    }
 
-    // Cap: on his head, between and behind the eyes.
-    canvas.drawPath(
-        Path()
-          ..moveTo(39, 30)
-          ..cubicTo(39, 19.5, 61, 19.5, 61, 30)
-          ..close(),
-        fill(_cap));
-    canvas.drawPath(
-        Path()
-          ..moveTo(37.5, 30.5)
-          ..quadraticBezierTo(50, 34.5, 62.5, 30.5),
-        stroke(_capBrim, small ? 3 : 2.4));
-    if (!small) canvas.drawCircle(const Offset(50, 20.6), 1.6, fill(_capBrim));
+    // Earned items on the chest.
+    if (!small) {
+      if (g.scarf) paintScarf(canvas);
+      if (g.medal) paintMedal(canvas);
+      if (g.star) paintStar(canvas);
+    }
+
+    // Hat, between and behind the eyes: graduation cap once hired, a
+    // festival hat on the day, the crown, else his usual cap.
+    void cap() {
+      canvas.drawPath(
+          Path()
+            ..moveTo(39, 30)
+            ..cubicTo(39, 19.5, 61, 19.5, 61, 30)
+            ..close(),
+          fill(_cap));
+      canvas.drawPath(
+          Path()
+            ..moveTo(37.5, 30.5)
+            ..quadraticBezierTo(50, 34.5, 62.5, 30.5),
+          stroke(_capBrim, small ? 3 : 2.4));
+      if (!small) canvas.drawCircle(const Offset(50, 20.6), 1.6, fill(_capBrim));
+    }
+
+    if (g.gradCap) {
+      paintGradCap(canvas, f.t, anim);
+    } else if (g.festival != null) {
+      paintFestivalHat(canvas, g.festival!, f.t, anim, small, cap);
+    } else if (g.crown && !small) {
+      paintCrown(canvas);
+    } else {
+      cap();
+    }
 
     // Eyes.
     void eye(double cx) {
@@ -468,6 +549,14 @@ class _NijoPainter extends CustomPainter {
 
     eye(32);
     eye(68);
+
+    if (!small) {
+      if (g.glasses) paintGlasses(canvas);
+      if (g.headset) paintHeadsetFront(canvas);
+    }
+    if (g.festival != null && !g.gradCap) {
+      paintFestivalTop(canvas, g.festival!, f.t, anim);
+    }
 
     // Brows (only some moods).
     final brow = stroke(_line, 2.2);
@@ -605,5 +694,8 @@ class _NijoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_NijoPainter old) =>
-      old.frame != frame || old.small != small;
+      old.frame != frame ||
+      old.small != small ||
+      old.gear != gear ||
+      old.anim != anim;
 }

@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_commands.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/following_companies_view.dart';
@@ -356,7 +357,8 @@ void main() {
   });
 
   group('screen', () {
-    Future<_FakeApi> pump(WidgetTester t, {Map<String, (int, Object)>? extra}) async {
+    Future<_FakeApi> pump(WidgetTester t,
+        {Map<String, (int, Object)>? extra, bool openChat = true}) async {
       t.view.physicalSize = const Size(360, 780);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
@@ -378,7 +380,7 @@ void main() {
                 minScaleFactor: 1.3,
                 maxScaleFactor: 1.3,
                 child: AssistantView(
-                    conversationId: extra == null ? null : 77),
+                    conversationId: extra == null || !openChat ? null : 77),
               ),
             ),
           ),
@@ -394,6 +396,81 @@ void main() {
       expect(find.text('Find jobs that match me'), findsOneWidget);
       expect(find.text('Every match at 70%+ in one go'), findsOneWidget);
       expect(find.text('17 messages left today'), findsOneWidget);
+    });
+
+    testWidgets('welcome: web tiles, rolling "I can", chips, tips', (t) async {
+      await pump(t, extra: {
+        'GET /assistant/auto-apply/': (200, _ok({'enabled': false, 'available': true, 'min_match': 70})),
+      }, openChat: false);
+      for (final title in [
+        'Find jobs that match me',
+        'Apply to the jobs that match me',
+        'Keep applying to new matching jobs',
+        "What's missing from my profile?",
+        'How are my applications going?',
+        'Any interview invitations?',
+      ]) {
+        await t.scrollUntilVisible(find.text(title), 200,
+            scrollable: find.byType(Scrollable).first);
+        expect(find.text(title), findsOneWidget, reason: title);
+      }
+      await t.scrollUntilVisible(find.textContaining('can make mistakes'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('can make mistakes'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Autopilot off'), -200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Autopilot off'), findsOneWidget);
+      await t.scrollUntilVisible(
+          find.text('Nijo · here to help with your job search'), -200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Nijo · here to help with your job search'), findsOneWidget);
+      expect(find.text('Attach CV'), findsOneWidget);
+      expect(find.text('Commands'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('"/" opens the commands; a pick fills the box, sends nothing',
+        (t) async {
+      final api = await pump(t);
+      await t.enterText(find.byType(TextField), '/');
+      await t.pump();
+      expect(find.text('/find'), findsOneWidget);
+      expect(find.text('/apply'), findsOneWidget);
+      // Send is off while the menu is open.
+      await t.tap(find.byTooltip('Send'));
+      await t.pump();
+      expect(api.sent.containsKey('POST /assistant/chat/'), isFalse);
+      await t.enterText(find.byType(TextField), '/sal');
+      await t.pump();
+      expect(find.text('/salary'), findsOneWidget);
+      expect(find.text('/find'), findsNothing);
+      await t.tap(find.text('/salary'));
+      await t.pump();
+      final field = t.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'What should I ask for as a ');
+      expect(find.text('/salary'), findsNothing); // menu closed (has a space)
+      expect(api.sent.containsKey('POST /assistant/chat/'), isFalse);
+    });
+
+    testWidgets('Commands button opens and closes the menu', (t) async {
+      await pump(t);
+      await t.tap(find.text('Commands'));
+      await t.pump();
+      expect(find.text('/find'), findsOneWidget);
+      await t.tap(find.text('Commands'));
+      await t.pump();
+      expect(find.text('/find'), findsNothing);
+    });
+
+    test('matchSlash: bare "/" lists all, words filter, a space closes it',
+        () {
+      expect(matchSlash('/'), hasLength(slashCommands.length));
+      // Title matches count too ("Fix my CV for me"), as on the web.
+      expect(matchSlash('/cv')!.map((c) => c.key), ['cv', 'fixcv']);
+      expect(matchSlash('/inter')!.map((c) => c.key), ['interviews', 'mock']);
+      expect(matchSlash('/find me'), isNull);
+      expect(matchSlash('hello'), isNull);
+      expect(matchSlash('/zzz'), isNull);
     });
 
     testWidgets('a saved chat with cards fits at text 1.3', (t) async {

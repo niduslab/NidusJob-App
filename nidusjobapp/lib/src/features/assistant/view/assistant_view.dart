@@ -19,6 +19,8 @@ import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_tools.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_hero.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_commands.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_welcome_parts.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
@@ -340,6 +342,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
             footer: showWelcome && !access.outOfMessages
                 ? null
                 : access.allowanceLabel,
+            hero: showWelcome,
             outOfMessages: access.outOfMessages,
             onChanged: () => setState(() {}),
             onSend: _sendDraft,
@@ -559,13 +562,6 @@ class _NijoAppBar extends StatelessWidget implements PreferredSizeWidget {
 
 // ── Welcome ────────────────────────────────────────────────────────────────
 
-class _Starter {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  const _Starter(this.icon, this.title, this.subtitle);
-}
-
 class _Welcome extends StatelessWidget {
   final AssistantAccess access;
   final String name;
@@ -580,127 +576,49 @@ class _Welcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final min = access.autoApplyMinMatch;
-    final starters = [
-      const _Starter(Icons.search_rounded, 'Find jobs that match me',
-          'Ranked by how well they fit your profile'),
-      _Starter(Icons.send_rounded, 'Apply to the jobs that match me',
-          min != null ? 'Every match at $min%+ in one go' : 'Every good match in one go'),
-      const _Starter(Icons.person_search_outlined,
-          "What's missing from my profile?", 'The gaps that cost you matches'),
-      const _Starter(Icons.checklist_rounded, 'How are my applications going?',
-          'Statuses, replies and next steps'),
-      const _Starter(Icons.event_outlined, 'Any interview invitations?',
-          "What's scheduled or waiting on you"),
-      const _Starter(Icons.description_outlined, 'Check my CV for ATS',
-          'How well your CV reads to hiring software'),
-    ];
     final greeting = greetingFor(DateTime.now());
-    final allowance = access.allowanceLabel;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.s16, AppSpacing.s24, AppSpacing.s16, AppSpacing.s24),
+    return Stack(
       children: [
-        // Nijo with his two orbits, like the web (drops in, says hello).
-        Center(
-          child: NijoHero(size: 104, name: name, listening: listening),
-        ),
-        const SizedBox(height: AppSpacing.s16),
-        Text.rich(
-          TextSpan(children: [
-            TextSpan(text: name.isEmpty ? greeting : '$greeting, '),
-            if (name.isNotEmpty)
-              TextSpan(
-                  text: name,
-                  style: const TextStyle(color: AppColors.brand700)),
-            const TextSpan(text: '.'),
-          ]),
-          textAlign: TextAlign.center,
-          style: AppText.headline,
-        ),
-        const SizedBox(height: AppSpacing.s4),
-        Text('I can find jobs, apply for you when you ask and check your profile.',
-            textAlign: TextAlign.center,
-            style: AppText.body.copyWith(color: AppColors.body)),
-        if (allowance != null) ...[
-          const SizedBox(height: AppSpacing.s12),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.s12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.fullAll,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.chat_bubble_outline_rounded,
-                      size: 14, color: AppColors.muted),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(allowance,
-                        style: AppText.caption.copyWith(color: AppColors.body)),
-                  ),
-                ],
-              ),
+        // Soft mint glow behind it all (web aurora).
+        const Positioned.fill(child: WelcomeGlow()),
+        ListView(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.s16, AppSpacing.s24, AppSpacing.s16, AppSpacing.s24),
+          children: [
+            // Nijo on his podium (drops in, says hello).
+            Center(
+              child: NijoHero(size: 104, name: name, listening: listening),
             ),
-          ),
-        ],
-        _InterviewDayCard(onPick: onPick),
-        const SizedBox(height: AppSpacing.s24),
-        Text('TRY ASKING',
-            style: AppText.micro
-                .copyWith(color: AppColors.muted, fontWeight: FontWeight.w600)),
-        const SizedBox(height: AppSpacing.s8),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (final (i, s) in starters.indexed) ...[
-                if (i > 0)
-                  const Divider(
-                      height: 1, indent: 68, color: AppColors.border),
-                InkWell(
-                  onTap: () => onPick(s.title),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.s16, vertical: AppSpacing.s12),
-                    child: Row(
-                      children: [
-                        AppIconTile(s.icon),
-                        const SizedBox(width: AppSpacing.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(s.title,
-                                  style: AppText.label.copyWith(
-                                      color: AppColors.title,
-                                      fontWeight: FontWeight.w600)),
-                              Text(s.subtitle,
-                                  style: AppText.caption
-                                      .copyWith(color: AppColors.muted)),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.north_east_rounded,
-                            size: 18, color: AppColors.muted),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.s16),
-        Text(
-          'Nijo is in beta and can make mistakes — check important details '
-          'before you rely on them.',
-          textAlign: TextAlign.center,
-          style: AppText.caption.copyWith(color: AppColors.muted),
+            const SizedBox(height: AppSpacing.s16),
+            const Center(child: _HereToHelpPill()),
+            const SizedBox(height: AppSpacing.s12),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: name.isEmpty ? greeting : '$greeting, '),
+                if (name.isNotEmpty)
+                  TextSpan(
+                      text: name,
+                      style: const TextStyle(color: AppColors.brand700)),
+                const TextSpan(text: '.'),
+              ]),
+              textAlign: TextAlign.center,
+              style: AppText.headline,
+            ),
+            const SizedBox(height: AppSpacing.s8),
+            // "I can <rolling phrase>".
+            const CapabilitiesLine(),
+            const SizedBox(height: AppSpacing.s16),
+            WelcomeStatusChips(access: access),
+            _InterviewDayCard(onPick: onPick),
+            const SizedBox(height: AppSpacing.s24),
+            IdeaTiles(
+              minMatch: access.autoApplyMinMatch,
+              disabled: access.outOfMessages,
+              onPick: onPick,
+            ),
+            const SizedBox(height: AppSpacing.s16),
+            const WelcomeTips(),
+          ],
         ),
       ],
     );
@@ -1428,6 +1346,10 @@ class _Composer extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onAttach;
 
+  /// Welcome screen: the box on its own row and labelled Attach CV /
+  /// Commands buttons under it (web hero composer).
+  final bool hero;
+
   const _Composer({
     required this.controller,
     required this.focusNode,
@@ -1438,16 +1360,102 @@ class _Composer extends StatelessWidget {
     required this.onChanged,
     required this.onSend,
     required this.onAttach,
+    this.hero = false,
   });
+
+  bool get _slashOpen {
+    final t = controller.text;
+    return t.startsWith('/') && !RegExp(r'\s').hasMatch(t);
+  }
+
+  void _setText(String text) {
+    controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    onChanged();
+    focusNode.requestFocus();
+  }
+
+  /// Commands button: opens (or closes) the "/" menu.
+  void _toggleCommands() => _setText(_slashOpen ? '' : '/');
 
   @override
   Widget build(BuildContext context) {
     final busy = sending || upload != null;
-    final canSend =
-        !busy && !outOfMessages && controller.text.trim().isNotEmpty;
     const noBorder = OutlineInputBorder(
       borderRadius: AppRadius.lgAll,
       borderSide: BorderSide.none,
+    );
+    final slash = busy || outOfMessages ? null : matchSlash(controller.text);
+    // While the "/" menu is open, pick a command instead of sending "/…".
+    final canSend = !busy &&
+        !outOfMessages &&
+        slash == null &&
+        controller.text.trim().isNotEmpty;
+    final Widget field = TextField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: !outOfMessages,
+        minLines: 1,
+        maxLines: 5,
+        maxLength: 4000,
+        buildCounter: (_,
+                {required currentLength,
+                required isFocused,
+                maxLength}) =>
+            null,
+        textCapitalization: TextCapitalization.sentences,
+        onChanged: (_) => onChanged(),
+        style: AppText.body.copyWith(color: AppColors.title),
+        decoration: InputDecoration(
+          hintText: outOfMessages
+              ? 'No messages left for now'
+              : hero
+                  ? 'Type / to see everything I can do…'
+                  : 'Ask Nijo…',
+          filled: true,
+          fillColor: AppColors.sunken,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s16, vertical: 12),
+          border: noBorder,
+          enabledBorder: noBorder,
+          focusedBorder: noBorder,
+          disabledBorder: noBorder,
+        ),
+      );
+    final Widget send = Material(
+      color: canSend || sending
+          ? AppColors.brand950
+          : AppColors.sunken,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: canSend ? onSend : null,
+        child: Tooltip(
+          message: 'Send',
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: sending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.surface),
+                    )
+                  : Icon(Icons.arrow_upward_rounded,
+                      size: 22,
+                      color: canSend
+                          ? AppColors.surface
+                          : AppColors.subtle),
+            ),
+          ),
+        ),
+      ),
     );
     return Container(
       decoration: const BoxDecoration(
@@ -1497,83 +1505,68 @@ class _Composer extends StatelessWidget {
                     ],
                   ),
                 ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  IconButton(
-                    tooltip: 'Attach a CV',
-                    onPressed: busy || outOfMessages ? null : onAttach,
-                    icon: const Icon(Icons.attach_file_rounded),
-                    color: AppColors.muted,
-                    disabledColor: AppColors.subtle,
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      focusNode: focusNode,
-                      enabled: !outOfMessages,
-                      minLines: 1,
-                      maxLines: 5,
-                      maxLength: 4000,
-                      buildCounter: (_,
-                              {required currentLength,
-                              required isFocused,
-                              maxLength}) =>
-                          null,
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => onChanged(),
-                      style: AppText.body.copyWith(color: AppColors.title),
-                      decoration: InputDecoration(
-                        hintText: outOfMessages
-                            ? 'No messages left for now'
-                            : 'Ask Nijo…',
-                        filled: true,
-                        fillColor: AppColors.sunken,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.s16, vertical: 12),
-                        border: noBorder,
-                        enabledBorder: noBorder,
-                        focusedBorder: noBorder,
-                        disabledBorder: noBorder,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.s8),
-                  Material(
-                    color: canSend || sending
-                        ? AppColors.brand950
-                        : AppColors.sunken,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: canSend ? onSend : null,
-                      child: Tooltip(
-                        message: 'Send',
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Center(
-                            child: sending
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.surface),
-                                  )
-                                : Icon(Icons.arrow_upward_rounded,
-                                    size: 22,
-                                    color: canSend
-                                        ? AppColors.surface
-                                        : AppColors.subtle),
+              if (slash != null)
+                SlashMenu(
+                  commands: slash,
+                  onPick: (c) => _setText(c.text),
+                ),
+              if (hero) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: AppSpacing.s8),
+                  child: field,
+                ),
+                const SizedBox(height: AppSpacing.s8),
+                Row(
+                  children: [
+                    const SizedBox(width: AppSpacing.s8),
+                    // Keys shrink (labels cut with …) on narrow phones or
+                    // large text; the send button never moves.
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: _ComposerKey(
+                              icon: const Icon(Icons.attach_file_rounded,
+                                  size: 16),
+                              label: 'Attach CV',
+                              onTap: busy || outOfMessages ? null : onAttach,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: AppSpacing.s8),
+                          Flexible(
+                            child: _ComposerKey(
+                              icon: const SlashKeycap(),
+                              label: 'Commands',
+                              semantics:
+                                  'Show everything Nijo can do (or type /)',
+                              onTap: busy || outOfMessages
+                                  ? null
+                                  : _toggleCommands,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: AppSpacing.s8),
+                    send,
+                  ],
+                ),
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: 'Attach a CV',
+                      onPressed: busy || outOfMessages ? null : onAttach,
+                      icon: const Icon(Icons.attach_file_rounded),
+                      color: AppColors.muted,
+                      disabledColor: AppColors.subtle,
+                    ),
+                    Expanded(child: field),
+                    const SizedBox(width: AppSpacing.s8),
+                    send,
+                  ],
+                ),
               if (footer != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -1955,6 +1948,126 @@ class _UpgradeBody extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Nijo · here to help with your job search" + NEW (web welcome pill).
+class _HereToHelpPill extends StatelessWidget {
+  const _HereToHelpPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.fullAll,
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.card,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.auto_awesome, size: 13, color: AppColors.brand950),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              'Nijo · here to help with your job search',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption.copyWith(
+                color: AppColors.brand950,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.brand100,
+              borderRadius: AppRadius.fullAll,
+            ),
+            child: Text(
+              'NEW',
+              style: AppText.micro.copyWith(
+                color: AppColors.brand950,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                height: 1.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A labelled key in the welcome message box (web Attach CV / Commands).
+class _ComposerKey extends StatelessWidget {
+  final Widget icon;
+  final String label;
+  final String? semantics;
+  final VoidCallback? onTap;
+
+  const _ComposerKey({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.semantics,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final on = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: semantics ?? label,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: on ? 1 : 0.45,
+        child: Material(
+          color: AppColors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadius.mdAll,
+            side: BorderSide(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 40,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconTheme(
+                      data: const IconThemeData(color: AppColors.brand950),
+                      child: icon,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(
+                          color: AppColors.brand950,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

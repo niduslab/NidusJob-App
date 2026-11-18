@@ -83,3 +83,26 @@ final interviewDayProvider =
   final result = await ref.watch(assistantRepositoryProvider).getInterviewDay();
   return result.fold((f) => throw f.message, (d) => d);
 });
+
+// ── Nijo's journey ───────────────────────────────────────────────────────────
+
+/// Nijo's eight milestones with the user (Home card + celebrations).
+class JourneyNotifier extends AsyncNotifier<NijoJourney> {
+  @override
+  Future<NijoJourney> build() async {
+    final result = await ref.read(assistantRepositoryProvider).getJourney();
+    return result.fold((f) => throw f.message, (j) => j);
+  }
+
+  /// Everything new counts as celebrated once the first one is shown (web:
+  /// no queue of toasts).
+  Future<void> markSeen() async {
+    final j = state.value;
+    if (j == null || j.fresh.isEmpty) return;
+    state = AsyncData(j.withoutFresh());
+    await ref.read(assistantRepositoryProvider).markJourneySeen(j.fresh);
+  }
+}
+
+final journeyProvider =
+    AsyncNotifierProvider<JourneyNotifier, NijoJourney>(JourneyNotifier.new);
