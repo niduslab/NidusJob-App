@@ -95,6 +95,15 @@ class AppColors {
   /// brand colour: buttons, links and tabs stay teal.
   static const Color heroHeadline = Color(0xFF16A34A);
 
+  /// Nijo idea tiles (web AssistantWelcome accents): one colour per idea
+  /// icon square. Only on Nijo's welcome screen.
+  static const Color ideaTeal = Color(0xFF0F766E);
+  static const Color ideaGreen = Color(0xFF047857);
+  static const Color ideaCyan = Color(0xFF0E7490);
+  static const Color ideaPurple = Color(0xFF6D28D9);
+  static const Color ideaAmber = Color(0xFFB45309);
+  static const Color ideaBlue = Color(0xFF0369A1);
+
   /// Frosted bottom-bar fill, over a 20px blur.
   static const Color glass = Color(0xDBFFFFFF); // white @ 86%
 

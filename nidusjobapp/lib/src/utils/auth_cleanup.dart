@@ -14,6 +14,7 @@ import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dar
 import 'package:nidusjob_mobile/src/features/saved_jobs/provider/saved_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/features/search/provider/search_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/autopilot_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
@@ -65,4 +66,5 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(assistantAccessProvider);
   ref.invalidate(autoApplyProvider);
   ref.invalidate(heldJobsProvider);
+  ref.invalidate(journeyProvider);
 }

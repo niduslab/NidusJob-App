@@ -64,7 +64,7 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
   3. ✅ **Live answers** (2026-11-14, `feature/nijo_autopilot`): `POST /assistant/chat/stream/` (SSE: tool steps, then the answer word by word; falls back to the normal call).
   4. ✅ **Chat tools** (2026-11-14): search (`/assistant/search/`), pins (`/assistant/pins/`, `messages/{id}/pin/`), answer feedback (`messages/{id}/feedback/`).
   5. ✅ **Nijo settings** (2026-11-14): memories (`/assistant/memories/`), daily brief on/off + hour (`/assistant/brief/`).
-  6. 🟡 **Mock interview** (2026-11-14: typed answers + interview-day card done; voice answers and journey milestones not done) (`/assistant/mock-interview/`, scored answers) + interview day (`/assistant/interview-day/`); **journey** milestones (`/assistant/journey/`).
+  6. 🟡 **Mock interview** (2026-11-14: typed answers + interview-day card done; voice answers not done; journey milestones + Hired party + gear / festival outfits / dance ✅ 2026-11-18 `feature/nijo_journey`) (`/assistant/mock-interview/`, scored answers) + interview day (`/assistant/interview-day/`); **journey** milestones (`/assistant/journey/`).
   - Web-only cosmetics not planned: 3D look, gear, dance.
 - **Mascot:** web's Nijo cricket ported 1:1 (`nijo_avatar.dart`): 8 moods, blink, antennae, hop/shake, sparkles; still under reduce motion. Header BETA + "Online · ready to help" + chat-title pill.
 - **Welcome hero:** web's orbits + drop-in + landing burst + typed speech bubble + tap reactions (`nijo_hero.dart`).

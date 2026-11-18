@@ -6,8 +6,10 @@ import 'package:flutter/physics.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/nijo_gear.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_gear_scope.dart';
 
 // Nijo on the welcome screen — a port of the web's `Assistant/NijoHero.tsx`:
 // two dashed orbits with glowing moons, he drops in with a bounce, cheers
@@ -15,6 +17,10 @@ import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 // tapped. Effect colours are the web's own.
 
 const _mintMoon = Color(0xFF62F3B7);
+// Podium (web AssistantWelcome Podium).
+const _podiumTop = [Color(0xFFFFFFFF), Color(0xFFEFFCF5), Color(0xFFC6EEDB)];
+const _podiumSides = [Color(0xFFBCE6D2), Color(0xFFABDDC6), Color(0xFF99D3B9)];
+const _podiumShadow = Color(0xFF003D37);
 const _cyanMoon = Color(0xFF22D3EE);
 const _confetti = [
   Color(0xFF62F3B7),
@@ -79,10 +85,16 @@ class _NijoHeroState extends State<NijoHero> with TickerProviderStateMixin {
 
   bool get _reduce => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-  List<String> get _hello => [
-        "Hi${widget.name.isEmpty ? '' : ' ${widget.name}'}! I'm Nijo.",
-        'What shall we do today?',
-      ];
+  /// On festival days he greets for the day first (web festivalLine).
+  List<String> get _hello {
+    final dressed = NijoGearScope.maybeOf(context)?.festival != null;
+    final festival = dressed ? festivalOn()?.greeting : null;
+    return [
+      ?festival,
+      "Hi${widget.name.isEmpty ? '' : ' ${widget.name}'}! I'm Nijo.",
+      'What shall we do today?',
+    ];
+  }
 
   @override
   void didChangeDependencies() {
@@ -110,7 +122,10 @@ class _NijoHeroState extends State<NijoHero> with TickerProviderStateMixin {
     });
     _after(1700, () {
       setState(() => _stage = _Stage.talk);
-      _after(2800, () => setState(() => _line = 1));
+      // One line every 2.8 s, ending on "What shall we do today?".
+      for (var i = 1; i < _hello.length; i++) {
+        _after(2800 * i, () => setState(() => _line = i));
+      }
     });
   }
 
@@ -157,7 +172,11 @@ class _NijoHeroState extends State<NijoHero> with TickerProviderStateMixin {
 
   String? get _text {
     if (_poke >= 0) return _pokes[_poke % _pokes.length];
-    if (_stage == _Stage.talk) return _hello[_line];
+    if (_stage == _Stage.talk) {
+      final lines = _hello;
+      // Animations off: straight to the last line.
+      return lines[_reduce ? lines.length - 1 : _line.clamp(0, lines.length - 1)];
+    }
     return null;
   }
 
@@ -173,6 +192,21 @@ class _NijoHeroState extends State<NijoHero> with TickerProviderStateMixin {
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
+          // The podium he lands on (stays put while he drops in).
+          Positioned(
+            top: NijoHero.bubbleSpace + box / 2 + size * 0.32,
+            child: IgnorePointer(
+              child: SizedBox(
+                width: size * 1.9,
+                height: size * 0.5,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _PodiumPainter(_orbit, glow: !_reduce),
+                  ),
+                ),
+              ),
+            ),
+          ),
           // Nijo + orbits, dropping in.
           Positioned(
             top: NijoHero.bubbleSpace,
@@ -462,4 +496,65 @@ class _BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BurstPainter old) => false;
+}
+
+/// A mint stand with stacked rims and a softly pulsing mint ring (web
+/// Podium): a shadow, the top, then the ring.
+class _PodiumPainter extends CustomPainter {
+  final Animation<double> t;
+  final bool glow;
+  _PodiumPainter(this.t, {required this.glow}) : super(repaint: t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height * 0.62;
+    final top = Rect.fromLTWH(0, 0, w, h);
+
+    // Soft shadow under it.
+    canvas.drawOval(
+      Rect.fromLTWH(w * 0.04, h * 0.6, w * 0.92, h * 0.85),
+      Paint()
+        ..color = _podiumShadow.withValues(alpha: 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+    );
+    // Rims: three stacked edges (web box-shadow 2 / 4 / 6px).
+    for (var i = _podiumSides.length - 1; i >= 0; i--) {
+      canvas.drawOval(top.shift(Offset(0, 2.0 * (i + 1))),
+          Paint()..color = _podiumSides[i]);
+    }
+    // Top.
+    canvas.drawOval(
+      top,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.36),
+          radius: 1.0,
+          colors: _podiumTop,
+          stops: [0, 0.55, 1],
+        ).createShader(top),
+    );
+    // Glowing ring, pulsing 0.45 -> 1 -> 0.45 over 2.8 s.
+    final p = glow ? (t.value * 60 % 2.8) / 2.8 : 0.5;
+    final a = 0.45 + 0.55 * (0.5 - 0.5 * math.cos(p * 2 * math.pi));
+    final ring = top.deflate(7).inflate(0).translate(0, 0);
+    final inner = Rect.fromLTRB(ring.left + 7, ring.top, ring.right - 7, ring.bottom);
+    canvas.drawOval(
+      inner,
+      Paint()
+        ..color = _mintMoon.withValues(alpha: a * 0.6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawOval(
+      inner,
+      Paint()
+        ..color = _mintMoon.withValues(alpha: a * 0.95)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PodiumPainter old) => old.glow != glow;
 }

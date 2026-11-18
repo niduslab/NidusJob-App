@@ -24,6 +24,7 @@ class AssistantEndpoints {
   static String memory(int id) => '/assistant/memories/$id/';
   static const brief = '/assistant/brief/';
   static const interviewDay = '/assistant/interview-day/';
+  static const journey = '/assistant/journey/';
   static const mockInterview = '/assistant/mock-interview/';
   static String proposal(int actionId) =>
       '/assistant/auto-apply/proposal/$actionId/';

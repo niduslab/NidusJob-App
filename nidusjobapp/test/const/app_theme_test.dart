@@ -46,6 +46,7 @@ void main() {
           'offers/model/offer_model.dart', // admin-picked offer themes (web offerThemes.ts)
           'widgets/verified_badge.dart', // same seal colours as the web badge
           'assistant/view/nijo_avatar.dart', // Nijo mascot (web AssistantOrb)
+          'assistant/view/nijo_gear_paint.dart', // Nijo's accessories (web AssistantOrb)
           'assistant/view/nijo_hero.dart', // orbit moons + confetti (web NijoHero)
         }),
         isEmpty,

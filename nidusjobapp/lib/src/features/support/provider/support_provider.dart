@@ -6,7 +6,7 @@ import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 
-// ── Ticket list (filter = status) ────────────────────────────────────────────
+// ── Ticket list (filter = status)
 
 class SupportTicketsNotifier
     extends BackendPaginatedNotifier<SupportTicketModel> {
@@ -59,8 +59,11 @@ class SupportTicketsNotifier
   }
 }
 
-final supportTicketsProvider = NotifierProvider<SupportTicketsNotifier,
-    BackendPaginatedState<SupportTicketModel>>(SupportTicketsNotifier.new);
+final supportTicketsProvider =
+    NotifierProvider<
+      SupportTicketsNotifier,
+      BackendPaginatedState<SupportTicketModel>
+    >(SupportTicketsNotifier.new);
 
 // ── Single ticket (detail + reply + reopen) ──────────────────────────────────
 
@@ -106,5 +109,5 @@ class SupportTicketDetailNotifier extends AsyncNotifier<SupportTicketModel> {
 
 final supportTicketDetailProvider = AsyncNotifierProvider.autoDispose
     .family<SupportTicketDetailNotifier, SupportTicketModel, int>(
-  SupportTicketDetailNotifier.new,
-);
+      SupportTicketDetailNotifier.new,
+    );
