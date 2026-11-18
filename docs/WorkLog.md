@@ -2,6 +2,12 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-18 (Merge fix + release 1.1.3 (7))
+
+- After PRs #35 / #36 / #37 merged, main did not compile: `feed_view.dart` initState kept both pop-up blocks, the journey `Future.delayed` lost its closing `});` and the offer block ended up inside it (332 analyzer issues; Refer & Earn could also show twice). Branch `fix/home_popup_merge`: one 1.5 s block, at most one pop-up: journey celebration -> offer pop-up -> Refer & Earn. Analyze clean, 187 tests pass. No conflict markers left in docs / code.
+- Same branch: pubspec `1.1.2+6` -> `1.1.3+7`. `flutter build appbundle --release` -> `build/app/outputs/bundle/release/app-release.aab` (84.7 MB), upload key SHA-1 96:D3...:39:81, versionCode 7, screen.portrait required=false, permissions unchanged (CAMERA from SSLCommerz card-scan; no mic).
+- Contents vs 1.1.2 (6): support unread badge, offer pop-up, Nijo journey + level-up toast + Hired party + share card, Nijo gear / festival outfits / dance, Nijo welcome like web (podium, pill, rolling "I can", chips, idea tiles, Attach CV / Commands, / commands).
+
 ## 2026-11-18 (Nijo welcome screen like the web)
 
 - Owner sent nidusjob.com/jobseeker/assistant screenshots. Same branch `feature/nijo_journey`. Web `AssistantWelcome.tsx`, `ChatComposer.tsx`, `slashCommands.ts`.

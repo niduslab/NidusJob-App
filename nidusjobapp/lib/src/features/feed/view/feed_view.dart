@@ -100,21 +100,17 @@ class _FeedViewState extends ConsumerState<FeedView>
       ref.invalidate(interviewInvitationsProvider);
       ref.invalidate(dashboardInsightsProvider);
       ref.invalidate(activeOffersProvider);
-      // Refer & Earn: banner data + throttled promo popup (web shows it
-      // 1.5s after dashboard load). A live offer pop-up (web OfferModal, also
-      // after 1.5s) goes first; only one pop-up per Home open.
+      // 1.5 s after Home opens (web), at most ONE thing pops up, in this
+      // order: a new Nijo milestone celebration, a live offer pop-up (web
+      // OfferModal), the Refer & Earn promo (throttled).
       ref.invalidate(referralDashboardProvider);
-      // Nijo's journey: new milestones are celebrated first (web, 1.5 s);
-      // then no promo pop-up this time.
       ref.invalidate(journeyProvider);
+      ref.invalidate(popupOffersProvider);
       Future.delayed(const Duration(milliseconds: 1500), () async {
         if (!mounted) return;
         final celebrated = await maybeCelebrateJourney(context, ref,
             onSeeJourney: _scrollToJourney);
-        if (!celebrated && mounted) maybeShowReferEarnPromo(context, ref);
-      ref.invalidate(popupOffersProvider);
-      Future.delayed(const Duration(milliseconds: 1500), () async {
-        if (!mounted) return;
+        if (celebrated || !mounted) return;
         final offerShown = await maybeShowOfferPopup(context, ref);
         if (!offerShown && mounted) maybeShowReferEarnPromo(context, ref);
       });
