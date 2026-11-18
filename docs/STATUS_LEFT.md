@@ -31,7 +31,7 @@
 ### 3. Support Tickets ✅ DONE (2026-11-07, device-tested)
 - **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
 - **App:** `features/support/` — Settings → Help & Support → `/support` (status filter, list, New Ticket sheet with up to 5 files × 5 MB) → `/support/:id` (conversation, reply with files, reopen when resolved, closed = read-only). Notification + FCM taps for `support_ticket_*` open the ticket.
-- **Not done:** unread-count badge (`/support/tickets/unread-count/`).
+- ✅ **Unread badge** (2026-11-18, `feature/support_unread`): count on Settings → Help & support + dot on the Settings tab (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
 ### 4. Plan Feature Gates ✅ DONE (2026-11-07, merged PR #6/#7)
@@ -80,7 +80,7 @@ Goal: no "AI vibe" — one palette, type scale and component set, same as nidusj
 | 8 | 🟡 BUILT 2026-11-07 (`features/verification/`, `/verification`) — **Job-seeker verification** (ID documents → badge) | `/jobseeker/verification` (09-12, 10-24) | `GET/PATCH /auth/verification/jobseeker/`, `POST/DELETE …/documents/`, `POST …/submit/`, `…/resubmit/` |
 | 9 | 🟡 BUILT 2026-11-07 (auto-scan + card states + `ats_report_sheet.dart`) — **ATS resume score** | Resume page (10-25) | `POST /auth/profile/resumes/ats-check/ {resume_id, force}` |
 | 10 | 🟡 BUILT 2026-11-07 (`dashboard_insights_section.dart` on Home) — **Dashboard insights** (pipeline, weekly activity, next steps) | dashboard (10-31) | `GET /dashboard/jobseeker/insights/` |
-| 11 | 🟡 BUILT 2026-11-08 (`features/offers/`: Home + Plans banner, `/offer/:slug`, claim → checkout w/ auto coupon; modal popup not ported) — **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
+| 11 | 🟡 BUILT 2026-11-08 (`features/offers/`: Home + Plans banner, `/offer/:slug`, claim → checkout w/ auto coupon; modal pop-up ✅ 2026-11-18 `feature/offer_popup`, once a day per offer) — **Promotional offers** (top bar / modal / claim) | (10-20) | `GET /payment/offers/active/?placement=&audience=`, `GET /payment/offers/{slug}/`, `POST …/{slug}/claim/` |
 | 12 | 🟡 BUILT 2026-11-07 ("Remote only" chip in All Jobs) — **Remote jobs** filter/page | `/remote-jobs` (08-30) | `GET /jobs/posts/?work_mode=remote` |
 | 13 | 🟡 BUILT 2026-11-07 (`field_rules_provider.dart`, all profile forms) — **Profile field requirements** (required asterisks/validation from server) | (08-23) | `GET /auth/profile/jobseeker/field-requirements/` |
 | 14 | ❌ NOT A GAP — **Start a new conversation** | web: only employers start chats (candidate cards / pipeline); job seekers reply only. App already matches. | — |

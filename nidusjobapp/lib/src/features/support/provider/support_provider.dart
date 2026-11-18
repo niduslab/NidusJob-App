@@ -1,12 +1,69 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/model/support_ticket_model.dart';
 import 'package:nidusjob_mobile/src/features/support/repository/support_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
+import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
 import 'package:nidusjob_mobile/src/utils/paginated_list.dart';
 
 // ── Ticket list (filter = status)
+class SupportUnreadNotifier extends Notifier<int> {
+  static const pollEvery = Duration(minutes: 2);
+
+  @override
+  int build() {
+    final userId = ref.watch(
+      authProvider.select((a) => a.whenOrNull(data: (u) => u?.id)),
+    );
+    if (userId == null) return 0;
+
+    var inFront = true;
+    final poll = Timer.periodic(pollEvery, (_) {
+      if (inFront) refresh();
+    });
+    final lifecycle = AppLifecycleListener(
+      onResume: () {
+        inFront = true;
+        refresh();
+      },
+      onHide: () => inFront = false,
+    );
+    final ws = ref.read(wsServiceProvider).events.listen((event) {
+      final t = event['type'] as String? ?? '';
+      if (t != 'notification' && t != 'send_notification') return;
+      final data = event['data'] ?? event['notification_data'];
+      final type = data is Map
+          ? data['notification_type'] ?? data['type']
+          : null;
+      if (type is String && type.startsWith('support_ticket')) refresh();
+    });
+    ref.onDispose(() {
+      poll.cancel();
+      lifecycle.dispose();
+      ws.cancel();
+    });
+
+    Future.microtask(refresh);
+    return 0;
+  }
+
+  Future<void> refresh() async {
+    final result = await SupportRepository(
+      dio: ref.read(dioProvider),
+    ).getUnreadCount();
+    if (!ref.mounted) return;
+    result.fold((_) {}, (count) => state = count);
+  }
+}
+
+final supportUnreadProvider = NotifierProvider<SupportUnreadNotifier, int>(
+  SupportUnreadNotifier.new,
+);
 
 class SupportTicketsNotifier
     extends BackendPaginatedNotifier<SupportTicketModel> {
@@ -78,8 +135,12 @@ class SupportTicketDetailNotifier extends AsyncNotifier<SupportTicketModel> {
     _repo = SupportRepository(dio: ref.read(dioProvider));
     final result = await _repo.getTicket(ticketId);
     return result.fold((f) => throw f.message, (ticket) {
-      // Opening the ticket marks it read server-side; mirror that in the list.
+      // Opening the ticket marks it read server-side; mirror that in the list
+      // and the nav badge.
       _syncList(ticket.copyWith(unread: false));
+      if (ref.exists(supportUnreadProvider)) {
+        ref.read(supportUnreadProvider.notifier).refresh();
+      }
       return ticket;
     });
   }

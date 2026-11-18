@@ -48,6 +48,7 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(billingHistoryProvider);
   // Support
   ref.invalidate(supportTicketsProvider);
+  ref.invalidate(supportUnreadProvider);
   // Notifications
   ref.invalidate(notificationPreferencesProvider);
   // Dashboard
