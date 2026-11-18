@@ -2,6 +2,13 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-18 (Offer pop-up, web OfferModal)
+
+- Branch `feature/offer_popup` (from main; support badge stays on `feature/support_unread`).
+- `popupOffersProvider`: `GET /payment/offers/active/?placement=modal&audience=job_seeker`. `offers/view/offer_popup.dart`: `maybeShowOfferPopup` + `OfferPopup` dialog. Offer colour top (gift icon, close, badge, "N% OFF", title, subtitle); body: plan chip, struck original + final price + "You save", coupon code (tap = copy, "Copied!", "Already added for you at checkout."), countdown, Claim / Auto-applied / Activate steps, CTA (offer cta_text) -> offer page (existing claim -> checkout), Need help? phone/email (tel:/mailto:), Maybe later. No confetti/tilt (no AI vibe).
+- When: Home, 1.5 s after open (web). Web shows it every page load until closed; app shows each offer at most once per app session and once per 24 h (`offer_popup_last_<slug>` in prefs). If it opens, the Refer & Earn pop-up is skipped that time (never two pop-ups). Never over another screen/dialog. Home banner unchanged.
+- Test `test/features/offer_popup_test.dart` (7: content, copy, expired, session/day limit, new offer same day, 320/412dp). Render checked (close button clip fixed). Analyze clean, 164 tests pass.
+
 ## 2026-11-17 (Release 1.1.2 (6): portrait feature fix)
 
 - Play blocked review of 1.1.2 (5): "android.hardware.screen.portrait" required, limiting Phone/Tablet/Desktop/XR. Source: `flutter_sslcommerz` -> `com.sslwireless.sdk:card-scan:1.0.7` `io.card.payment.CardIOActivity` with `screenOrientation=portrait` (Play infers the feature).

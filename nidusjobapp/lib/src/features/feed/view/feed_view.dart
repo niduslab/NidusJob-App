@@ -34,6 +34,7 @@ import 'package:nidusjob_mobile/src/features/interview_invitations/provider/inte
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_invitations_banner.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
 import 'package:nidusjob_mobile/src/features/offers/provider/offer_provider.dart';
+import 'package:nidusjob_mobile/src/features/offers/view/offer_popup.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_widgets.dart';
 import 'package:nidusjob_mobile/src/features/referrals/provider/referral_provider.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/referral_promo.dart';
@@ -97,10 +98,14 @@ class _FeedViewState extends ConsumerState<FeedView>
       ref.invalidate(dashboardInsightsProvider);
       ref.invalidate(activeOffersProvider);
       // Refer & Earn: banner data + throttled promo popup (web shows it
-      // 1.5s after dashboard load).
+      // 1.5s after dashboard load). A live offer pop-up (web OfferModal, also
+      // after 1.5s) goes first; only one pop-up per Home open.
       ref.invalidate(referralDashboardProvider);
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) maybeShowReferEarnPromo(context, ref);
+      ref.invalidate(popupOffersProvider);
+      Future.delayed(const Duration(milliseconds: 1500), () async {
+        if (!mounted) return;
+        final offerShown = await maybeShowOfferPopup(context, ref);
+        if (!offerShown && mounted) maybeShowReferEarnPromo(context, ref);
       });
     });
   }

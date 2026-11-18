@@ -14,6 +14,15 @@ final activeOffersProvider = FutureProvider<List<OfferModel>>((ref) async {
   return result.fold((_) => const [], (offers) => offers);
 });
 
+/// Live offers the admin set to show as the web pop-up ("modal" placement),
+/// highest priority first. Errors give an empty list.
+final popupOffersProvider = FutureProvider<List<OfferModel>>((ref) async {
+  final result = await ref
+      .read(offerRepositoryProvider)
+      .getActive(placement: 'modal');
+  return result.fold((_) => const [], (offers) => offers);
+});
+
 final offerBySlugProvider = FutureProvider.autoDispose
     .family<OfferModel, String>((ref, slug) async {
   final result = await ref.read(offerRepositoryProvider).getOffer(slug);
