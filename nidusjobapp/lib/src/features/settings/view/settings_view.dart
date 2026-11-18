@@ -18,9 +18,11 @@ import 'package:nidusjob_mobile/src/features/notifications/view/notification_set
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/count_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/verified_badge.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 
@@ -177,6 +179,7 @@ class SettingsView extends ConsumerWidget {
               _SettingsTile(
                 icon: Icons.support_agent_rounded,
                 label: 'Help & support',
+                badge: ref.watch(supportUnreadProvider),
                 onTap: () => context.push(SupportView.routePath),
               ),
             ]),
@@ -304,11 +307,15 @@ class _SettingsTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool destructive;
 
+  /// Unread count shown before the chevron (support replies).
+  final int badge;
+
   const _SettingsTile({
     required this.icon,
     required this.label,
     required this.onTap,
     this.destructive = false,
+    this.badge = 0,
   });
 
   @override
@@ -328,8 +335,21 @@ class _SettingsTile extends StatelessWidget {
       ),
       trailing: destructive
           ? null
-          : const Icon(Icons.chevron_right_rounded,
-              size: 20, color: AppColors.muted),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (badge > 0) ...[
+                  Semantics(
+                    label: badge == 1 ? '1 new reply' : '$badge new replies',
+                    excludeSemantics: true,
+                    child: CountBadge(badge),
+                  ),
+                  const SizedBox(width: AppSpacing.s8),
+                ],
+                const Icon(Icons.chevron_right_rounded,
+                    size: 20, color: AppColors.muted),
+              ],
+            ),
       contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.s16, vertical: 2),
     );

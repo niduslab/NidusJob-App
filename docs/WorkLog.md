@@ -2,6 +2,13 @@
 
 Newest on top. One entry per work session.
 
+## 2026-11-18 (Web audit + support unread badge)
+
+- Web audit: frontend `main` @ `e129029` (2026-11-14). Only new commit since `4c48747` is Nijo `<br>`/HTML in answers — app already has it (`assistant_format.dart`). Still not in app: Nijo journey (`/assistant/journey/`, JourneyCard, HiredParty, share card), Nijo gear (milestone/festival accessories) + dance, voice typing (`useSpeechInput`) / voice mock answers, NijoJobHunt; small: support unread badge, offer modal popup, WS re-subscribe for invitations. Owner order: badge -> offer popup -> journey -> voice -> gear.
+- Branch `feature/support_unread`: `GET /support/tickets/unread-count/` (`{count}`, also accepts `{data:{count}}`; live server answers 401 without login). `supportUnreadProvider` (support_provider.dart): 0 when logged out; refreshes every 2 min while the app is in front (web), on app resume, on live `support_ticket_*` WS notifications, and after a ticket is opened. Reset on logout (auth_cleanup).
+- UI: red count on Settings -> "Help & support" (new shared `widgets/count_badge.dart`, 99+), red dot on the Settings tab (`FloatingNavBar`, label "Settings, new support reply"). Ticket list already highlighted unread tickets.
+- `test/features/support_unread_test.dart` (6). Analyze clean, 163 tests pass.
+
 ## 2026-11-17 (Release 1.1.2 (6): portrait feature fix)
 
 - Play blocked review of 1.1.2 (5): "android.hardware.screen.portrait" required, limiting Phone/Tablet/Desktop/XR. Source: `flutter_sslcommerz` -> `com.sslwireless.sdk:card-scan:1.0.7` `io.card.payment.CardIOActivity` with `screenOrientation=portrait` (Play infers the feature).
