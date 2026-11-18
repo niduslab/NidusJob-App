@@ -31,7 +31,7 @@
 ### 3. Support Tickets ✅ DONE (2026-11-07, device-tested)
 - **Web:** `/jobseeker/support`, `/jobseeker/support/:ticketId`.
 - **App:** `features/support/` — Settings → Help & Support → `/support` (status filter, list, New Ticket sheet with up to 5 files × 5 MB) → `/support/:id` (conversation, reply with files, reopen when resolved, closed = read-only). Notification + FCM taps for `support_ticket_*` open the ticket.
-- **Not done:** unread-count badge (`/support/tickets/unread-count/`).
+- ✅ **Unread badge** (2026-11-18, `feature/support_unread`): count on Settings → Help & support + dot on the Settings tab (`/support/tickets/unread-count/`).
 - **Endpoints:** `GET/POST /support/tickets/` (multipart), `GET /support/tickets/{id}/`, `POST …/{id}/replies/`, `POST …/{id}/reopen/`, `GET /support/tickets/unread-count/`.
 
 ### 4. Plan Feature Gates ✅ DONE (2026-11-07, merged PR #6/#7)

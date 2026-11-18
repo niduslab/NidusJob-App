@@ -45,6 +45,26 @@ class SupportRepository {
     }
   }
 
+  // GET /support/tickets/unread-count/ → {count}: tickets with a support
+  // reply the user hasn't opened yet (web nav badge).
+  FutureEither<int> getUnreadCount() async {
+    try {
+      final resp = await _dio.get(SupportEndpoints.unreadCount);
+      final body = resp.data;
+      num? count;
+      if (body is Map<String, dynamic>) {
+        final data = body['data'];
+        count = (body['count'] ??
+            (data is Map<String, dynamic> ? data['count'] : null)) as num?;
+      }
+      return right(count?.toInt() ?? 0);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   // GET /support/tickets/{id}/ — also marks the ticket read server-side.
   FutureEither<SupportTicketModel> getTicket(int id) =>
       _detailCall(() => _dio.get(SupportEndpoints.ticket(id)));

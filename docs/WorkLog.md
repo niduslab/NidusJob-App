@@ -8,6 +8,12 @@ Newest on top. One entry per work session.
 - `popupOffersProvider`: `GET /payment/offers/active/?placement=modal&audience=job_seeker`. `offers/view/offer_popup.dart`: `maybeShowOfferPopup` + `OfferPopup` dialog. Offer colour top (gift icon, close, badge, "N% OFF", title, subtitle); body: plan chip, struck original + final price + "You save", coupon code (tap = copy, "Copied!", "Already added for you at checkout."), countdown, Claim / Auto-applied / Activate steps, CTA (offer cta_text) -> offer page (existing claim -> checkout), Need help? phone/email (tel:/mailto:), Maybe later. No confetti/tilt (no AI vibe).
 - When: Home, 1.5 s after open (web). Web shows it every page load until closed; app shows each offer at most once per app session and once per 24 h (`offer_popup_last_<slug>` in prefs). If it opens, the Refer & Earn pop-up is skipped that time (never two pop-ups). Never over another screen/dialog. Home banner unchanged.
 - Test `test/features/offer_popup_test.dart` (7: content, copy, expired, session/day limit, new offer same day, 320/412dp). Render checked (close button clip fixed). Analyze clean, 164 tests pass.
+## 2026-11-18 (Web audit + support unread badge)
+
+- Web audit: frontend `main` @ `e129029` (2026-11-14). Only new commit since `4c48747` is Nijo `<br>`/HTML in answers — app already has it (`assistant_format.dart`). Still not in app: Nijo journey (`/assistant/journey/`, JourneyCard, HiredParty, share card), Nijo gear (milestone/festival accessories) + dance, voice typing (`useSpeechInput`) / voice mock answers, NijoJobHunt; small: support unread badge, offer modal popup, WS re-subscribe for invitations. Owner order: badge -> offer popup -> journey -> voice -> gear.
+- Branch `feature/support_unread`: `GET /support/tickets/unread-count/` (`{count}`, also accepts `{data:{count}}`; live server answers 401 without login). `supportUnreadProvider` (support_provider.dart): 0 when logged out; refreshes every 2 min while the app is in front (web), on app resume, on live `support_ticket_*` WS notifications, and after a ticket is opened. Reset on logout (auth_cleanup).
+- UI: red count on Settings -> "Help & support" (new shared `widgets/count_badge.dart`, 99+), red dot on the Settings tab (`FloatingNavBar`, label "Settings, new support reply"). Ticket list already highlighted unread tickets.
+- `test/features/support_unread_test.dart` (6). Analyze clean, 163 tests pass.
 
 ## 2026-11-17 (Release 1.1.2 (6): portrait feature fix)
 

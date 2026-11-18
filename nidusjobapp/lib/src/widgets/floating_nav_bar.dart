@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
@@ -96,6 +97,7 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
   @override
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
+    final supportUnread = ref.watch(supportUnreadProvider);
     return LayoutBuilder(builder: (context, constraints) {
       // Phones under 400dp (most Android) get tighter margins so all four
       // labels have room; labels also scale down instead of being clipped.
@@ -164,6 +166,11 @@ class _FloatingNavBarState extends ConsumerState<FloatingNavBar> {
                                   child: _NavItem(
                                     item: _items[i],
                                     selected: i == widget.currentIndex,
+                                    // New support reply → dot on Settings
+                                    // (Help & support lives there).
+                                    dot: _items[i].path ==
+                                            SettingsView.routePath &&
+                                        supportUnread > 0,
                                     onTap: () => _handleTap(i),
                                   ),
                                 ),
@@ -222,12 +229,14 @@ class _Glass extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   final NavBarItem item;
   final bool selected;
+  final bool dot;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.item,
     required this.selected,
     required this.onTap,
+    this.dot = false,
   });
 
   @override
@@ -236,7 +245,7 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: item.label,
+      label: dot ? '${item.label}, new support reply' : item.label,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -249,14 +258,35 @@ class _NavItem extends StatelessWidget {
               SizedBox(
                 height: _kPillH,
                 child: Center(
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.fast,
-                    child: Icon(
-                      selected ? item.activeIcon : item.icon,
-                      key: ValueKey(selected),
-                      color: color,
-                      size: 24,
-                    ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: AppMotion.fast,
+                        child: Icon(
+                          selected ? item.activeIcon : item.icon,
+                          key: ValueKey(selected),
+                          color: color,
+                          size: 24,
+                        ),
+                      ),
+                      if (dot)
+                        Positioned(
+                          top: -1,
+                          right: -2,
+                          child: Container(
+                            key: const ValueKey('nav-dot'),
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: AppColors.error,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: AppColors.surface, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
