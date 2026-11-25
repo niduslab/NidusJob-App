@@ -80,18 +80,31 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     );
   }
 
+  Future<void>? _logoutInFlight;
+
   Future<String?> logout() async {
-    state = const AsyncLoading();
-    // Before the session is cleared — the unregister call needs auth.
-    await FcmService.unregister(ref.read(dioProvider));
-    await _repo.logout();
-    await GoogleAuthService.signOut();
-    await _persist(null);
-    // Clear all cached user data before auth state goes null so the next
-    // user never sees the previous user's data.
-    invalidateAllUserProviders(ref);
-    state = const AsyncData(null);
+    // Several failing requests can each ask for a logout at once (401 →
+    // refresh fails); run it once so a late one can't undo a new sign-in.
+    await (_logoutInFlight ??=
+        _logout().whenComplete(() => _logoutInFlight = null));
     return null;
+  }
+
+  Future<void> _logout() async {
+    state = const AsyncLoading();
+    try {
+      // Before the session is cleared — the unregister call needs auth.
+      await FcmService.unregister(ref.read(dioProvider));
+      await _repo.logout();
+      await GoogleAuthService.signOut();
+      await _persist(null);
+      // Clear all cached user data before auth state goes null so the next
+      // user never sees the previous user's data.
+      invalidateAllUserProviders(ref);
+    } finally {
+      // Never leave auth in loading: the router waits on it.
+      state = const AsyncData(null);
+    }
   }
 
   /// Deletes the account on the server, then clears the local session like

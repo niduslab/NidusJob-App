@@ -48,7 +48,9 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(billingHistoryProvider);
   // Support
   ref.invalidate(supportTicketsProvider);
-  ref.invalidate(supportUnreadProvider);
+  // Not supportUnreadProvider: it watches authProvider and resets itself.
+  // Invalidating it from AuthNotifier is a Riverpod circular dependency,
+  // which threw mid-logout and left auth stuck in loading.
   // Notifications
   ref.invalidate(notificationPreferencesProvider);
   // Dashboard

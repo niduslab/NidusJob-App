@@ -79,7 +79,9 @@ class AuthInterceptor extends Interceptor {
             detail.contains('Authentication credentials were not provided'));
   }
 
+  // Calls made by logout itself: a 401 here must not start another logout.
   bool _isRefreshEndpoint(DioException err) =>
       err.requestOptions.path.contains('/auth/login/token/refresh/') ||
-      err.requestOptions.path.contains('/auth/logout/');
+      err.requestOptions.path.contains('/auth/logout/') ||
+      err.requestOptions.path.contains('/push/devices/unregister/');
 }
