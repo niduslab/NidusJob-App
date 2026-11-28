@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -48,6 +51,41 @@ class Applications extends ConsumerStatefulWidget {
 }
 
 class _ApplicationsState extends ConsumerState<Applications> {
+  // Nijo slides away while the user scrolls down so it doesn't cover
+  // content, and comes back on scroll up, shortly after scrolling stops,
+  // or on a new page.
+  final _nijoVisible = ValueNotifier<bool>(true);
+  Timer? _nijoShowTimer;
+
+  void _showNijo() {
+    _nijoShowTimer?.cancel();
+    _nijoVisible.value = true;
+  }
+
+  bool _onPageScroll(ScrollNotification n) {
+    // Horizontal card rows (companies, jobs) don't hide Nijo.
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is UserScrollNotification) {
+      if (n.direction == ScrollDirection.reverse) {
+        _nijoShowTimer?.cancel();
+        _nijoVisible.value = false;
+      } else if (n.direction == ScrollDirection.forward) {
+        _showNijo();
+      }
+    } else if (n is ScrollEndNotification && !_nijoVisible.value) {
+      _nijoShowTimer?.cancel();
+      _nijoShowTimer = Timer(const Duration(milliseconds: 900), _showNijo);
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _nijoShowTimer?.cancel();
+    _nijoVisible.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -76,6 +114,9 @@ class _ApplicationsState extends ConsumerState<Applications> {
 
     // Keep WsService alive for the lifetime of the app.
     ref.watch(wsServiceProvider);
+
+    // A new page always starts with Nijo visible.
+    ref.listen<String>(currentRoutePathProvider, (_, _) => _showNijo());
 
     // Listen for real-time notification events and show in-app toasts.
     ref.listen<NotificationListState>(notificationListProvider, (prev, next) {
@@ -144,7 +185,10 @@ class _ApplicationsState extends ConsumerState<Applications> {
             return Stack(
               children: [
                 // Every Nijo wears what the user earned (+ festival outfit).
-                NijoGearHost(signedIn: isLoggedIn, child: child!),
+                NotificationListener<ScrollNotification>(
+                  onNotification: _onPageScroll,
+                  child: NijoGearHost(signedIn: isLoggedIn, child: child!),
+                ),
                 if (showFab)
                   Positioned(
                     bottom: 24,
@@ -155,7 +199,23 @@ class _ApplicationsState extends ConsumerState<Applications> {
                   Positioned(
                     bottom: nijoBottom,
                     right: nijoRight,
-                    child: const NijoLauncher(),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _nijoVisible,
+                      builder: (context, visible, launcher) => IgnorePointer(
+                        ignoring: !visible,
+                        child: AnimatedSlide(
+                          offset: visible ? Offset.zero : const Offset(1.6, 0),
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: AnimatedOpacity(
+                            opacity: visible ? 1 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: launcher,
+                          ),
+                        ),
+                      ),
+                      child: const NijoLauncher(),
+                    ),
                   ),
               ],
             );
