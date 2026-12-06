@@ -8,8 +8,10 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/resume_template.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/screening_question_model.dart';
+import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
@@ -65,6 +67,10 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   // AI resume state
   _AiAssetState _aiResumeState = _AiAssetState.idle;
   Uint8List? _aiResumeBytes;
+
+  // The AI resume's template and photo (chosen in the editor).
+  ResumeTemplate _aiTemplate = ResumeTemplate.fallback;
+  String? _aiPhoto;
   String? _aiResumeError;
   String? _aiResumeErrorCode;
   Map<String, dynamic>? _aiResumeData;
@@ -195,7 +201,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     }
 
     // Step 2: render PDF bytes (no credit consumed, not saved to any slot).
-    final pdfResult = await jobRepo.renderResumePdf(_aiResumeData!);
+    final pdfResult = await jobRepo.renderResumePdf(_aiResumeData!,
+        template: _aiTemplate.id, photo: _aiTemplate.photo ? _aiPhoto : null);
     if (!mounted) return;
 
     pdfResult.fold(
@@ -366,7 +373,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
   Future<void> _editAiResume() async {
     if (_aiResumeData == null) return;
     final result =
-        await Navigator.push<({Map<String, dynamic> data, Uint8List bytes})>(
+        await Navigator.push<AiResumeEditorResult>(
       context,
       MaterialPageRoute(
         builder: (_) => AiResumeEditorScreen(
@@ -374,6 +381,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
           initialBytes: _aiResumeBytes,
           jobId: widget.job.id,
           jobTitle: widget.job.title,
+          initialTemplate: _aiTemplate,
+          initialPhoto: _aiPhoto,
         ),
       ),
     );
@@ -381,6 +390,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     setState(() {
       _aiResumeData = result.data;
       _aiResumeBytes = result.bytes;
+      _aiTemplate = result.template;
+      _aiPhoto = result.photo;
     });
   }
 
@@ -436,6 +447,11 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
     await result.fold(
       (failure) async {
         setState(() => _isSubmitting = false);
+        // Profile below the minimum: the message says how far off it is,
+        // and the job page behind shows what's missing once this closes.
+        if (failure.code == 'profile_incomplete') {
+          ref.invalidate(applyRequirementProvider);
+        }
         _showOverlayError(failure.message);
       },
       (applicationId) async {
@@ -553,6 +569,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
                             onViewAiResume: _viewAiResume,
                             onDownloadAiResume: _downloadAiResume,
                             onEditAiResume: _editAiResume,
+                            aiTemplateLabel: _aiTemplate.label,
                           ),
                         1 => _CoverLetterStep(
                             coverChoice: _coverChoice,
@@ -835,6 +852,7 @@ class _ResumeStep extends StatelessWidget {
   final VoidCallback onViewAiResume;
   final VoidCallback onDownloadAiResume;
   final VoidCallback onEditAiResume;
+  final String aiTemplateLabel;
 
   const _ResumeStep({
     required this.resumeChoice,
@@ -852,6 +870,7 @@ class _ResumeStep extends StatelessWidget {
     required this.onViewAiResume,
     required this.onDownloadAiResume,
     required this.onEditAiResume,
+    required this.aiTemplateLabel,
   });
 
   @override
@@ -878,6 +897,7 @@ class _ResumeStep extends StatelessWidget {
             onView: onViewAiResume,
             onDownload: onDownloadAiResume,
             onEdit: onEditAiResume,
+            templateLabel: aiTemplateLabel,
           ),
         ),
         const SizedBox(height: AppSpacing.s12),
@@ -948,6 +968,9 @@ class _AiResumeExpandedContent extends StatelessWidget {
   final VoidCallback onDownload;
   final VoidCallback onEdit;
 
+  /// The PDF's template ("Minimal ATS"); changed in the editor.
+  final String templateLabel;
+
   const _AiResumeExpandedContent({
     required this.aiState,
     required this.aiError,
@@ -956,6 +979,7 @@ class _AiResumeExpandedContent extends StatelessWidget {
     required this.onView,
     required this.onDownload,
     required this.onEdit,
+    required this.templateLabel,
   });
 
   @override
@@ -983,9 +1007,10 @@ class _AiResumeExpandedContent extends StatelessWidget {
       _AiAssetState.done => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _ReadyRow(
+            _ReadyRow(
               title: 'AI resume ready',
-              subtitle: 'It will be sent with your application',
+              subtitle: 'Template: $templateLabel · tap Edit to change the '
+                  'look. It will be sent with your application.',
             ),
             const SizedBox(height: AppSpacing.s12),
             Row(

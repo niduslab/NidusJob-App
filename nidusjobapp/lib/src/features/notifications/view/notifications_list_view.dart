@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.dart';
 import 'package:intl/intl.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
-import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
-import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
-import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitation_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/model/notification_model.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_list_provider.dart';
-import 'package:nidusjob_mobile/src/features/support/view/support_ticket_view.dart';
-import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
+import 'package:nidusjob_mobile/src/services/fcm/notification_router.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
@@ -62,46 +56,23 @@ class _NotificationsListViewState
     _navigate(context, notif.notificationType, notif.data);
   }
 
+  // Same destinations as a push tap.
   static void _navigate(
       BuildContext context, String type, NotificationData data) {
-    switch (type) {
-      case 'support_ticket_replied':
-      case 'support_ticket_status_changed':
-      case 'support_ticket_reopened':
-      case 'support_ticket_created':
-        final ticketId = data.ticketId;
-        context.push(ticketId != null
-            ? SupportTicketView.pathFor(ticketId)
-            : SupportView.routePath);
-        break;
-      case 'job_interview_invitation_sent':
-      case 'job_interview_invitation_rescheduled':
-      case 'job_interview_invitation_cancelled':
-        final token = data.invitationToken;
-        context.push(token != null
-            ? InvitationDetailView.pathFor(token)
-            : InterviewInvitationsView.routePath);
-        break;
-      case 'new_job_match':
-      case 'job_alert':
-        context.push(RecommendedJobsView.routePath);
-        break;
-      // Nijo: answers needed, credits added, daily brief, activity.
-      case 'assistant_answers_needed':
-      case 'assistant_credits_added':
-      case 'assistant_daily_brief':
-      case 'assistant_activity':
-        context.push(assistantPathForLink(data.link));
-        break;
-      case 'application_status_update':
-      case 'application_accepted':
-      case 'interview_scheduled_notification':
-      case 'interview_scheduled':
-        context.push(AppliedJobsView.routePath);
-        break;
-      default:
-        break;
-    }
+    final job = data.job;
+    final path = NotificationRouter.pathFor(
+      type,
+      ticketId: data.ticketId,
+      invitationToken: data.invitationToken,
+      link: data.link,
+      applicationId: data.applicationId,
+      jobRef: job == null
+          ? null
+          : (job.jobSlug?.isNotEmpty == true
+              ? job.jobSlug
+              : (job.id > 0 ? '${job.id}' : null)),
+    );
+    if (path != null) context.push(path);
   }
 
   Future<void> _confirmDeleteAll(BuildContext context) async {

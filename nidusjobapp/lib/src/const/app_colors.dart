@@ -142,4 +142,21 @@ class AppColors {
   static const Color aiGlowOrange = Color(0xFFF69335);
   static const Color aiIconLight = Color(0xFF93FDA8);
   static const Color aiIconDark = Color(0xFF139048);
+
+  // Resume template swatches (AI resume picker) — each template's accent,
+  // same as the web's TEMPLATE_ACCENT.
+  static const Color resumeMinimal = Color(0xFF111827);
+  static const Color resumeModern = Color(0xFF1F4D7A);
+  static const Color resumeExecutive = Color(0xFF4A4038);
+  static const Color resumeCreative = Color(0xFF5A2A55);
+  static const Color resumeClassic = Color(0xFF111111);
+  static const Color resumeFinance = Color(0xFF6B2733);
+  static const Color resumeSales = Color(0xFF14233A);
+  static const Color resumeMarketing = Color(0xFF0F766E);
+  static const Color resumeGovernment = Color(0xFF1F2937);
+  static const Color resumeFederal = Color(0xFF111111);
+  static const Color resumeSoftware = Color(0xFF0F2A44);
+  static const Color resumeDataScience = Color(0xFF0E7490);
+  static const Color resumeProduct = Color(0xFF4338CA);
+  static const Color resumeUiUx = Color(0xFFDB2777);
 }

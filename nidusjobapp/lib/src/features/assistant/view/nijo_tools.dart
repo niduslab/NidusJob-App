@@ -76,6 +76,12 @@ class NijoMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = autopilot && (ref.watch(autoApplyProvider).value?.enabled ?? false);
+    // Web: an amber count of actions waiting for the user's OK, or a dot
+    // for activity they haven't seen yet.
+    final summary = ref.watch(activitySummaryProvider).value;
+    final seen = ref.watch(activitySeenProvider);
+    final waiting = summary?.counts?.pending ?? 0;
+    final fresh = waiting == 0 && seen > 0 && (summary?.latestId ?? 0) > seen;
     PopupMenuItem<String> item(String value, IconData icon, String label,
             [Widget? trailing]) =>
         PopupMenuItem(
@@ -91,12 +97,22 @@ class NijoMenuButton extends ConsumerWidget {
         );
 
     return PopupMenuButton<String>(
-      tooltip: 'More',
+      tooltip: waiting > 0
+          ? 'More — $waiting waiting for your OK'
+          : fresh
+              ? 'More — new activity'
+              : 'More',
       icon: Stack(
         clipBehavior: Clip.none,
         children: [
           const Icon(Icons.more_vert_rounded, color: AppColors.title),
-          if (on)
+          if (waiting > 0)
+            Positioned(
+              right: -6,
+              top: -6,
+              child: _WaitingBadge(count: waiting),
+            )
+          else if (on || fresh)
             Positioned(
               right: -1,
               top: -1,
@@ -129,8 +145,43 @@ class NijoMenuButton extends ConsumerWidget {
         item('memory', Icons.bookmarks_outlined, 'What Nijo remembers'),
         item('brief', Icons.wb_sunny_outlined, 'Daily brief'),
         item('mock', Icons.record_voice_over_outlined, 'Mock interview'),
-        item('activity', Icons.list_alt_rounded, "Nijo's activity"),
+        item(
+          'activity',
+          Icons.list_alt_rounded,
+          "Nijo's activity",
+          waiting > 0
+              ? AppStatusChip(label: '$waiting waiting', tone: AppTone.warning)
+              : fresh
+                  ? const AppStatusChip(label: 'New', tone: AppTone.success)
+                  : null,
+        ),
       ],
+    );
+  }
+}
+
+/// Amber count (9+) on Nijo's ⋮: actions waiting for the user's OK.
+class _WaitingBadge extends StatelessWidget {
+  final int count;
+  const _WaitingBadge({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18),
+      height: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.warningText,
+        borderRadius: AppRadius.fullAll,
+        border: Border.all(color: AppColors.surface, width: 1.5),
+      ),
+      child: Text(
+        count > 9 ? '9+' : '$count',
+        style: AppText.micro.copyWith(
+            color: AppColors.surface, fontWeight: FontWeight.w700, height: 1),
+      ),
     );
   }
 }

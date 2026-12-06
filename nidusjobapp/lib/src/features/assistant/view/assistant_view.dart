@@ -5,17 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/services/voice/voice_typing.dart';
+import 'package:nidusjob_mobile/src/widgets/voice_input.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/assistant_models.dart';
+import 'package:nidusjob_mobile/src/features/assistant/model/autopilot_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/autopilot_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_extras_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_cards.dart';
-import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/interview_day_card.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_tools.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_hero.dart';
@@ -62,9 +66,59 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
   /// CV upload in progress: (file name, 0–1).
   (String, double)? _upload;
 
+  /// Voice typing into the box (the mic key). Nijo listens while it's on.
+  late final VoiceTyping _voice = VoiceTyping(
+    onText: (text) {
+      _draft.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+      if (mounted) setState(() {});
+    },
+  );
+  bool _voiceWasOn = false;
+
+  /// A message to scroll to and highlight (from search or a pin).
+  int? _focusMessageId;
+  final _focusKey = GlobalKey();
+  int? _highlightId;
+  Timer? _highlightTimer;
+
+  /// Whether Nijo already chose what opens first (held jobs' chat, else
+  /// today's brief). Skipped when the user came for a chat or a question.
+  late bool _firstOpenChecked =
+      widget.conversationId != null || (widget.ask?.isNotEmpty ?? false);
+
+  /// Like the web: jobs Autopilot holds for answers open first, else
+  /// today's daily brief (once — it then counts as seen). Only on a fresh,
+  /// untouched chat.
+  Future<void> _openFirst(BriefState? brief, HeldJobsSummary? held) async {
+    final latest = brief?.latest;
+    final seen = await ref.read(briefSeenProvider.notifier).saved();
+    if (!mounted) return;
+    final chat = ref.read(assistantChatProvider);
+    if (!chat.isNew || chat.sending || _draft.text.trim().isNotEmpty) return;
+    final notifier = ref.read(assistantChatProvider.notifier);
+    if (held != null && held.count > 0 && held.conversationId != null) {
+      notifier.open(held.conversationId!);
+    } else if (latest != null && latest.today && latest.messageId > seen) {
+      notifier.open(latest.conversationId);
+    }
+  }
+
+  // Rebuild only when listening starts/stops (not on every level change).
+  void _onVoice() {
+    if (_voice.listening != _voiceWasOn && mounted) {
+      setState(() => _voiceWasOn = _voice.listening);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _voice
+      ..addListener(_onVoice)
+      ..loadLang();
     final id = widget.conversationId;
     if (id != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -80,6 +134,10 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
 
   @override
   void dispose() {
+    _voice
+      ..removeListener(_onVoice)
+      ..dispose();
+    _highlightTimer?.cancel();
     _draft.dispose();
     _focus.dispose();
     _scroll.dispose();
@@ -100,6 +158,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
   void _sendDraft() {
     final text = _draft.text;
     if (text.trim().isEmpty) return;
+    if (_voice.listening) _voice.stop();
     _draft.clear();
     setState(() {});
     _send(text);
@@ -107,6 +166,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
 
   void _newChat() {
     ref.read(assistantChatProvider.notifier).newChat();
+    if (_voice.listening) _voice.stop();
     _draft.clear();
     setState(() {});
     _focus.requestFocus();
@@ -176,15 +236,74 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
           Navigator.pop(context);
           _newChat();
         },
-        onOpen: (id) {
+        onOpen: (id, [messageId]) {
           Navigator.pop(context);
-          ref.read(assistantChatProvider.notifier).open(id);
+          _openChat(id, messageId: messageId);
         },
       ),
     );
   }
 
+  /// Opens a chat; with [messageId] (a search hit or a pin), scrolls to that
+  /// message and highlights it, like the web.
+  void _openChat(int id, {int? messageId}) {
+    _focusMessageId = messageId;
+    final chat = ref.read(assistantChatProvider);
+    if (chat.conversationId == id && !chat.loading) {
+      if (messageId != null) _toFocus();
+      return;
+    }
+    ref.read(assistantChatProvider.notifier).open(id);
+  }
+
+  /// "Edit and send again": the last question goes back in the box.
+  void _editLast(String text) {
+    _draft.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() {});
+    _focus.requestFocus();
+  }
+
   // ── Scrolling ────────────────────────────────────────────────────────────
+
+  /// Scrolls to [_focusMessageId]. Off-screen rows aren't built yet, so it
+  /// jumps near the row first, then lines it up once it exists.
+  void _toFocus() {
+    final target = _focusMessageId;
+    _focusMessageId = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final messages = ref.read(assistantChatProvider).messages;
+      final index = messages.indexWhere((m) => m.id == target);
+      if (!mounted || target == null || index < 0) {
+        _toBottom(animate: false);
+        return;
+      }
+      setState(() => _highlightId = target);
+      for (var attempt = 0; attempt < 6 && mounted; attempt++) {
+        final ctx = _focusKey.currentContext;
+        if (ctx != null) {
+          if (!ctx.mounted) return;
+          await Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.3,
+            duration: AppMotion.base,
+            curve: AppMotion.enter,
+          );
+          break;
+        }
+        if (!_scroll.hasClients) break;
+        final max = _scroll.position.maxScrollExtent;
+        _scroll.jumpTo(max * index / messages.length.clamp(1, 1 << 30));
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      _highlightTimer?.cancel();
+      _highlightTimer = Timer(const Duration(milliseconds: 2500), () {
+        if (mounted) setState(() => _highlightId = null);
+      });
+    });
+  }
 
   void _toBottom({bool animate = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -219,7 +338,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       if (answered) {
         _toLastQuestion();
       } else if (opened) {
-        _toBottom(animate: false);
+        _focusMessageId != null ? _toFocus() : _toBottom(animate: false);
       } else if (next.pending?.error != null && prev.pending?.error == null) {
         _toBottom();
       } else if (next.pending != null &&
@@ -236,6 +355,28 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
     final access = ref.watch(assistantAccessProvider);
     final chat = ref.watch(assistantChatProvider);
     final data = access.value;
+
+    // Today's brief (and held jobs) decide what opens first.
+    if (data?.allowed == true) {
+      final brief = ref.watch(briefProvider);
+      final held = ref.watch(heldJobsProvider);
+      if (!_firstOpenChecked && !brief.isLoading && !held.isLoading) {
+        _firstOpenChecked = true;
+        final b = brief.value, h = held.value;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openFirst(b, h));
+      }
+    }
+    // Opening the brief's chat (by itself, from history or a notification)
+    // marks that brief seen.
+    ref.listen<int?>(assistantChatProvider.select((c) => c.conversationId), (
+      _,
+      id,
+    ) {
+      final latest = ref.read(briefProvider).value?.latest;
+      if (latest != null && id == latest.conversationId) {
+        ref.read(briefSeenProvider.notifier).markSeen(latest.messageId);
+      }
+    });
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -282,7 +423,9 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
   NijoMood _headerMood(AssistantChatState chat) {
     if (chat.sending) return NijoMood.thinking;
     if (chat.pending?.error != null) return NijoMood.concerned;
-    if (_draft.text.trim().isNotEmpty) return NijoMood.listening;
+    if (_voice.listening || _draft.text.trim().isNotEmpty) {
+      return NijoMood.listening;
+    }
     final mood = _lastAnswerMood(chat.messages);
     return mood == NijoMood.celebrate ? NijoMood.happy : mood;
   }
@@ -322,7 +465,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       body = _Welcome(
         access: access,
         name: _firstName(),
-        listening: _draft.text.trim().isNotEmpty,
+        listening: _voice.listening || _draft.text.trim().isNotEmpty,
         onPick: _send,
       );
     } else {
@@ -347,6 +490,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
             onChanged: () => setState(() {}),
             onSend: _sendDraft,
             onAttach: _attachCv,
+            voice: _voice,
           ),
       ],
     );
@@ -370,33 +514,50 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       children: [
         for (final (i, m) in messages.indexed)
           if (m.isUser)
-            _UserMessage(
-              key: i == lastUser && pending == null ? _lastQuestionKey : null,
-              text: m.content,
-              attachment: m.attachment?.name,
+            _Focusable(
+              focusKey: m.id == _highlightId ? _focusKey : null,
+              highlighted: m.id == _highlightId,
+              child: _UserMessage(
+                key: i == lastUser && pending == null ? _lastQuestionKey : null,
+                text: m.content,
+                attachment: m.attachment?.name,
+                onEdit: i == lastUser && pending == null && !chat.sending
+                    ? () => _editLast(m.content)
+                    : null,
+              ),
             )
           else
-            _Answer(
-              message: m,
-              mood: moodForAnswer(m, _questionBefore(messages, i)),
-              live: identical(m, last) && pending == null,
-              thread: messages,
-              sending: chat.sending,
-              onSend: _send,
-              followUps: identical(m, last) && pending == null
-                  ? followUpsFor(m.cards)
-                  : const [],
-              askAgainText: identical(m, last) && !m.isError && pending == null
-                  ? _questionBefore(messages, i)
-                  : null,
-              retryText: identical(m, last) && m.isError && i > 0
-                  ? messages
-                      .sublist(0, i)
-                      .lastWhere((x) => x.isUser,
-                          orElse: () => const AssistantMessage(
-                              id: 0, role: 'user', content: ''))
-                      .content
-                  : null,
+            _Focusable(
+              focusKey: m.id == _highlightId ? _focusKey : null,
+              highlighted: m.id == _highlightId,
+              child: _Answer(
+                message: m,
+                mood: moodForAnswer(m, _questionBefore(messages, i)),
+                live: identical(m, last) && pending == null,
+                thread: messages,
+                sending: chat.sending,
+                onSend: _send,
+                followUps: identical(m, last) && pending == null
+                    ? followUpsFor(m.cards)
+                    : const [],
+                askAgainText:
+                    identical(m, last) && !m.isError && pending == null
+                    ? _questionBefore(messages, i)
+                    : null,
+                retryText: identical(m, last) && m.isError && i > 0
+                    ? messages
+                          .sublist(0, i)
+                          .lastWhere(
+                            (x) => x.isUser,
+                            orElse: () => const AssistantMessage(
+                              id: 0,
+                              role: 'user',
+                              content: '',
+                            ),
+                          )
+                          .content
+                    : null,
+              ),
             ),
         if (pending != null) ...[
           _UserMessage(
@@ -609,7 +770,7 @@ class _Welcome extends StatelessWidget {
             const CapabilitiesLine(),
             const SizedBox(height: AppSpacing.s16),
             WelcomeStatusChips(access: access),
-            _InterviewDayCard(onPick: onPick),
+            InterviewDayCard(onPrepare: onPick),
             const SizedBox(height: AppSpacing.s24),
             IdeaTiles(
               minMatch: access.autoApplyMinMatch,
@@ -625,121 +786,106 @@ class _Welcome extends StatelessWidget {
   }
 }
 
-/// Today's (or the next) interview, on the welcome screen.
-class _InterviewDayCard extends ConsumerWidget {
-  final ValueChanged<String> onPick;
-  const _InterviewDayCard({required this.onPick});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = ref.watch(interviewDayProvider).value;
-    if (d == null) return const SizedBox.shrink();
-    final who = [if (d.job != null) d.job!, if (d.company != null) d.company!]
-        .join(' at ');
-    final link = d.link;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.s16),
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const AppIconTile(Icons.event_available_outlined),
-                const SizedBox(width: AppSpacing.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        d.today
-                            ? 'Interview today${d.time.isEmpty ? '' : ' at ${d.time}'}'
-                            : 'Next interview${d.time.isEmpty ? '' : ' · ${d.time}'}',
-                        style: AppText.subtitle,
-                      ),
-                      Text(
-                        [
-                          if (who.isNotEmpty) who else d.title,
-                          if (d.how != null) d.how!,
-                          if (d.minutes != null) '${d.minutes} min',
-                        ].join(' · '),
-                        style: AppText.caption.copyWith(color: AppColors.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            Wrap(
-              children: [
-                if (link != null && d.today)
-                  TextButton.icon(
-                    onPressed: () => openAssistantLink(context, ref, link),
-                    icon: const Icon(Icons.videocam_outlined, size: 18),
-                    label: const Text('Join'),
-                  ),
-                TextButton.icon(
-                  onPressed: () =>
-                      context.push(MockInterviewView.location(jobId: d.jobId)),
-                  icon: const Icon(Icons.record_voice_over_outlined, size: 18),
-                  label: const Text('Practise with Nijo'),
-                ),
-                TextButton(
-                  onPressed: () => onPick(
-                      'Help me prepare for my interview${d.company != null ? ' with ${d.company}' : ''}'),
-                  child: const Text('Help me prepare'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Messages ───────────────────────────────────────────────────────────────
 
 class _UserMessage extends StatelessWidget {
   final String text;
   final String? attachment;
-  const _UserMessage({super.key, required this.text, this.attachment});
+
+  /// Set on the last question: puts it back in the box to change and send.
+  final VoidCallback? onEdit;
+  const _UserMessage({
+    super.key,
+    required this.text,
+    this.attachment,
+    this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.s8, bottom: AppSpacing.s16),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.82),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: AppColors.brand950,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(4),
-                  ),
-                ),
-                child: SelectableText(text,
-                    style: AppText.body.copyWith(color: AppColors.surface)),
-              ),
-              if (attachment != null) ...[
-                const SizedBox(height: AppSpacing.s4),
-                _AttachmentChip(name: attachment!),
-              ],
-            ],
-          ),
-        ),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.s8,
+        bottom: AppSpacing.s16,
       ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Edit and send again',
+              onPressed: onEdit,
+              icon: const Icon(
+                Icons.edit_outlined,
+                size: 18,
+                color: AppColors.muted,
+              ),
+            ),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: const BoxDecoration(
+                      color: AppColors.brand950,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(16),
+                        topRight: Radius.circular(16),
+                        bottomLeft: Radius.circular(16),
+                        bottomRight: Radius.circular(4),
+                      ),
+                    ),
+                    child: SelectableText(
+                      text,
+                      style: AppText.body.copyWith(color: AppColors.surface),
+                    ),
+                  ),
+                  if (attachment != null) ...[
+                    const SizedBox(height: AppSpacing.s4),
+                    _AttachmentChip(name: attachment!),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A thread row that can be scrolled to and briefly lit (search / pins).
+class _Focusable extends StatelessWidget {
+  final GlobalKey? focusKey;
+  final bool highlighted;
+  final Widget child;
+  const _Focusable({
+    required this.focusKey,
+    required this.highlighted,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      key: focusKey,
+      duration: const Duration(milliseconds: 400),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? AppColors.warningSoft.withValues(alpha: 0.7)
+            : Colors.transparent,
+        borderRadius: AppRadius.mdAll,
+      ),
+      child: child,
     );
   }
 }
@@ -1346,6 +1492,9 @@ class _Composer extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onAttach;
 
+  /// Voice typing (the mic key and the "Listening…" bar).
+  final VoiceTyping voice;
+
   /// Welcome screen: the box on its own row and labelled Attach CV /
   /// Commands buttons under it (web hero composer).
   final bool hero;
@@ -1360,6 +1509,7 @@ class _Composer extends StatelessWidget {
     required this.onChanged,
     required this.onSend,
     required this.onAttach,
+    required this.voice,
     this.hero = false,
   });
 
@@ -1406,7 +1556,11 @@ class _Composer extends StatelessWidget {
                 maxLength}) =>
             null,
         textCapitalization: TextCapitalization.sentences,
-        onChanged: (_) => onChanged(),
+        // Typing takes over from the mic.
+        onChanged: (_) {
+          if (voice.listening) voice.stop();
+          onChanged();
+        },
         style: AppText.body.copyWith(color: AppColors.title),
         decoration: InputDecoration(
           hintText: outOfMessages
@@ -1457,6 +1611,11 @@ class _Composer extends StatelessWidget {
         ),
       ),
     );
+    final Widget mic = VoiceMicButton(
+      voice: voice,
+      enabled: !busy && !outOfMessages,
+      onStart: () => voice.start(controller.text),
+    );
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -1506,10 +1665,11 @@ class _Composer extends StatelessWidget {
                   ),
                 ),
               if (slash != null)
-                SlashMenu(
-                  commands: slash,
-                  onPick: (c) => _setText(c.text),
-                ),
+                SlashMenu(commands: slash, onPick: (c) => _setText(c.text)),
+              VoiceStatusBar(
+                voice: voice,
+                hasText: controller.text.trim().isNotEmpty,
+              ),
               if (hero) ...[
                 Padding(
                   padding: const EdgeInsets.only(left: AppSpacing.s8),
@@ -1548,6 +1708,8 @@ class _Composer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.s8),
+                    mic,
+                    const SizedBox(width: AppSpacing.s8),
                     send,
                   ],
                 ),
@@ -1564,6 +1726,8 @@ class _Composer extends StatelessWidget {
                     ),
                     Expanded(child: field),
                     const SizedBox(width: AppSpacing.s8),
+                    mic,
+                    const SizedBox(width: AppSpacing.s4),
                     send,
                   ],
                 ),
@@ -1608,7 +1772,9 @@ class _Composer extends StatelessWidget {
 /// every chat (open / delete).
 class _HistorySheet extends ConsumerStatefulWidget {
   final VoidCallback onNew;
-  final ValueChanged<int> onOpen;
+
+  /// A chat id, plus the message to jump to for a search hit or a pin.
+  final void Function(int id, [int? messageId]) onOpen;
   const _HistorySheet({required this.onNew, required this.onOpen});
 
   @override
@@ -1657,7 +1823,7 @@ class _HistorySheetState extends ConsumerState<_HistorySheet> {
           _label(title, icon),
           for (final r in refs)
             InkWell(
-              onTap: () => widget.onOpen(r.conversationId),
+              onTap: () => widget.onOpen(r.conversationId, r.messageId),
               borderRadius: AppRadius.smAll,
               child: Padding(
                 padding: const EdgeInsets.symmetric(

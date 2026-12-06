@@ -31,17 +31,25 @@ class NotificationData {
   /// Web path to open (`additional_data.link`), e.g. `/jobseeker/assistant?c=12`.
   final String? link;
 
+  /// The application an application event is about (`application.id`).
+  final String? applicationId;
+
   const NotificationData({
     required this.message,
     this.job,
     this.ticketId,
     this.invitationToken,
     this.link,
+    this.applicationId,
   });
 
   factory NotificationData.fromJson(Map<String, dynamic> json) {
     final extra = json['additional_data'];
+    final application = json['application'];
+    final appId = (application is Map ? application['id'] : null) ??
+        (extra is Map ? extra['application_id'] : null);
     return NotificationData(
+      applicationId: appId?.toString(),
       message: (json['message'] as String?) ?? '',
       job: json['job'] is Map<String, dynamic>
           ? NotificationJobRef.fromJson(json['job'] as Map<String, dynamic>)

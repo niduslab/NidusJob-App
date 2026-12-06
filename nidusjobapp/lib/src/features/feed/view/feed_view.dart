@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_home_card.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/interview_day_card.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_journey.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
@@ -276,6 +278,13 @@ class _FeedViewState extends ConsumerState<FeedView>
                       const PendingInvitationsBanner(),
                       // ── Live promo offer (admin-managed) ──
                       const OfferBanner(),
+                      // ── Interview day / tomorrow (web dashboard) ──
+                      InterviewDayCard(
+                        padding:
+                            const EdgeInsets.only(bottom: AppSpacing.s24),
+                        onPrepare: (ask) => context
+                            .push(AssistantView.location(ask: ask)),
+                      ),
                       // ── Nijo, the AI assistant (hidden when off) ──
                       const AssistantHomeCard(),
                       // ── Nijo's journey (milestones) ──

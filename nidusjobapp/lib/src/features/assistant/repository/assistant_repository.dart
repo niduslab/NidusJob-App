@@ -429,6 +429,19 @@ class AssistantRepository {
         await _dio.post(AssistantEndpoints.dismissHeld(holdId));
       });
 
+  /// GET /assistant/activity/?summary=1 — what waits for the user's OK and
+  /// the newest action's id (for the "something new" dot).
+  FutureEither<({ActivityCounts? counts, int latestId})> getActivitySummary() =>
+      _call(() async {
+        final resp = await _dio.get(AssistantEndpoints.activity,
+            queryParameters: {'summary': 1});
+        final body = resp.data is Map ? resp.data as Map : const {};
+        return (
+          counts: ActivityCounts.fromJson(body['counts']),
+          latestId: (num.tryParse('${body['latest_id']}') ?? 0).toInt(),
+        );
+      });
+
   /// GET /assistant/activity/?page=&source=&status=
   FutureEither<({List<AssistantAction> items, bool hasMore, ActivityCounts? counts})>
       getActivity({int page = 1, String? source, String? status}) =>

@@ -5,6 +5,7 @@ import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
@@ -27,6 +28,11 @@ class AssistantHomeCard extends ConsumerWidget {
 
     void open([String? ask]) =>
         context.push(AssistantView.location(ask: ask));
+
+    // Today's daily brief, if Nijo sent one (web: dashboard hero tip).
+    final brief = access.allowed ? ref.watch(briefProvider).value?.latest : null;
+    final todaysBrief =
+        brief != null && brief.today && brief.headline.isNotEmpty ? brief : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s24),
@@ -61,6 +67,14 @@ class AssistantHomeCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.s12),
+            if (todaysBrief != null) ...[
+              _BriefTip(
+                headline: todaysBrief.headline,
+                onOpen: () => context.push(AssistantView.location(
+                    conversationId: todaysBrief.conversationId)),
+              ),
+              const SizedBox(height: AppSpacing.s12),
+            ],
             if (access.allowed)
               Wrap(
                 spacing: AppSpacing.s8,
@@ -88,6 +102,60 @@ class AssistantHomeCard extends ConsumerWidget {
                 style: AppText.label.copyWith(color: AppColors.body),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Your daily brief: 3 new matches and 1 interview" · Open my brief.
+class _BriefTip extends StatelessWidget {
+  final String headline;
+  final VoidCallback onOpen;
+  const _BriefTip({required this.headline, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Your daily brief: $headline. Open my brief',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.brand50,
+        borderRadius: AppRadius.mdAll,
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: AppRadius.mdAll,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.s12),
+            child: Row(
+              children: [
+                const Icon(Icons.wb_sunny_outlined,
+                    size: 20, color: AppColors.brand700),
+                const SizedBox(width: AppSpacing.s8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Your daily brief',
+                          style: AppText.caption.copyWith(
+                              color: AppColors.brand700,
+                              fontWeight: FontWeight.w600)),
+                      Text(headline,
+                          style: AppText.label.copyWith(color: AppColors.title),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.s8),
+                Text('Open',
+                    style: AppText.label.copyWith(
+                        color: AppColors.brand700,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -31,6 +31,25 @@ class ResumeRepository {
 
   /// Scores the resume now (also upgrades old-version scores). Can take a
   /// while server-side, so the timeout is raised like on web.
+  /// The resume file's bytes, for the slot (1–3).
+  FutureEither<Uint8List> downloadResume(int slot) async {
+    try {
+      final res = await _dio.get<List<int>>(
+        ResumeEndpoints.download(slot),
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = res.data;
+      if (bytes == null || bytes.isEmpty) {
+        return left(const Failure(message: 'The file came back empty.'));
+      }
+      return right(Uint8List.fromList(bytes));
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
   FutureEither<ResumeModel> checkAts(int resumeId, {bool force = false}) async {
     try {
       final res = await _dio.post(

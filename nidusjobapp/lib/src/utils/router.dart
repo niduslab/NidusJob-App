@@ -30,6 +30,7 @@ import 'package:nidusjob_mobile/src/features/interview_invitations/view/invitati
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/job_loader_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/recommended_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/privacy_policy_view.dart';
 import 'package:nidusjob_mobile/src/features/legal/view/return_refund_policy_view.dart';
@@ -73,16 +74,18 @@ final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterNotifier(ref);
   final navigatorKey = ref.watch(navigatorKeyProvider);
   late final GoRouter router;
-  final routeObserver = _CurrentRouteObserver(
-    onChanged: (path) => ref.read(currentRoutePathProvider.notifier).update(path),
-    getPath: () => router.routerDelegate.currentConfiguration.uri.path,
+  final tracker = _RouteTracker(
+    onPath: (path) => ref.read(currentRoutePathProvider.notifier).update(path),
+    onPagelessOnTop: (onTop) =>
+        ref.read(pagelessRouteOnTopProvider.notifier).update(onTop),
+    getPath: () => _topPath(router),
   );
   router = GoRouter(
     navigatorKey: navigatorKey,
     refreshListenable: notifier,
     redirect: notifier.redirect,
     initialLocation: SplashView.routePath,
-    observers: [TalkerRouteObserver(talker), routeObserver],
+    observers: [TalkerRouteObserver(talker), tracker.observer()],
     routes: [
       GoRoute(
         path: SplashView.routePath,
@@ -125,29 +128,31 @@ final routerProvider = Provider<GoRouter>((ref) {
       // ── Persistent shell for the 4 main tabs ────────────────────────
       StatefulShellRoute.indexedStack(
         builder: (ctx, state, shell) => MainShell(navigationShell: shell),
+        // Each tab has its own navigator; sheets opened from a tab land on
+        // it, so each one gets an observer too.
         branches: [
-          StatefulShellBranch(routes: [
+          StatefulShellBranch(observers: [tracker.observer()], routes: [
             GoRoute(
               path: FeedView.routePath,
               pageBuilder: (ctx, state) =>
                   const NoTransitionPage(child: FeedView()),
             ),
           ]),
-          StatefulShellBranch(routes: [
+          StatefulShellBranch(observers: [tracker.observer()], routes: [
             GoRoute(
               path: AllJobsView.routePath,
               pageBuilder: (ctx, state) =>
                   const NoTransitionPage(child: AllJobsView()),
             ),
           ]),
-          StatefulShellBranch(routes: [
+          StatefulShellBranch(observers: [tracker.observer()], routes: [
             GoRoute(
               path: CompaniesView.routePath,
               pageBuilder: (ctx, state) =>
                   const NoTransitionPage(child: CompaniesView()),
             ),
           ]),
-          StatefulShellBranch(routes: [
+          StatefulShellBranch(observers: [tracker.observer()], routes: [
             GoRoute(
               path: SettingsView.routePath,
               pageBuilder: (ctx, state) =>
@@ -164,6 +169,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ResumeView.routePath,
         builder: (ctx, _) => const ResumeView(),
+      ),
+      GoRoute(
+        path: JobLoaderView.routePath,
+        builder: (ctx, state) =>
+            JobLoaderView(jobRef: state.pathParameters['ref']!),
       ),
       GoRoute(
         path: JobDetailView.routePath,
@@ -348,32 +358,87 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
     ],
   );
+  // Also catches pushes and pops on a tab's own navigator.
+  router.routerDelegate.addListener(tracker.notify);
+  ref.onDispose(() => router.routerDelegate.removeListener(tracker.notify));
   return router;
 });
 
-/// Tracks the active route path and updates [currentRoutePathProvider] after
-/// each navigation event. Uses addPostFrameCallback so the provider write
-/// never happens mid-navigation (which would trigger GoRouter assertion errors).
-class _CurrentRouteObserver extends NavigatorObserver {
-  final void Function(String) onChanged;
+/// The path of the page on top. With go_router's default settings, push()
+/// leaves `currentConfiguration.uri` at the page it was pushed from, so a
+/// pushed page is read from its own match.
+String _topPath(GoRouter router) {
+  final config = router.routerDelegate.currentConfiguration;
+  if (config.isEmpty) return config.uri.path;
+  final last = config.last;
+  return last is ImperativeRouteMatch ? last.matches.uri.path : config.uri.path;
+}
+
+/// Keeps [currentRoutePathProvider] and [pagelessRouteOnTopProvider] in step
+/// with navigation. Writes happen post-frame so a provider never changes
+/// mid-navigation (which would trigger GoRouter assertion errors).
+class _RouteTracker {
+  final void Function(String) onPath;
+  final void Function(bool) onPagelessOnTop;
   final String Function() getPath;
 
-  _CurrentRouteObserver({required this.onChanged, required this.getPath});
+  _RouteTracker({
+    required this.onPath,
+    required this.onPagelessOnTop,
+    required this.getPath,
+  });
 
-  void _notify() {
+  // Routes without a go_router Page: sheets, dialogs, menus and
+  // Navigator.push(MaterialPageRoute(...)).
+  final _pageless = <Route<dynamic>>{};
+
+  /// A new observer for one navigator (a navigator needs its own instance).
+  NavigatorObserver observer() => _TrackerObserver(this);
+
+  void _pushed(Route<dynamic>? route) {
+    if (route != null && route.settings is! Page) _pageless.add(route);
+  }
+
+  void _gone(Route<dynamic>? route) => _pageless.remove(route);
+
+  void notify() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      onChanged(getPath());
+      // A route can leave without a pop (its navigator replaced its pages).
+      _pageless.removeWhere((r) => !r.isActive);
+      onPath(getPath());
+      onPagelessOnTop(_pageless.isNotEmpty);
     });
+  }
+}
+
+class _TrackerObserver extends NavigatorObserver {
+  final _RouteTracker _tracker;
+  _TrackerObserver(this._tracker);
+
+  @override
+  void didPush(Route route, Route? previousRoute) {
+    _tracker._pushed(route);
+    _tracker.notify();
   }
 
   @override
-  void didPush(Route route, Route? previousRoute) => _notify();
+  void didPop(Route route, Route? previousRoute) {
+    _tracker._gone(route);
+    _tracker.notify();
+  }
+
   @override
-  void didPop(Route route, Route? previousRoute) => _notify();
+  void didRemove(Route route, Route? previousRoute) {
+    _tracker._gone(route);
+    _tracker.notify();
+  }
+
   @override
-  void didReplace({Route? newRoute, Route? oldRoute}) => _notify();
-  @override
-  void didRemove(Route route, Route? previousRoute) => _notify();
+  void didReplace({Route? newRoute, Route? oldRoute}) {
+    _tracker._gone(oldRoute);
+    _tracker._pushed(newRoute);
+    _tracker.notify();
+  }
 }
 
 class _RouterNotifier extends ChangeNotifier {

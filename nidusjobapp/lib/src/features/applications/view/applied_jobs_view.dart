@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/applications/model/interview_questi
 import 'package:nidusjob_mobile/src/features/applications/provider/applications_provider.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/application_detail_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/interview_invitations_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/all_jobs_view.dart';
@@ -486,6 +487,13 @@ class _AppCard extends StatelessWidget {
           _ActionRow(
             onSmartGuideTap: onSmartGuideTap,
             onBoostTap: onBoostTap,
+            // Rejected: Nijo compares the job with the profile and finds
+            // better fits (web: "Ask Nijo why"), instead of a boost.
+            onAskWhy: app.status == 'rejected'
+                ? () => context.push(AssistantView.location(
+                    ask: "Why wasn't I selected for ${app.jobTitle}? "
+                        '(application ${app.id})'))
+                : null,
             isBoostLoading: isBoostLoading,
             isBoosted: app.isBoosted,
             boostedUntil: app.boostedUntil,
@@ -951,12 +959,16 @@ class _ActionRow extends StatelessWidget {
   final bool isBoosted;
   final DateTime? boostedUntil;
 
+  /// Set for a rejected application: "Ask Nijo why" takes Boost's place.
+  final VoidCallback? onAskWhy;
+
   const _ActionRow({
     required this.onSmartGuideTap,
     required this.onBoostTap,
     required this.isBoostLoading,
     required this.isBoosted,
     this.boostedUntil,
+    this.onAskWhy,
   });
 
   bool get _currentlyBoosted =>
@@ -997,7 +1009,18 @@ class _ActionRow extends StatelessWidget {
         ),
         const SizedBox(width: AppSpacing.s8),
         Expanded(
-          child: _currentlyBoosted
+          child: onAskWhy != null
+              ? OutlinedButton.icon(
+                  onPressed: onAskWhy,
+                  style: _compact,
+                  icon: const Icon(Icons.auto_awesome_rounded,
+                      size: 16, color: AppColors.brand600),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('Ask Nijo why', maxLines: 1),
+                  ),
+                )
+              : _currentlyBoosted
               // Boosted keeps its gold marker (the paid premium state).
               ? Container(
                   height: 40,

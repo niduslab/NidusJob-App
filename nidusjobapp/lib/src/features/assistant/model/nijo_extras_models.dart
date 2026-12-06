@@ -118,13 +118,52 @@ class BriefState {
   /// Local hour it comes; null without Nijo.
   final int? hour;
 
-  const BriefState({this.available = false, this.enabled = false, this.hour});
+  /// The newest brief Nijo sent; null if none yet.
+  final BriefLatest? latest;
+
+  const BriefState({
+    this.available = false,
+    this.enabled = false,
+    this.hour,
+    this.latest,
+  });
 
   factory BriefState.fromJson(Map<String, dynamic> j) => BriefState(
         available: j['available'] == true,
         enabled: j['enabled'] == true,
         hour: _int(j['hour']),
+        latest: BriefLatest.fromJson(j['latest']),
       );
+}
+
+/// The newest daily brief: which chat message it is, and its headline.
+class BriefLatest {
+  final int messageId;
+  final int conversationId;
+
+  /// Sent today (local time).
+  final bool today;
+  final String headline;
+
+  const BriefLatest({
+    required this.messageId,
+    required this.conversationId,
+    required this.today,
+    required this.headline,
+  });
+
+  static BriefLatest? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final messageId = _int(v['message_id']);
+    final conversationId = _int(v['conversation_id']);
+    if (messageId == null || conversationId == null) return null;
+    return BriefLatest(
+      messageId: messageId,
+      conversationId: conversationId,
+      today: v['today'] == true,
+      headline: (v['headline'] as String?)?.trim() ?? '',
+    );
+  }
 }
 
 /// "9 AM", "12 PM".
@@ -134,6 +173,7 @@ String hourLabel(int h) => '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}
 
 /// Today's (or the next) interview, with what to know before it.
 class InterviewDay {
+  final int? invitationId;
   final String title;
   final int? jobId;
   final String? job;
@@ -148,7 +188,12 @@ class InterviewDay {
   final String? location;
   final List<String> questions;
 
+  /// When it starts, for the "Starts in 2 h 10 min" countdown.
+  final DateTime? startsAt;
+  final CompanyFacts? companyFacts;
+
   const InterviewDay({
+    this.invitationId,
     required this.title,
     this.jobId,
     this.job,
@@ -160,12 +205,15 @@ class InterviewDay {
     this.link,
     this.location,
     this.questions = const [],
+    this.startsAt,
+    this.companyFacts,
   });
 
   static InterviewDay? fromJson(Object? v) {
     if (v is! Map) return null;
     final j = v.cast<String, dynamic>();
     return InterviewDay(
+      invitationId: _int(j['invitation_id']),
       title: _str(j['title']),
       jobId: _int(j['job_id']),
       job: _strOrNull(j['job']),
@@ -177,6 +225,51 @@ class InterviewDay {
       link: _strOrNull(j['link']),
       location: _strOrNull(j['location']),
       questions: _strings(j['questions']),
+      startsAt: DateTime.tryParse(_str(j['starts_at']))?.toLocal(),
+      companyFacts: CompanyFacts.fromJson(j['company_facts']),
+    );
+  }
+}
+
+/// A few facts about the interviewing company.
+class CompanyFacts {
+  final String name;
+  final String? industry;
+  final String? size;
+  final int? founded;
+  final String? city;
+  final String? about;
+
+  const CompanyFacts({
+    required this.name,
+    this.industry,
+    this.size,
+    this.founded,
+    this.city,
+    this.about,
+  });
+
+  /// "Software · 50-200 people · Dhaka · since 2015".
+  String get line => [
+        ?industry,
+        if (size != null) '$size people',
+        ?city,
+        if (founded != null) 'since $founded',
+      ].join(' · ');
+
+  bool get hasAny => line.isNotEmpty || about != null;
+
+  static CompanyFacts? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final name = _strOrNull(v['name']);
+    if (name == null) return null;
+    return CompanyFacts(
+      name: name,
+      industry: _strOrNull(v['industry']),
+      size: _strOrNull(v['size']),
+      founded: _int(v['founded']),
+      city: _strOrNull(v['city']),
+      about: _strOrNull(v['about']),
     );
   }
 }

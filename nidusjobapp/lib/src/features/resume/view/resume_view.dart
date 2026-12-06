@@ -12,6 +12,8 @@ import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/ats_report_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/provider/resume_provider.dart';
+import 'package:nidusjob_mobile/src/features/resume/repository/resume_repository.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
 import 'package:nidusjob_mobile/src/features/resume/view/ats_report_sheet.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
@@ -254,6 +256,7 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
   bool _editingTitle = false;
   bool _savingTitle = false;
   bool _sharing = false;
+  bool _downloading = false;
   late TextEditingController _titleController;
 
   @override
@@ -426,11 +429,47 @@ class _ResumeCardState extends ConsumerState<_ResumeCard> {
     }
   }
 
+  /// Fetches the file through the API (like the web), then opens a PDF in
+  /// the app's viewer (it has Share / save) or hands a Word file to the
+  /// share sheet. Falls back to the raw link if the API can't serve it.
   Future<void> _download() async {
-    final uri = Uri.parse(widget.resume.resumeFile);
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (_downloading) return;
+    setState(() => _downloading = true);
+    _showLoading(context, 'Downloading…');
+    final resume = widget.resume;
+    final r = await ResumeRepository(dio: ref.read(dioProvider))
+        .downloadResume(resume.slot);
     if (!mounted) return;
-    if (!ok) _showError(context, 'Could not open download link');
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    setState(() => _downloading = false);
+
+    await r.fold(
+      (_) async {
+        final ok = await launchUrl(Uri.parse(resume.resumeFile),
+            mode: LaunchMode.externalApplication);
+        if (!ok && mounted) _showError(context, "Couldn't download this resume");
+      },
+      (bytes) async {
+        final ext = resume.fileExtension.isEmpty ? 'pdf' : resume.fileExtension;
+        final base = resume.displayName
+            .replaceAll(RegExp(r'\.(pdf|docx?)$', caseSensitive: false), '')
+            .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+            .trim();
+        final filename = '${base.isEmpty ? 'resume' : base}.$ext';
+        if (ext == 'pdf') {
+          await PdfViewerScreen.show(context, bytes: bytes, title: filename);
+          return;
+        }
+        try {
+          final dir = await getTemporaryDirectory();
+          final file = File('${dir.path}/$filename');
+          await file.writeAsBytes(bytes, flush: true);
+          await Share.shareXFiles([XFile(file.path)], text: 'My resume');
+        } catch (_) {
+          if (mounted) _showError(context, "Couldn't save this resume");
+        }
+      },
+    );
   }
 
   Future<void> _share() async {

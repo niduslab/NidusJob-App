@@ -7,6 +7,7 @@ import 'package:nidusjob_mobile/src/const/app_tokens.dart';
 import 'package:nidusjob_mobile/src/features/applications/view/applied_jobs_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/model/autopilot_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
+import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_widgets.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
@@ -30,6 +31,9 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
 
   final _scroll = ScrollController();
   String? _source;
+
+  /// done / pending / failed, or null for every status (web: tap a tile).
+  String? _status;
   final _items = <AssistantAction>[];
   ActivityCounts? _counts;
   int _page = 1;
@@ -58,6 +62,7 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
   Future<void> _load({bool more = false}) async {
     if (more && (!_hasMore || _loadingMore || _loading)) return;
     final source = _source;
+    final status = _status;
     setState(() {
       if (more) {
         _loadingMore = true;
@@ -69,8 +74,9 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
     final page = more ? _page + 1 : 1;
     final result = await ref
         .read(assistantRepositoryProvider)
-        .getActivity(page: page, source: source);
-    if (!mounted || source != _source) return;
+        .getActivity(page: page, source: source, status: status);
+    if (!mounted || source != _source || status != _status) return;
+    if (!more) _markSeen();
     result.fold(
       (f) => setState(() {
         _loading = false;
@@ -95,6 +101,33 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
     _load();
   }
 
+  /// Tapping a tile filters by it; tapping it again (or All) shows all.
+  void _setStatus(String? s) {
+    final next = s == _status ? null : s;
+    if (next == _status) return;
+    setState(() => _status = next);
+    _load();
+  }
+
+  void _showEverything() {
+    setState(() {
+      _source = null;
+      _status = null;
+    });
+    _load();
+  }
+
+  /// Opening the page clears the "new activity" dot on Nijo's menu, and the
+  /// waiting count is fetched fresh (an action may have been OK'd since).
+  Future<void> _markSeen() async {
+    ref.invalidate(activitySummaryProvider);
+    final summary = await ref.read(activitySummaryProvider.future);
+    if (!mounted || summary == null) return;
+    ref.read(activitySeenProvider.notifier).markSeen(summary.latestId);
+  }
+
+  bool get _filtered => _source != null || _status != null;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -109,7 +142,7 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
               AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s32),
           children: [
             if (_counts != null) ...[
-              _Stats(counts: _counts!),
+              _Stats(counts: _counts!, status: _status, onStatus: _setStatus),
               const SizedBox(height: AppSpacing.s16),
             ],
             Wrap(
@@ -135,14 +168,14 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
             else if (_items.isEmpty)
               AppEmptyState(
                 icon: Icons.list_alt_rounded,
-                title: _source == null ? 'Nothing yet' : 'Nothing here for this filter',
-                message: _source == null
+                title: !_filtered ? 'Nothing yet' : 'Nothing here for this filter',
+                message: !_filtered
                     ? 'Applications, profile changes and everything else Nijo does for you will show up here.'
                     : 'Try another filter, or show everything.',
-                actionLabel: _source == null ? 'Ask Nijo' : 'Show everything',
-                onAction: _source == null
+                actionLabel: !_filtered ? 'Ask Nijo' : 'Show everything',
+                onAction: !_filtered
                     ? () => context.push(AssistantView.routePath)
-                    : () => _setSource(null),
+                    : _showEverything,
               )
             else
               ..._grouped(),
@@ -200,40 +233,65 @@ class _AssistantActivityViewState extends ConsumerState<AssistantActivityView> {
   }
 }
 
+/// The four counts; each tile is also a status filter (web: AssistantActivity).
 class _Stats extends StatelessWidget {
   final ActivityCounts counts;
-  const _Stats({required this.counts});
+  final String? status;
+  final ValueChanged<String?> onStatus;
+  const _Stats({
+    required this.counts,
+    required this.status,
+    required this.onStatus,
+  });
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(String label, int value, AppTone tone) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.s12, horizontal: AppSpacing.s4),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
+    Widget tile(String label, int value, AppTone tone, String? key) {
+      final selected = key == null ? status == null : status == key;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: '$label: $value. ${key == null ? 'Show all' : 'Show only $label'}',
+          excludeSemantics: true,
+          child: Material(
+            color: selected ? AppColors.brand50 : AppColors.surface,
+            shape: RoundedRectangleBorder(
               borderRadius: AppRadius.mdAll,
-              border: Border.all(color: AppColors.border),
+              side: BorderSide(
+                  color: selected ? AppColors.brand600 : AppColors.border),
             ),
-            child: Column(
-              children: [
-                Text('$value', style: AppText.headline.copyWith(color: tone.text)),
-                Text(label,
-                    textAlign: TextAlign.center,
-                    style: AppText.caption.copyWith(color: AppColors.muted)),
-              ],
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onStatus(key),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.s12, horizontal: AppSpacing.s4),
+                child: Column(
+                  children: [
+                    Text('$value',
+                        style: AppText.headline.copyWith(color: tone.text)),
+                    Text(label,
+                        textAlign: TextAlign.center,
+                        style: AppText.caption.copyWith(color: AppColors.muted)),
+                  ],
+                ),
+              ),
             ),
           ),
-        );
+        ),
+      );
+    }
+
     return Row(
       children: [
-        tile('All', counts.total, AppTone.neutral),
+        tile('All', counts.total, AppTone.neutral, null),
         const SizedBox(width: AppSpacing.s8),
-        tile('Done', counts.done, AppTone.success),
+        tile('Done', counts.done, AppTone.success, 'done'),
         const SizedBox(width: AppSpacing.s8),
-        tile('Waiting', counts.pending, AppTone.warning),
+        tile('Waiting', counts.pending, AppTone.warning, 'pending'),
         const SizedBox(width: AppSpacing.s8),
-        tile('Failed', counts.failed, AppTone.error),
+        tile('Failed', counts.failed, AppTone.error, 'failed'),
       ],
     );
   }

@@ -253,16 +253,18 @@ sealed class AssistantCard {
           statusLabel: _str(j['status_label']),
           verified: _bool(j['verified']),
           adminMessage: _str(j['admin_message']),
-          documents: [
-            for (final d in _maps(j['documents']))
-              (
-                label: _str(d['label']),
-                required: _bool(d['required']),
-                uploaded: _maps(d['files']).where((f) => _bool(f['uploaded'])).length,
-                rejected: _maps(d['files']).any((f) => f['status'] == 'rejected'),
-              ),
-          ],
+          documents:
+              _maps(j['documents']).map(VerificationCardDoc.fromJson).toList(),
           url: _str(j['url']),
+          canEdit: _bool(j['can_edit']),
+          canSubmit: _bool(j['can_submit']),
+          canResubmit: _bool(j['can_resubmit']),
+          deadline: DateTime.tryParse(_str(j['deadline'])),
+          // Missing flag = don't nag about the profile.
+          eligible: j['eligible'] != false,
+          profileCompletion: _int(j['profile_completion']),
+          profileMissing: _strings(j['profile_missing']),
+          notEligibleReason: _str(j['not_eligible_reason']),
         );
       default:
         return null;
@@ -1066,9 +1068,23 @@ class AssistantVerificationCard extends AssistantCard {
   final String statusLabel;
   final bool verified;
   final String adminMessage;
-  final List<({String label, bool required, int uploaded, bool rejected})>
-      documents;
+  final List<VerificationCardDoc> documents;
   final String url;
+
+  /// Files may be uploaded / replaced now.
+  final bool canEdit;
+  final bool canSubmit;
+  final bool canResubmit;
+
+  /// The reviewer's deadline for changes.
+  final DateTime? deadline;
+
+  /// The profile is complete enough to ask for the badge.
+  final bool eligible;
+  final int? profileCompletion;
+  final List<String> profileMissing;
+  final String notEligibleReason;
+
   const AssistantVerificationCard({
     this.status = '',
     required this.statusLabel,
@@ -1076,7 +1092,89 @@ class AssistantVerificationCard extends AssistantCard {
     required this.adminMessage,
     required this.documents,
     required this.url,
+    this.canEdit = false,
+    this.canSubmit = false,
+    this.canResubmit = false,
+    this.deadline,
+    this.eligible = true,
+    this.profileCompletion,
+    this.profileMissing = const [],
+    this.notEligibleReason = '',
   });
+}
+
+/// One document the badge asks for (ID, certificates…), with its files.
+class VerificationCardDoc {
+  final String docType;
+  final String label;
+
+  /// What counts, e.g. "Valid passport", "National ID card".
+  final List<String> accepted;
+
+  /// Several files allowed (certificates, experience letters).
+  final bool multiple;
+  final bool required;
+  final List<VerificationCardFile> files;
+
+  const VerificationCardDoc({
+    required this.docType,
+    required this.label,
+    this.accepted = const [],
+    this.multiple = false,
+    this.required = false,
+    this.files = const [],
+  });
+
+  List<VerificationCardFile> get uploaded =>
+      files.where((f) => f.uploaded).toList();
+
+  factory VerificationCardDoc.fromJson(Map<String, dynamic> j) =>
+      VerificationCardDoc(
+        docType: _str(j['doc_type']),
+        label: _str(j['label']),
+        accepted: _strings(j['accepted']),
+        multiple: _bool(j['multiple']),
+        required: _bool(j['required']),
+        files: _maps(j['files']).map(VerificationCardFile.fromJson).toList(),
+      );
+}
+
+/// One uploaded (or reviewer-requested, still empty) verification file.
+class VerificationCardFile {
+  final int id;
+  final String name;
+
+  /// pending | accepted | rejected
+  final String status;
+  final String remark;
+  final bool uploaded;
+
+  /// May be replaced / removed right now (the server's rule).
+  final bool editable;
+
+  /// A slot the reviewer asked for after submitting.
+  final bool requested;
+
+  const VerificationCardFile({
+    required this.id,
+    required this.name,
+    this.status = 'pending',
+    this.remark = '',
+    this.uploaded = false,
+    this.editable = false,
+    this.requested = false,
+  });
+
+  factory VerificationCardFile.fromJson(Map<String, dynamic> j) =>
+      VerificationCardFile(
+        id: _int(j['id']) ?? 0,
+        name: _str(j['name']),
+        status: _str(j['status']).isEmpty ? 'pending' : _str(j['status']),
+        remark: _str(j['remark']),
+        uploaded: _bool(j['uploaded']),
+        editable: _bool(j['editable']),
+        requested: _bool(j['requested']),
+      );
 }
 
 // ── Autopilot cards ────────────────────────────────────────────────────────

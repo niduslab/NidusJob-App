@@ -999,13 +999,111 @@ class _DailyBriefCard extends ConsumerWidget {
 
 // ── Verification badge ─────────────────────────────────────────────────────
 
-class _VerificationCard extends ConsumerWidget {
+/// The verification badge as a checklist in the chat: status, what the
+/// reviewer said, the profile requirement, and every document with an
+/// Upload / Replace / Add another button (web: VerificationCard). After an
+/// upload Nijo is told, re-checks and answers with the updated checklist;
+/// Submit asks Nijo to send the request.
+class _VerificationCard extends ConsumerStatefulWidget {
   final AssistantVerificationCard card;
-  const _VerificationCard({required this.card});
+  final ValueChanged<String> onSend;
+  final bool sending;
+  const _VerificationCard(
+      {required this.card, required this.onSend, required this.sending});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final docs = card.documents;
+  ConsumerState<_VerificationCard> createState() => _VerificationCardState();
+}
+
+class _VerificationCardState extends ConsumerState<_VerificationCard> {
+  static const _maxMb = 10;
+  static const _types = ['pdf', 'jpg', 'jpeg', 'png'];
+
+  /// The document being uploaded (its doc_type).
+  String? _uploading;
+  final _justUploaded = <String>{};
+
+  /// What a document's button does now, or null when nothing can be done.
+  static ({String label, int? documentId})? _action(
+      VerificationCardDoc doc, bool canEdit) {
+    if (!canEdit) return null;
+    final uploaded = doc.uploaded;
+    final requested =
+        doc.files.where((f) => f.requested && !f.uploaded).firstOrNull;
+    if (requested != null) return (label: 'Upload', documentId: requested.id);
+    if (uploaded.isEmpty) return (label: 'Upload', documentId: null);
+    final fixable =
+        uploaded.any((f) => f.editable && f.status == 'rejected');
+    if (fixable && !doc.multiple) return (label: 'Replace', documentId: null);
+    if (doc.multiple && uploaded.any((f) => f.editable)) {
+      return (label: 'Add another', documentId: null);
+    }
+    if (!doc.multiple && uploaded.every((f) => f.editable)) {
+      return (label: 'Replace', documentId: null);
+    }
+    return null;
+  }
+
+  Future<void> _upload(VerificationCardDoc doc, int? documentId) async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: _types,
+      withData: true,
+    );
+    final file = picked?.files.single;
+    if (!mounted || file == null) return;
+    final ext = file.extension?.toLowerCase() ?? '';
+    final problem = !_types.contains(ext)
+        ? 'Please choose a PDF, JPG or PNG file.'
+        : file.size == 0
+            ? 'That file is empty.'
+            : file.size > _maxMb * 1024 * 1024
+                ? 'That file is over $_maxMb MB.'
+                : null;
+    if (problem != null) {
+      context.showErrorSnackBar("Can't upload this file. $problem");
+      return;
+    }
+    setState(() => _uploading = doc.docType);
+    final r = await VerificationRepository(dio: ref.read(dioProvider))
+        .upload(file, docType: doc.docType, documentId: documentId);
+    if (!mounted) return;
+    setState(() => _uploading = null);
+    r.fold(
+      (f) => context.showErrorSnackBar(
+          'Could not upload your ${doc.label.toLowerCase()}. ${f.message}'),
+      (_) {
+        setState(() => _justUploaded.add(doc.docType));
+        ref.invalidate(verificationProvider);
+        context.showSuccessSnackBar('${doc.label} uploaded');
+        // Tell Nijo, so it re-checks and moves on to the next step.
+        widget.onSend('I uploaded my ${doc.label.toLowerCase()} '
+            "(${file.name}) for verification. What's next?");
+      },
+    );
+  }
+
+  AppTone get _tone {
+    final s = widget.card.status;
+    if (widget.card.verified || s == 'verified') return AppTone.success;
+    if (s == 'rejected') return AppTone.error;
+    if (s == 'additional_required' || s.contains('change')) {
+      return AppTone.warning;
+    }
+    if (s.isEmpty || s == 'not_requested') return AppTone.neutral;
+    return AppTone.brand;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final card = widget.card;
+    final required = card.documents.where((d) => d.required).toList();
+    final done = required
+        .where((d) =>
+            _justUploaded.contains(d.docType) || d.uploaded.isNotEmpty)
+        .length;
+    final busy = widget.sending || _uploading != null;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1017,60 +1115,322 @@ class _VerificationCard extends ConsumerWidget {
               const Expanded(
                   child: Text('Verification badge', style: AppText.subtitle)),
               if (card.statusLabel.isNotEmpty)
-                AppStatusChip(
-                  label: card.statusLabel,
-                  tone: card.verified
-                      ? AppTone.success
-                      : card.status.contains('reject')
-                          ? AppTone.error
-                          : card.status.contains('change')
-                              ? AppTone.warning
-                              : card.status.isEmpty ||
-                                      card.status.contains('not_started')
-                                  ? AppTone.neutral
-                                  : AppTone.brand,
-                ),
+                AppStatusChip(label: card.statusLabel, tone: _tone),
             ],
           ),
-          for (final d in docs)
+          if (card.verified)
             Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.s8),
-              child: Row(
-                children: [
-                  Icon(
-                    d.rejected
-                        ? Icons.error_outline_rounded
-                        : d.uploaded > 0
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                    size: 18,
-                    color: d.rejected
-                        ? AppColors.errorText
-                        : d.uploaded > 0
-                            ? AppColors.success
-                            : AppColors.subtle,
-                  ),
-                  const SizedBox(width: AppSpacing.s8),
-                  Expanded(
-                    child: Text(
-                      '${d.label}${d.required ? '' : ' (optional)'}',
-                      style: AppText.label.copyWith(color: AppColors.body),
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(top: AppSpacing.s12),
+              child: Text(
+                "You're verified — employers see the badge on your profile "
+                'and applications.',
+                style: AppText.label.copyWith(color: AppColors.body),
               ),
-            ),
-          if (card.adminMessage.isNotEmpty) ...[
-            _subhead('From the reviewer'),
-            Text(card.adminMessage,
-                style: AppText.label.copyWith(color: AppColors.body)),
+            )
+          else ...[
+            if (required.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s12),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: done / required.length,
+                            strokeWidth: 4,
+                            backgroundColor: AppColors.border,
+                            color: AppColors.brand700,
+                          ),
+                          Text('$done/${required.length}',
+                              style: AppText.micro.copyWith(
+                                  color: AppColors.brand700,
+                                  fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.s12),
+                    Expanded(
+                      child: Text(
+                        done == required.length
+                            ? 'All required documents are in.'
+                            : '${required.length - done} required document'
+                                '${required.length - done == 1 ? '' : 's'} to go.',
+                        style: AppText.label.copyWith(color: AppColors.body),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (card.adminMessage.isNotEmpty)
+              _Notice(
+                icon: Icons.warning_amber_rounded,
+                tone: AppTone.warning,
+                text: 'From the reviewer: ${card.adminMessage}'
+                    '${card.deadline != null ? ' (by ${formatDay(card.deadline!.toIso8601String())})' : ''}',
+              ),
+            if (!card.eligible)
+              _Notice(
+                icon: Icons.person_outline_rounded,
+                tone: AppTone.brand,
+                text: [
+                  card.notEligibleReason.isNotEmpty
+                      ? card.notEligibleReason
+                      : 'Your profile has to be complete first.',
+                  if (card.profileCompletion != null)
+                    'Profile: ${card.profileCompletion}%.',
+                  if (card.profileMissing.isNotEmpty)
+                    'Missing: ${card.profileMissing.join(', ')}',
+                ].join(' '),
+                actionLabel: 'Complete your profile',
+                onAction: () =>
+                    openAssistantLink(context, ref, '/jobseeker/my-profile'),
+              ),
+            for (final doc in card.documents)
+              _DocRow(
+                doc: doc,
+                action: _action(doc, card.canEdit),
+                busy: _uploading == doc.docType,
+                disabled: busy,
+                fresh: _justUploaded.contains(doc.docType),
+                onUpload: (id) => _upload(doc, id),
+              ),
+            if (card.canEdit)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s8),
+                child: Text(
+                  'PDF, JPG or PNG, up to $_maxMb MB each. Only NidusJob\'s '
+                  'reviewers see these files.',
+                  style: AppText.caption.copyWith(color: AppColors.muted),
+                ),
+              ),
+            if (card.canSubmit ||
+                (card.canResubmit && done == required.length))
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.s12),
+                child: FilledButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () => widget.onSend('Submit my verification for review'),
+                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  label: Text(card.canResubmit
+                      ? 'Resubmit for review'
+                      : 'Submit for review'),
+                ),
+              ),
           ],
           Align(
             alignment: Alignment.centerLeft,
-            child: _TextLink(card.verified ? 'View verification' : 'Open verification',
+            child: _TextLink(
+                card.verified
+                    ? 'View verification'
+                    : 'Open the verification page',
                 onTap: () => openAssistantLink(context, ref,
                     card.url.isEmpty ? '/jobseeker/verification' : card.url)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tinted note inside the verification card, with an optional link.
+class _Notice extends StatelessWidget {
+  final IconData icon;
+  final AppTone tone;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  const _Notice({
+    required this.icon,
+    required this.tone,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.s12),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: BoxDecoration(color: tone.soft, borderRadius: AppRadius.mdAll),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: tone.text),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: AppText.caption.copyWith(color: tone.text)),
+                if (actionLabel != null && onAction != null)
+                  _TextLink('$actionLabel →', onTap: onAction),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One document: label, Required / Optional, what counts, its files and
+/// their review state, and the Upload / Replace / Add another button.
+class _DocRow extends StatelessWidget {
+  final VerificationCardDoc doc;
+  final ({String label, int? documentId})? action;
+  final bool busy;
+  final bool disabled;
+  final bool fresh;
+  final ValueChanged<int?> onUpload;
+  const _DocRow({
+    required this.doc,
+    required this.action,
+    required this.busy,
+    required this.disabled,
+    required this.fresh,
+    required this.onUpload,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final files = doc.uploaded;
+    final a = action;
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.s8),
+      padding: const EdgeInsets.all(AppSpacing.s12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: AppSpacing.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(doc.label,
+                        style: AppText.label.copyWith(
+                            color: AppColors.title,
+                            fontWeight: FontWeight.w600)),
+                    Text(doc.required ? 'Required' : 'Optional',
+                        style: AppText.micro.copyWith(
+                            color: doc.required
+                                ? AppColors.warningText
+                                : AppColors.muted,
+                            fontWeight: FontWeight.w600)),
+                  ],
+                ),
+                if (doc.accepted.isNotEmpty)
+                  Text(doc.accepted.join(' · '),
+                      style: AppText.caption.copyWith(color: AppColors.muted)),
+                if (files.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s4),
+                    child: Text(
+                      fresh ? 'Uploaded just now' : 'Not uploaded yet',
+                      style: AppText.caption.copyWith(
+                          color: fresh
+                              ? AppColors.brand700
+                              : doc.required
+                                  ? AppColors.warningText
+                                  : AppColors.subtle),
+                    ),
+                  ),
+                for (final f in files) _FileLine(file: f),
+              ],
+            ),
+          ),
+          if (a != null) ...[
+            const SizedBox(width: AppSpacing.s8),
+            Semantics(
+              label: '${a.label}: ${doc.label}',
+              button: true,
+              excludeSemantics: true,
+              child: files.isEmpty
+                  ? FilledButton.icon(
+                      onPressed: disabled ? null : () => onUpload(a.documentId),
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s12)),
+                      icon: _icon(),
+                      label: Text(busy ? 'Uploading…' : a.label),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: disabled ? null : () => onUpload(a.documentId),
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.s12)),
+                      icon: _icon(),
+                      label: Text(busy ? 'Uploading…' : a.label),
+                    ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _icon() => busy
+      ? const SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 2))
+      : const Icon(Icons.upload_file_rounded, size: 16);
+}
+
+/// "passport.pdf · Accepted", and the reviewer's remark if rejected.
+class _FileLine extends StatelessWidget {
+  final VerificationCardFile file;
+  const _FileLine({required this.file});
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, label) = switch (file.status) {
+      'accepted' => (Icons.check_circle_outline_rounded, AppColors.success, 'Accepted'),
+      'rejected' => (Icons.cancel_outlined, AppColors.errorText, 'Rejected'),
+      _ => (Icons.schedule_rounded, AppColors.brand700, 'Uploaded'),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: AppSpacing.s4),
+              Expanded(
+                child: Text(file.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: AppColors.body)),
+              ),
+              const SizedBox(width: AppSpacing.s4),
+              Text(label,
+                  style: AppText.caption
+                      .copyWith(color: color, fontWeight: FontWeight.w600)),
+            ],
+          ),
+          if (file.remark.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 18),
+              child: Text(file.remark,
+                  style: AppText.caption.copyWith(color: AppColors.errorText)),
+            ),
         ],
       ),
     );

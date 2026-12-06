@@ -6,19 +6,30 @@ import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/resume_template.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/resume_template_picker.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 
-typedef _EditorResult = ({Map<String, dynamic> data, Uint8List bytes});
+/// What "Use this resume" hands back: the edited data, its PDF, and the
+/// template / photo it was built with.
+typedef AiResumeEditorResult = ({
+  Map<String, dynamic> data,
+  Uint8List bytes,
+  ResumeTemplate template,
+  String? photo,
+});
 
 class AiResumeEditorScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> initialData;
   final Uint8List? initialBytes;
   final String jobId;
   final String jobTitle;
+  final ResumeTemplate initialTemplate;
+  final String? initialPhoto;
 
   const AiResumeEditorScreen({
     super.key,
@@ -26,6 +37,8 @@ class AiResumeEditorScreen extends ConsumerStatefulWidget {
     required this.initialBytes,
     required this.jobId,
     required this.jobTitle,
+    this.initialTemplate = ResumeTemplate.fallback,
+    this.initialPhoto,
   });
 
   @override
@@ -39,6 +52,10 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
   late Map<String, dynamic> _data;
   Uint8List? _pdfBytes;
   bool _isRegenerating = false;
+
+  // The PDF's look (web: template picker) and the photo-template photo.
+  late ResumeTemplate _template = widget.initialTemplate;
+  late String? _photo = widget.initialPhoto;
 
   // Personal info controllers
   late TextEditingController _nameCtrl;
@@ -228,7 +245,8 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
     setState(() => _isRegenerating = true);
     final updatedData = _buildUpdatedData();
     final repo = JobRepository(dio: ref.read(dioProvider));
-    final result = await repo.renderResumePdf(updatedData);
+    final result = await repo.renderResumePdf(updatedData,
+        template: _template.id, photo: _template.photo ? _photo : null);
     if (!mounted) return;
     result.fold(
       (failure) {
@@ -244,6 +262,30 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
     );
   }
 
+  /// Switching template rebuilds the PDF (free — no AI credit), like the web.
+  Future<void> _changeTemplate() async {
+    final picked = await showResumeTemplatePicker(context, _template);
+    if (!mounted || picked == null || picked == _template) return;
+    setState(() => _template = picked);
+    await _regeneratePdf();
+  }
+
+  Future<void> _pickPhoto() async {
+    final photo = await pickResumePhoto();
+    if (!mounted) return;
+    if (photo == null) {
+      context.showErrorSnackBar("Couldn't read that photo. Try another one.");
+      return;
+    }
+    setState(() => _photo = photo);
+    await _regeneratePdf();
+  }
+
+  Future<void> _removePhoto() async {
+    setState(() => _photo = null);
+    await _regeneratePdf();
+  }
+
   void _useThisResume() {
     final updatedData = _buildUpdatedData();
     if (_pdfBytes == null) {
@@ -251,8 +293,12 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
           'Generate the PDF first using "Regenerate PDF"');
       return;
     }
-    Navigator.pop<_EditorResult>(
-        context, (data: updatedData, bytes: _pdfBytes!));
+    Navigator.pop<AiResumeEditorResult>(context, (
+      data: updatedData,
+      bytes: _pdfBytes!,
+      template: _template,
+      photo: _photo,
+    ));
   }
 
   @override
@@ -340,7 +386,19 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
           ],
         ),
       ),
-      body: TabBarView(
+      body: Column(
+        children: [
+          ResumeTemplateBar(
+            template: _template,
+            photo: _photo,
+            busy: _isRegenerating,
+            onChange: _changeTemplate,
+            onPickPhoto: _pickPhoto,
+            onRemovePhoto: _removePhoto,
+          ),
+          const Divider(height: 1, color: AppColors.border),
+          Expanded(
+            child: TabBarView(
         controller: _tabController,
         children: [
           _EditTab(
@@ -394,6 +452,9 @@ class _AiResumeEditorScreenState extends ConsumerState<AiResumeEditorScreen>
             }),
           ),
           _PreviewTab(pdfBytes: _pdfBytes),
+        ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: DecoratedBox(

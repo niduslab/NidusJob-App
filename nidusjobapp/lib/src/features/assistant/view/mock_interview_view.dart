@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -8,14 +12,17 @@ import 'package:nidusjob_mobile/src/features/assistant/model/nijo_extras_models.
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provider.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
+import 'package:nidusjob_mobile/src/services/voice/voice_typing.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
+import 'package:nidusjob_mobile/src/widgets/voice_input.dart';
 
-/// Practise interview questions with Nijo: one question at a time, type the
-/// answer, Nijo rates it (0–10) and says how to make it stronger (web:
-/// `/jobseeker/assistant/mock-interview`). `?job=<id>` practises for a job.
-/// Typing only for now — the web's voice answers need a mic permission.
+/// Practise interview questions with Nijo: one question at a time, type or
+/// speak the answer, Nijo rates it (0–10) and says how to make it stronger
+/// (web: `/jobseeker/assistant/mock-interview`). `?job=<id>` practises for a
+/// job. Like the web, Nijo reads each question aloud ("Nijo speaks", saved
+/// on/off), and a question can be tried again after the feedback.
 class MockInterviewView extends ConsumerStatefulWidget {
   static const routePath = '/assistant/mock-interview';
   static String location({int? jobId}) =>
@@ -40,16 +47,102 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
   final _scores = <int?>[];
   String? _error;
 
+  // Spoken answers (English / বাংলা), written into the answer box.
+  late final VoiceTyping _voice = VoiceTyping(onText: (text) {
+    _answer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (mounted) setState(() {});
+  });
+
+  // "Nijo speaks": reads each question aloud. On unless turned off.
+  static const _speakKey = 'nj-mock-speak';
+  final _tts = FlutterTts();
+  bool _speakOn = true;
+  bool _ttsReady = false;
+  Timer? _speakTimer;
+
   @override
   void initState() {
     super.initState();
+    _voice.loadLang();
+    _initSpeech();
     _load();
   }
 
   @override
   void dispose() {
+    _speakTimer?.cancel();
+    _stopSpeaking();
+    _voice.dispose();
     _answer.dispose();
     super.dispose();
+  }
+
+  Future<void> _initSpeech() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final on = prefs.getString(_speakKey) != 'off';
+      if (mounted && on != _speakOn) setState(() => _speakOn = on);
+    } catch (_) {}
+    try {
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.5); // the phone's normal pace
+      await _tts.setPitch(1.1);
+      _ttsReady = true;
+    } catch (_) {
+      _ttsReady = false;
+    }
+  }
+
+  /// Reads [text] aloud (replacing anything being read). [force] reads it
+  /// even with "Nijo speaks" off — the "Hear it again" button.
+  Future<void> _speak(String text, {bool force = false}) async {
+    _speakTimer?.cancel();
+    try {
+      await _tts.stop();
+      if (!(_speakOn || force) || text.isEmpty) return;
+      // Don't talk over the user's own answer.
+      if (_voice.listening) await _voice.stop();
+      if (!_ttsReady) await _initSpeech();
+      await _tts.speak(text);
+    } catch (_) {}
+  }
+
+  /// A new question just appeared: read it after a short beat, like the web.
+  void _speakQuestionSoon() {
+    _speakTimer?.cancel();
+    final s = _set;
+    if (!_speakOn || s == null || s.questions.isEmpty) return;
+    final question = s.questions[_index];
+    _speakTimer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted && _phase == _Phase.ask) _speak(question);
+    });
+  }
+
+  /// Stops reading aloud (never throws, e.g. where speech isn't there).
+  void _stopSpeaking() {
+    _tts.stop().catchError((_) => null);
+  }
+
+  Future<void> _toggleSpeak() async {
+    final on = !_speakOn;
+    setState(() => _speakOn = on);
+    if (!on) {
+      _speakTimer?.cancel();
+      _stopSpeaking();
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_speakKey, on ? 'on' : 'off');
+    } catch (_) {}
+  }
+
+  void _startVoice() {
+    _speakTimer?.cancel();
+    _stopSpeaking();
+    _voice.start(_answer.text);
   }
 
   Future<void> _load() async {
@@ -61,8 +154,10 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
         .read(assistantRepositoryProvider)
         .getPracticeQuestions(jobId: widget.jobId);
     if (!mounted) return;
-    r.fold((f) => setState(() => _loadError = f.message),
-        (s) => setState(() => _set = s));
+    r.fold((f) => setState(() => _loadError = f.message), (s) {
+      setState(() => _set = s);
+      _speakQuestionSoon();
+    });
   }
 
   Future<void> _submit() async {
@@ -70,6 +165,9 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
     final text = _answer.text.trim();
     if (text.isEmpty) return;
     FocusScope.of(context).unfocus();
+    if (_voice.listening) await _voice.stop();
+    _speakTimer?.cancel();
+    _stopSpeaking();
     setState(() {
       _phase = _Phase.scoring;
       _error = null;
@@ -105,6 +203,19 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
         _answer.clear();
       }
     });
+    if (!last) _speakQuestionSoon();
+  }
+
+  /// "Try this one again": same question, fresh answer; the old score goes.
+  void _retry() {
+    setState(() {
+      if (_scores.length > _index) _scores.removeRange(_index, _scores.length);
+      _phase = _Phase.ask;
+      _result = null;
+      _error = null;
+      _answer.clear();
+    });
+    _speakQuestionSoon();
   }
 
   void _restart() {
@@ -112,9 +223,11 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
       _index = 0;
       _phase = _Phase.ask;
       _result = null;
+      _error = null;
       _scores.clear();
       _answer.clear();
     });
+    _speakQuestionSoon();
   }
 
   @override
@@ -137,11 +250,20 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
                       padding: const EdgeInsets.fromLTRB(AppSpacing.s16,
                           AppSpacing.s16, AppSpacing.s16, AppSpacing.s32),
                       children: [
-                        Text(
-                          s.jobTitle != null
-                              ? 'Practising for ${s.jobTitle}${s.company != null ? ' at ${s.company}' : ''}'
-                              : 'General practice',
-                          style: AppText.label.copyWith(color: AppColors.body),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                s.jobTitle != null
+                                    ? 'Practising for ${s.jobTitle}${s.company != null ? ' at ${s.company}' : ''}'
+                                    : 'General practice',
+                                style: AppText.label
+                                    .copyWith(color: AppColors.body),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.s8),
+                            _SpeakToggle(on: _speakOn, onTap: _toggleSpeak),
+                          ],
                         ),
                         const SizedBox(height: AppSpacing.s12),
                         if (_phase == _Phase.done) _results(s) else _question(s),
@@ -199,6 +321,31 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
                             letterSpacing: 0.6)),
                     const SizedBox(height: AppSpacing.s4),
                     Text(s.questions[_index], style: AppText.subtitle),
+                    Semantics(
+                      button: true,
+                      label: 'Hear the question again',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        onTap: () => _speak(s.questions[_index], force: true),
+                        borderRadius: AppRadius.smAll,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.s8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.volume_up_rounded,
+                                  size: 16, color: AppColors.brand700),
+                              const SizedBox(width: AppSpacing.s4),
+                              Text('Hear it again',
+                                  style: AppText.caption.copyWith(
+                                      color: AppColors.brand700,
+                                      fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -216,11 +363,21 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
             maxLines: 10,
             maxLength: 3000,
             textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) {
+              // Typing takes over from voice.
+              if (_voice.listening) _voice.stop();
+              setState(() {});
+            },
             decoration: const InputDecoration(
-              hintText: 'Type your answer as you would say it…',
+              hintText: 'Type your answer, or tap the mic and say it…',
               alignLabelWithHint: true,
             ),
+          ),
+          VoiceStatusBar(
+            voice: _voice,
+            hasText: _answer.text.trim().isNotEmpty,
+            emptyHint: 'Listening… answer as you would in the interview',
+            padding: const EdgeInsets.only(bottom: AppSpacing.s8),
           ),
           if (_error != null)
             Padding(
@@ -228,13 +385,26 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
               child: Text(_error!,
                   style: AppText.label.copyWith(color: AppColors.errorText)),
             ),
-          FilledButton(
-            onPressed: _phase == _Phase.ask && _answer.text.trim().isNotEmpty
-                ? _submit
-                : null,
-            child: Text(_phase == _Phase.scoring
-                ? 'Nijo is listening back…'
-                : 'Submit answer'),
+          Row(
+            children: [
+              VoiceMicButton(
+                voice: _voice,
+                enabled: _phase == _Phase.ask,
+                onStart: _startVoice,
+              ),
+              const SizedBox(width: AppSpacing.s12),
+              Expanded(
+                child: FilledButton(
+                  onPressed:
+                      _phase == _Phase.ask && _answer.text.trim().isNotEmpty
+                          ? _submit
+                          : null,
+                  child: Text(_phase == _Phase.scoring
+                      ? 'Nijo is listening back…'
+                      : 'Submit answer'),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.s8),
           Text('Each answer Nijo rates uses one Nijo message.',
@@ -346,6 +516,12 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
             label: Text(last ? 'See my results' : 'Next question'),
           ),
+          const SizedBox(height: AppSpacing.s8),
+          OutlinedButton.icon(
+            onPressed: _retry,
+            icon: const Icon(Icons.replay_rounded, size: 18),
+            label: const Text('Try this one again'),
+          ),
         ],
       ),
     );
@@ -412,6 +588,48 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
           child: const Text('Back to Nijo'),
         ),
       ],
+    );
+  }
+}
+
+/// "Nijo speaks: on / off" — whether questions are read aloud.
+class _SpeakToggle extends StatelessWidget {
+  final bool on;
+  final VoidCallback onTap;
+  const _SpeakToggle({required this.on, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: 'Nijo reads questions aloud',
+      excludeSemantics: true,
+      child: Material(
+        color: on ? AppColors.brand50 : AppColors.sunken,
+        borderRadius: AppRadius.fullAll,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.fullAll,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(on ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                    size: 16,
+                    color: on ? AppColors.brand700 : AppColors.muted),
+                const SizedBox(width: AppSpacing.s4),
+                Text('Nijo speaks: ${on ? 'on' : 'off'}',
+                    style: AppText.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: on ? AppColors.brand700 : AppColors.muted)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

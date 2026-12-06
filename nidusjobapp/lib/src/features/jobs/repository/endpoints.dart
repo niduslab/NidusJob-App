@@ -6,6 +6,7 @@ class JobEndpoints {
   static const toggleSave = '/auth/profile/saved-jobs/toggle/';
   static const allJobs = '/jobs/posts/';
   static const applyForJob = '/jobs/applications/apply/';
+  static const applyRequirement = '/auth/profile/jobseeker/apply-requirement/';
   static const generateCoverLetter = '/ai/cover-letter/generate-from-profile/';
   static const generateCoverLetterFromPrimary = '/ai/cover-letter/generate-from-resume/';
   static const generateCoverLetterWithFile = '/ai/cover-letter/generate/';

@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +16,9 @@ import 'package:nidusjob_mobile/src/features/assistant/provider/assistant_provid
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_mood.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
+import 'package:nidusjob_mobile/src/features/verification/provider/verification_provider.dart';
+import 'package:nidusjob_mobile/src/features/verification/repository/verification_repository.dart';
+import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 
@@ -98,7 +102,8 @@ class AssistantCards extends StatelessWidget {
                 _CareerPathCard(card: c, onSend: onSend, sending: sending),
               AssistantDailyBriefCard() =>
                 _DailyBriefCard(card: c, onSend: onSend, sending: sending),
-              AssistantVerificationCard() => _VerificationCard(card: c),
+              AssistantVerificationCard() =>
+                _VerificationCard(card: c, onSend: onSend, sending: sending),
               AssistantAutoApplyCard() => _AutoApplyCard(
                   card: c, latest: message.id == newestRuleMessage),
               AssistantAutopilotConfirmCard() => _AutopilotConfirmCard(
@@ -194,10 +199,26 @@ class _JobsCardState extends State<_JobsCard> {
   static const _initial = 5;
   bool _all = false;
 
+  // Ticked for "Compare": two or three jobs, like the web.
+  final _picked = <int>[];
+
+  void _togglePick(int jobId) => setState(() {
+        if (!_picked.remove(jobId) && _picked.length < 3) _picked.add(jobId);
+      });
+
+  void _compare() {
+    final chosen =
+        widget.card.items.where((j) => _picked.contains(j.jobId)).toList();
+    widget.onSend('Compare these jobs: '
+        '${chosen.map((j) => '"${j.title}" (job id ${j.jobId})').join(' and ')}');
+    setState(_picked.clear);
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.card.items;
     final shown = _all ? items : items.take(_initial).toList();
+    final canPick = items.length > 1;
     return AppCard(
       padding: const EdgeInsets.fromLTRB(
           AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s4),
@@ -211,8 +232,27 @@ class _JobsCardState extends State<_JobsCard> {
           ),
           for (final (i, job) in shown.indexed) ...[
             if (i > 0) const Divider(height: 1, color: AppColors.border),
-            _JobRow(job: job, onSend: widget.onSend, sending: widget.sending),
+            _JobRow(
+              job: job,
+              onSend: widget.onSend,
+              sending: widget.sending,
+              picked: _picked.contains(job.jobId),
+              // A full tray (3) only lets you untick.
+              onPick: canPick &&
+                      (_picked.length < 3 || _picked.contains(job.jobId))
+                  ? () => _togglePick(job.jobId)
+                  : null,
+            ),
           ],
+          if (_picked.length >= 2)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.s8),
+              child: FilledButton.icon(
+                onPressed: widget.sending ? null : _compare,
+                icon: const Icon(Icons.compare_arrows_rounded, size: 18),
+                label: Text('Compare ${_picked.length} jobs'),
+              ),
+            ),
           if (items.length > _initial)
             Align(
               alignment: Alignment.centerLeft,
@@ -233,7 +273,17 @@ class _JobRow extends ConsumerWidget {
   final AssistantJobItem job;
   final ValueChanged<String> onSend;
   final bool sending;
-  const _JobRow({required this.job, required this.onSend, required this.sending});
+
+  /// Ticked for "Compare"; [onPick] is null when it can't be ticked.
+  final bool picked;
+  final VoidCallback? onPick;
+  const _JobRow({
+    required this.job,
+    required this.onSend,
+    required this.sending,
+    this.picked = false,
+    this.onPick,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -322,9 +372,54 @@ class _JobRow extends ConsumerWidget {
                         : () => onSend(
                             'Save the job "${job.title}" (job id ${job.jobId})')),
               _TextLink('Details', onTap: open),
+              if (onPick != null || picked) _CompareTick(picked, onTap: onPick),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Compare" tick on a job row (44px tap height, like the text links).
+class _CompareTick extends StatelessWidget {
+  final bool picked;
+  final VoidCallback? onTap;
+  const _CompareTick(this.picked, {this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = picked ? AppColors.brand700 : AppColors.muted;
+    return Semantics(
+      checked: picked,
+      button: true,
+      label: 'Compare',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.smAll,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  picked
+                      ? Icons.check_box_rounded
+                      : Icons.check_box_outline_blank_rounded,
+                  size: 18,
+                  color: color,
+                ),
+                const SizedBox(width: AppSpacing.s4),
+                Text('Compare',
+                    style: AppText.label.copyWith(
+                        color: color, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

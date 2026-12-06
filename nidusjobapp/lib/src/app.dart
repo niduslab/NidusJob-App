@@ -30,9 +30,11 @@ import 'package:nidusjob_mobile/src/const/app_theme.dart';
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 const _noFabPaths = <String>{
-  '/splash', '/onboarding', '/how-it-works',
+  '/splash', '/onboarding', '/how-it-works', '/maintenance',
   '/login', '/signup', '/otp', '/forgot-password', '/reset-password',
-  '/terms', '/privacy-policy',
+  '/terms', '/privacy-policy', '/return-refund-policy',
+  '/jobs/external', // has its own FAB
+  '/settings/checkout', // pay bar sits at the bottom
   '/messages', '/messages/thread',
   '/', '/jobs/all', '/companies', '/settings',
   '/jobs/detail',
@@ -152,24 +154,29 @@ class _ApplicationsState extends ConsumerState<Applications> {
           builder: (context, ref, _) {
             final isLoggedIn = ref.watch(isLoggedInForChatProvider);
             final currentPath = ref.watch(currentRoutePathProvider);
+            // A sheet, dialog or edit form is on top: keep both buttons off
+            // it (they're drawn above every route, sheets included).
+            final pagelessOnTop = ref.watch(pagelessRouteOnTopProvider);
             final t = (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
             final hMargin = 40.0 * t;
             // Ticket detail (/support/:id) and invitation detail
             // (/interviews/:token) have an action bar at the bottom.
+            // Nijo's pages have their own input bar at the bottom.
             final showFab =
                 isLoggedIn &&
+                !pagelessOnTop &&
                 !_noFabPaths.contains(currentPath) &&
                 !currentPath.startsWith('/support/') &&
                 !currentPath.startsWith('/interviews/') &&
-                !currentPath.startsWith('/offer/');
+                !currentPath.startsWith('/offer/') &&
+                !currentPath.startsWith('/jobs/open/') &&
+                !currentPath.startsWith('/assistant');
             // Nijo floats above the messages button: on the shell tabs (whose
             // messages button sits beside the nav bar) and on every page that
             // shows the global one. Never inside Nijo itself.
             final onTab = _shellTabPaths.contains(currentPath);
             final showNijo =
-                isLoggedIn &&
-                (onTab || showFab) &&
-                !currentPath.startsWith('/assistant');
+                isLoggedIn && !pagelessOnTop && (onTab || showFab);
             // Tabs: SafeArea + nav bar (6 below, 64 tall). Pages: the
             // messages button (24 below, 56 tall). Then a 12px gap.
             final nijoBottom = onTab

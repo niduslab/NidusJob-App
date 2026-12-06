@@ -179,11 +179,18 @@ void main() {
       expect(find.text('Strong, clear answer'), findsOneWidget);
       expect(find.text('8 / 10'), findsOneWidget);
       expect(t.takeException(), isNull);
+      // The feedback card is taller now (Try this one again).
+      await t.ensureVisible(find.text('Next question'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Next question'));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'Because it is fast.');
       await t.pump();
+      await t.ensureVisible(find.widgetWithText(FilledButton, 'Submit answer'));
       await t.tap(find.widgetWithText(FilledButton, 'Submit answer'));
+      await t.pumpAndSettle();
+      // The feedback card is taller now (Try this one again).
+      await t.ensureVisible(find.text('See my results'));
       await t.pumpAndSettle();
       await t.tap(find.text('See my results'));
       await t.pumpAndSettle();

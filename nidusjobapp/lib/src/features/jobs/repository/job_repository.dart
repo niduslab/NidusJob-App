@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:nidusjob_mobile/src/features/jobs/model/apply_requirement.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/job_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/key_insights_model.dart';
 import 'package:nidusjob_mobile/src/features/jobs/model/match_analysis_model.dart';
@@ -121,6 +122,33 @@ class JobRepository {
       final data = resp.data['data'] as Map<String, dynamic>? ?? {};
       final appId = (data['id'] ?? data['application_id'])?.toString() ?? '';
       return right(appId);
+    } on DioException catch (e, st) {
+      // Profile below the admin-set minimum: say what's missing.
+      final refusal = ApplyRequirement.fromRefusal(e);
+      if (refusal != null) {
+        return left(Failure(
+          message: refusal.summary,
+          code: 'profile_incomplete',
+          data: refusal,
+          stackTrace: st,
+        ));
+      }
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
+    } catch (e, st) {
+      return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
+    }
+  }
+
+  // GET /auth/profile/jobseeker/apply-requirement/
+  /// Can the user apply yet? Same gate the apply endpoint enforces.
+  FutureEither<ApplyRequirement> getApplyRequirement() async {
+    try {
+      final resp = await _dio.get(JobEndpoints.applyRequirement);
+      final data = resp.data is Map ? resp.data['data'] : null;
+      if (data is! Map) {
+        return left(const Failure(message: LocalErrors.unexpected));
+      }
+      return right(ApplyRequirement.fromJson(data.cast<String, dynamic>()));
     } on DioException catch (e, st) {
       return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
@@ -306,11 +334,18 @@ class JobRepository {
 
   // POST /ai/resume-builder/generate-pdf/
   // Renders already-generated resume data to PDF bytes. Does not consume a credit.
-  FutureEither<Uint8List> renderResumePdf(Map<String, dynamic> resumeData) async {
+  // [template] is a ResumeTemplate id (default: minimal); [photo] a base64
+  // data URL, used by the photo templates.
+  FutureEither<Uint8List> renderResumePdf(Map<String, dynamic> resumeData,
+      {String? template, String? photo}) async {
     try {
       final pdfResp = await _dio.post(
         JobEndpoints.generateAiResumePdf,
-        data: {'data': resumeData},
+        data: {
+          'data': resumeData,
+          'template': ?template,
+          'photo': ?photo,
+        },
         options: Options(responseType: ResponseType.bytes),
       );
       return right(Uint8List.fromList(pdfResp.data as List<int>));
@@ -450,9 +485,10 @@ class JobRepository {
   // Supports search + page query params; response wraps a DRF pagination
   // envelope (next/count) with the recommendations under `data.recommendations`.
   Future<Either<Failure, ({List<JobModel> jobs, bool hasMore})>>
-      getRecommendedJobs({String? search, int page = 1}) async {
+      getRecommendedJobs({String? search, int page = 1, int? pageSize}) async {
     try {
       final params = <String, dynamic>{'page': page};
+      if (pageSize != null) params['page_size'] = pageSize;
       if (search != null && search.isNotEmpty) params['search'] = search;
       final resp = await _dio.post(
         JobEndpoints.recommendForProfile,

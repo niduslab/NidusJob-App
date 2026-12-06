@@ -19,6 +19,21 @@ class _CurrentRouteNotifier extends Notifier<String> {
 final currentRoutePathProvider =
     NotifierProvider<_CurrentRouteNotifier, String>(_CurrentRouteNotifier.new);
 
+/// True while a sheet, dialog, menu or a page pushed outside go_router (the
+/// profile edit forms, CV review) is on top. The floating chat button and
+/// Nijo hide then, so they never sit over a sheet or a form's own buttons.
+class _PagelessRouteOnTopNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void update(bool value) {
+    if (state != value) state = value;
+  }
+}
+
+final pagelessRouteOnTopProvider =
+    NotifierProvider<_PagelessRouteOnTopNotifier, bool>(
+        _PagelessRouteOnTopNotifier.new);
+
 /// True once the user is authenticated. Updated by _RouterNotifier so that
 /// the global chat bubble is never shown on auth screens — without watching
 /// authProvider inside MaterialApp.router's builder (which breaks GoRouter).

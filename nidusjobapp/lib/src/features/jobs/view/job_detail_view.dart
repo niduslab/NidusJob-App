@@ -14,6 +14,8 @@ import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/applications/repository/applications_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_apply_sheet.dart';
+import 'package:nidusjob_mobile/src/features/jobs/view/profile_gate_notice.dart';
+import 'package:nidusjob_mobile/src/features/profile/view/profile_view.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
@@ -192,6 +194,14 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
     );
 
     final j = _detailJob ?? widget.job;
+    // Profile below the admin-set minimum: say so before the user starts
+    // the apply flow (the apply endpoint would refuse anyway).
+    final gate = !j.isApplied &&
+            j.isAcceptingApplications &&
+            !j.isExternalApplication
+        ? ref.watch(applyRequirementProvider).value
+        : null;
+    final profileBlocked = gate != null && !gate.canApply;
     // Detail API does not include company_logo — fall back to recommendation's logo
     final logoUrl = j.companyLogoUrl ?? widget.job.companyLogoUrl;
     final isSaved = _isSaved;
@@ -393,13 +403,28 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.border)),
             ),
-            child: _ApplyButton(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+            if (profileBlocked) ...[
+              ProfileGateNotice(requirement: gate),
+              const SizedBox(height: AppSpacing.s12),
+            ],
+            _ApplyButton(
               isApplied: j.isApplied,
               isAccepting: j.isAcceptingApplications,
               isExternal: j.isExternalApplication,
               isEmailApply: _hasText(j.externalApplicationEmail),
+              profileBlocked: profileBlocked,
               loading: _applyCheckLoading || (_loadingDetail && j.isExternalApplication),
               onApply: () async {
+                if (profileBlocked) {
+                  await context.push(ProfileView.routePath);
+                  // Check again with whatever they filled in.
+                  if (mounted) ref.invalidate(applyRequirementProvider);
+                  return;
+                }
                 // External application — never fall through to the internal
                 // apply flow for these, even if the detail fetch (which
                 // carries the real external_application_url/email) hasn't
@@ -489,6 +514,8 @@ class _JobDetailViewState extends ConsumerState<JobDetailView> {
                       .markApplied(widget.job.id);
                 }
               },
+            ),
+              ],
             ),
           ),
         ],
@@ -739,6 +766,7 @@ class _ApplyButton extends StatelessWidget {
   final bool isExternal;
   final bool isEmailApply;
   final bool loading;
+  final bool profileBlocked;
   final VoidCallback onApply;
 
   const _ApplyButton({
@@ -748,6 +776,7 @@ class _ApplyButton extends StatelessWidget {
     this.isExternal = false,
     this.isEmailApply = false,
     this.loading = false,
+    this.profileBlocked = false,
   });
 
   @override
@@ -767,6 +796,9 @@ class _ApplyButton extends StatelessWidget {
     } else if (isExternal) {
       icon = Icons.open_in_new_rounded;
       label = 'Apply on company site';
+    } else if (profileBlocked) {
+      icon = Icons.arrow_forward_rounded;
+      label = 'Complete profile to apply';
     } else {
       icon = Icons.arrow_forward_rounded;
       label = 'Apply now';

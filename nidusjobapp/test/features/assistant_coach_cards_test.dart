@@ -113,7 +113,10 @@ void main() {
     expect(compare.jobs.first.reply?.label, 'Replies in ~3 days');
     expect(parsed.whereType<AssistantMemoryCard>().last.forgot, isTrue);
     final ver = parsed.whereType<AssistantVerificationCard>().single;
-    expect(ver.documents.first.rejected, isTrue);
+    expect(ver.documents.first.uploaded.single.status, 'rejected');
+    expect(ver.documents.last.multiple, isTrue);
+    expect(ver.documents.last.uploaded, isEmpty);
+    expect(ver.eligible, isTrue); // no flag = not nagged about the profile
     expect(AssistantCard.fromJson({'type': 'job_compare', 'jobs': []}), isNull);
     // A job in a jobs card can carry the scam shield.
     final item = AssistantJobItem.fromJson({
