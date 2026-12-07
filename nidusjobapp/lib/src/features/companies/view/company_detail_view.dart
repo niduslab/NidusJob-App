@@ -52,7 +52,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
     _isSaved = widget.company.isSaved;
     _isFollowing = false;
     _followersCount = 0;
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 3, vsync: this);
     _fetchDetail();
   }
 
@@ -343,6 +343,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
                             ? 'Jobs (${company.openPositions})'
                             : 'Jobs',
                       ),
+                      const Tab(text: 'Contact'),
                     ],
                   ),
                 ),
@@ -362,8 +363,136 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
               onFollow: _toggleFollow,
             ),
             _JobsTab(companyId: widget.company.id),
+            _ContactTab(profile: _profile, loading: _loadingDetail),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Contact tab ───────────────────────────────────────────────────────────────
+
+/// The head office and HR contacts the company chose to make public
+/// (web: CompanyContactTab). Tap a number to call, an email to write.
+class _ContactTab extends StatelessWidget {
+  final CompanyProfile? profile;
+  final bool loading;
+  const _ContactTab({required this.profile, required this.loading});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    if (p == null) {
+      return loading
+          ? const Center(child: CircularProgressIndicator())
+          : const AppEmptyState(
+              icon: Icons.contact_phone_outlined,
+              title: 'No contact details',
+              message: "This company hasn't shared any public contact "
+                  'information.',
+            );
+    }
+    final contacts = [
+      if (p.ownerContact case final c? when c.hasWayToReach)
+        ('Head Office Contact', 'Leadership', c),
+      if (p.hrContact case final c? when c.hasWayToReach)
+        ('HR Contact', 'HR', c),
+    ];
+    if (contacts.isEmpty) {
+      return const AppEmptyState(
+        icon: Icons.contact_phone_outlined,
+        title: 'No contact details',
+        message: "This company hasn't shared any public contact information.",
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.s16),
+      children: [
+        for (final (role, department, c) in contacts)
+          _ContactCard(role: role, department: department, contact: c),
+        const SizedBox(height: AppSpacing.s8),
+        Text('Contact information is publicly shared by the company.',
+            style: AppText.caption.copyWith(
+                color: AppColors.muted, fontStyle: FontStyle.italic)),
+      ],
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  final String role;
+  final String department;
+  final HrContact contact;
+  const _ContactCard(
+      {required this.role, required this.department, required this.contact});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget line(IconData icon, String text, Uri uri, String action) =>
+        Semantics(
+          link: true,
+          label: '$action $text',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: () async {
+              final ok = await launchUrl(uri);
+              if (!ok && context.mounted) {
+                context.showErrorSnackBar("Couldn't open that on this phone");
+              }
+            },
+            borderRadius: AppRadius.smAll,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: AppColors.muted),
+                  const SizedBox(width: AppSpacing.s8),
+                  Expanded(
+                    child: Text(text,
+                        style: AppText.label.copyWith(color: AppColors.brand700)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.s12),
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(role, style: AppText.subtitle),
+          const SizedBox(height: AppSpacing.s4),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.s8, vertical: 2),
+            decoration: const BoxDecoration(
+              color: AppColors.brand50,
+              borderRadius: AppRadius.smAll,
+            ),
+            child: Text(department,
+                style: AppText.caption.copyWith(
+                    color: AppColors.brand950, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: AppSpacing.s8),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: AppSpacing.s4),
+          if (contact.phone case final phone?)
+            line(Icons.phone_outlined, phone, Uri(scheme: 'tel', path: phone),
+                'Call'),
+          if (contact.email case final email?)
+            line(Icons.mail_outline_rounded, email,
+                Uri(scheme: 'mailto', path: email), 'Email'),
+        ],
       ),
     );
   }

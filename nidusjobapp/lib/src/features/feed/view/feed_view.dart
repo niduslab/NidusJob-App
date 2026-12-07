@@ -33,6 +33,7 @@ import 'package:nidusjob_mobile/src/features/companies/view/companies_view.dart'
 import 'package:nidusjob_mobile/src/features/companies/view/company_detail_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/model/dashboard_model.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provider.dart';
+import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/features/dashboard/view/dashboard_insights_section.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/view/pending_invitations_banner.dart';
@@ -1189,6 +1190,10 @@ class _MyActivitySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(dashboardProvider);
+    // Plans without profile-view insights see a lock + upgrade (like the web).
+    final viewsLocked =
+        ref.watch(dashboardInsightsProvider).value?.profileViewsVisible ==
+            false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1219,6 +1224,9 @@ class _MyActivitySection extends ConsumerWidget {
                   _StatCard(
                     label: 'Profile Views',
                     item: dashboard.profileViews,
+                    lockedHint:
+                        viewsLocked ? 'Upgrade to see who viewed you' : null,
+                    onLockedTap: () => context.push(PlansView.routePath),
                   ),
                   const SizedBox(width: AppSpacing.s12),
                   _StatCard(
@@ -1241,14 +1249,22 @@ class _StatCard extends StatelessWidget {
   final StatItem item;
   final bool forceDown;
 
+  /// Set when the plan doesn't include this number: a lock and this hint
+  /// show instead, and the card opens [onLockedTap].
+  final String? lockedHint;
+  final VoidCallback? onLockedTap;
+
   const _StatCard({
     required this.label,
     required this.item,
     this.forceDown = false,
+    this.lockedHint,
+    this.onLockedTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (lockedHint != null) return _locked(context);
     final isDown = forceDown ||
         item.trend == 'down' ||
         (item.trend == 'neutral' && item.percentageChange < 0);
@@ -1313,6 +1329,49 @@ class _StatCard extends StatelessWidget {
       ),
     );
   }
+}
+
+extension on _StatCard {
+  Widget _locked(BuildContext context) => Expanded(
+        child: Semantics(
+          button: true,
+          label: '$label: not in your plan. $lockedHint',
+          excludeSemantics: true,
+          child: Material(
+            color: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.lgAll,
+              side: const BorderSide(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onLockedTap,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_outline_rounded,
+                        size: 24, color: AppColors.muted),
+                    const SizedBox(height: 4),
+                    Text(label,
+                        style: AppText.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    Text(lockedHint!,
+                        style: AppText.caption.copyWith(
+                            color: AppColors.brand700,
+                            fontWeight: FontWeight.w600),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _ActivitySkeleton extends StatelessWidget {

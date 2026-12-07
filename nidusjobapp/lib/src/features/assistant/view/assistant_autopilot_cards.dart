@@ -122,53 +122,12 @@ class _AutopilotConfirmCardState extends ConsumerState<_AutopilotConfirmCard> {
     if (confirm) ref.invalidate(autoApplyProvider);
   }
 
+  /// A CV for each kind of job, and one for every other job.
   void _pickCv() {
     final options = _view.options;
     if (options == null || options.cvs.isEmpty) return;
-    final p = _view.preview;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => AppSheet(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('CV autopilot sends', style: AppText.title),
-            const SizedBox(height: AppSpacing.s8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                  p.cvFollowsPrimary && p.cvRoutes.isEmpty
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: AppColors.brand700),
-              title: const Text('Always my primary CV'),
-              subtitle: const Text('Follows whichever CV is primary'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _guard(_change({'use_primary_cv': true}));
-              },
-            ),
-            for (final cv in options.cvs)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                    !p.cvFollowsPrimary && p.cv == cv.name && p.cvRoutes.isEmpty
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: AppColors.brand700),
-                title: Text(cv.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: cv.primary ? const Text('Primary') : null,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _guard(_change({'resume_id': cv.id}));
-                },
-              ),
-          ],
-        ),
-      ),
-    );
+    showCvRulesSheet(context,
+        preview: _view.preview, options: options, onSave: _change);
   }
 
   Future<void> _guard(Future<String?> call) async {

@@ -20,6 +20,7 @@ import 'package:nidusjob_mobile/src/features/assistant/provider/nijo_extras_prov
 import 'package:nidusjob_mobile/src/features/assistant/model/nijo_extras_models.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_cards.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/interview_day_card.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_guide.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_tools.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_avatar.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_hero.dart';
@@ -27,6 +28,7 @@ import 'package:nidusjob_mobile/src/features/assistant/view/nijo_commands.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_welcome_parts.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
@@ -103,7 +105,23 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
       notifier.open(held.conversationId!);
     } else if (latest != null && latest.today && latest.messageId > seen) {
       notifier.open(latest.conversationId);
+    } else if (!await nijoGuideSeen()) {
+      // First time here: "How to use Nijo" opens by itself (once).
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (mounted && ref.read(assistantChatProvider).isNew) _openGuide();
     }
+  }
+
+  void _openGuide() => showNijoGuide(context, onTry: _tryFromGuide);
+
+  /// The guide's "Try it": the example goes in the box (never sent on its own).
+  void _tryFromGuide(String text) {
+    _draft.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
+    setState(() {});
   }
 
   // Rebuild only when listening starts/stops (not on every level change).
@@ -402,7 +420,8 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
               color: AppColors.title,
               disabledColor: AppColors.subtle,
             ),
-            NijoMenuButton(autopilot: data!.autoApplyAvailable),
+            NijoMenuButton(
+                autopilot: data!.autoApplyAvailable, onTry: _tryFromGuide),
           ],
         ],
       ),
@@ -467,6 +486,7 @@ class _AssistantViewState extends ConsumerState<AssistantView> {
         name: _firstName(),
         listening: _voice.listening || _draft.text.trim().isNotEmpty,
         onPick: _send,
+        onOpenGuide: _openGuide,
       );
     } else {
       body = _thread(chat);
@@ -728,11 +748,13 @@ class _Welcome extends StatelessWidget {
   final String name;
   final bool listening;
   final ValueChanged<String> onPick;
+  final VoidCallback onOpenGuide;
   const _Welcome({
     required this.access,
     required this.name,
     required this.listening,
     required this.onPick,
+    required this.onOpenGuide,
   });
 
   @override
@@ -777,7 +799,15 @@ class _Welcome extends StatelessWidget {
               disabled: access.outOfMessages,
               onPick: onPick,
             ),
-            const SizedBox(height: AppSpacing.s16),
+            const SizedBox(height: AppSpacing.s8),
+            Center(
+              child: TextButton.icon(
+                onPressed: onOpenGuide,
+                icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+                label: const Text('New to Nijo? Watch the 1-minute guide'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s8),
             const WelcomeTips(),
           ],
         ),
@@ -825,7 +855,7 @@ class _UserMessage extends StatelessWidget {
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+                maxWidth: MediaQuery.sizeOf(context).width * 0.74,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -857,6 +887,8 @@ class _UserMessage extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: AppSpacing.s8),
+          const _UserAvatar(),
         ],
       ),
     );
@@ -864,6 +896,55 @@ class _UserMessage extends StatelessWidget {
 }
 
 /// A thread row that can be scrolled to and briefly lit (search / pins).
+/// The user's photo next to their messages; their initials without one
+/// (or when it won't load). Web: MessageThread's UserAvatar.
+class _UserAvatar extends ConsumerWidget {
+  const _UserAvatar();
+
+  static const _size = 28.0;
+
+  static String _initials(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final letters = words.take(2).map((w) => w.characters.first.toUpperCase());
+    return letters.isEmpty ? 'U' : letters.join();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(authProvider.select((a) => a.value?.name ?? ''));
+    final photo =
+        ref.watch(profileProvider.select((p) => p.value?.profileImage));
+    final initials = Center(
+      child: Text(_initials(name),
+          style: AppText.micro.copyWith(
+              color: AppColors.brand950, fontWeight: FontWeight.w700)),
+    );
+    return ExcludeSemantics(
+      child: Container(
+        width: _size,
+        height: _size,
+        decoration: BoxDecoration(
+          color: AppColors.brand50,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.border),
+        ),
+        child: ClipOval(
+          child: photo == null || photo.isEmpty
+              ? initials
+              : Image.network(
+                  photo,
+                  width: _size,
+                  height: _size,
+                  fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  errorBuilder: (_, _, _) => initials,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Focusable extends StatelessWidget {
   final GlobalKey? focusKey;
   final bool highlighted;
@@ -1481,6 +1562,98 @@ class _SendError extends StatelessWidget {
 
 // ── Composer ───────────────────────────────────────────────────────────────
 
+/// The welcome box's hint: types each example out, holds it, deletes it,
+/// moves to the next (web: useTypewriter). With animations off the
+/// examples simply rotate.
+class _TypewriterHint extends StatefulWidget {
+  const _TypewriterHint();
+
+  static const phrases = [
+    'Find remote React jobs in Dhaka…',
+    'Type / to see everything I can do…',
+    'Apply to the jobs that match me…',
+    "What's missing from my profile?",
+  ];
+
+  @override
+  State<_TypewriterHint> createState() => _TypewriterHintState();
+}
+
+class _TypewriterHintState extends State<_TypewriterHint> {
+  static const _phrases = _TypewriterHint.phrases;
+  Timer? _timer;
+  int _phrase = 0;
+  int _chars = 0;
+  bool _deleting = false;
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (_timer != null && still == _still) return;
+    _still = still;
+    _timer?.cancel();
+    if (still) {
+      _chars = _phrases[_phrase].length;
+      _timer = Timer.periodic(const Duration(milliseconds: 3200), (_) {
+        if (!mounted) return;
+        setState(() {
+          _phrase = (_phrase + 1) % _phrases.length;
+          _chars = _phrases[_phrase].length;
+        });
+      });
+    } else {
+      _chars = 0;
+      _timer = Timer(const Duration(milliseconds: 500), _tick);
+    }
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    final full = _phrases[_phrase].length;
+    var ms = 45;
+    if (!_deleting) {
+      _chars++;
+      if (_chars >= full) {
+        _deleting = true;
+        ms = 1800;
+      }
+    } else {
+      _chars--;
+      ms = 22;
+      if (_chars <= 0) {
+        _deleting = false;
+        _phrase = (_phrase + 1) % _phrases.length;
+        ms = 350;
+      }
+    }
+    setState(() {});
+    _timer = Timer(Duration(milliseconds: ms), _tick);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final full = _phrases[_phrase];
+    return Semantics(
+      label: 'Ask Nijo, for example: $full',
+      excludeSemantics: true,
+      child: Text(
+        full.substring(0, _chars.clamp(0, full.length)),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.body.copyWith(color: AppColors.subtle),
+      ),
+    );
+  }
+}
+
 class _Composer extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -1563,10 +1736,12 @@ class _Composer extends StatelessWidget {
         },
         style: AppText.body.copyWith(color: AppColors.title),
         decoration: InputDecoration(
+          // Welcome screen: example requests type themselves out.
+          hint: hero && !outOfMessages ? const _TypewriterHint() : null,
           hintText: outOfMessages
               ? 'No messages left for now'
               : hero
-                  ? 'Type / to see everything I can do…'
+                  ? null
                   : 'Ask Nijo…',
           filled: true,
           fillColor: AppColors.sunken,

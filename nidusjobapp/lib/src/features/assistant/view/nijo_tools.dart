@@ -11,6 +11,7 @@ import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_v
 import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_widgets.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/mock_interview_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/nijo_guide.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
@@ -68,10 +69,14 @@ Future<void> _open(BuildContext context, Widget sheet) => showModalBottomSheet<v
 // ── Menu ───────────────────────────────────────────────────────────────────
 
 /// ⋮ in Nijo's header: Autopilot (when the plan has it), memory, daily
-/// brief, mock interview, activity. A green dot while autopilot is on.
+/// brief, mock interview, activity and "How to use Nijo". A green dot
+/// while autopilot is on.
 class NijoMenuButton extends ConsumerWidget {
   final bool autopilot;
-  const NijoMenuButton({super.key, required this.autopilot});
+
+  /// The guide's "Try it": puts an example in the chat box.
+  final ValueChanged<String>? onTry;
+  const NijoMenuButton({super.key, required this.autopilot, this.onTry});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,6 +139,7 @@ class NijoMenuButton extends ConsumerWidget {
         'brief' => showBriefSheet(context),
         'mock' => context.push(MockInterviewView.routePath),
         'activity' => context.push(AssistantActivityView.routePath),
+        'guide' => showNijoGuide(context, onTry: onTry),
         _ => null,
       },
       itemBuilder: (_) => [
@@ -155,6 +161,7 @@ class NijoMenuButton extends ConsumerWidget {
                   ? const AppStatusChip(label: 'New', tone: AppTone.success)
                   : null,
         ),
+        item('guide', Icons.help_outline_rounded, 'How to use Nijo'),
       ],
     );
   }

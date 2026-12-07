@@ -85,7 +85,8 @@ class AutoApplyData {
   final bool cvFollowsPrimary;
 
   /// A different CV for certain kinds of jobs (first match wins).
-  final List<({List<String> titles, String cv})> cvRoutes;
+  /// [resumeId] is null from older servers.
+  final List<({List<String> titles, String cv, int? resumeId})> cvRoutes;
 
   /// Job focus: titles (matched by meaning) and/or categories. Both empty =
   /// any job above the minimum match. [hasFocus] = the fields were sent.
@@ -113,6 +114,9 @@ class AutoApplyData {
   final DateTime? lastRunAt;
   final List<AutoApplyDecision> recent;
 
+  /// The last 7 days, oldest first (today last); empty from older servers.
+  final List<AutoApplyDay> week;
+
   const AutoApplyData({
     this.enabled = false,
     this.available = true,
@@ -135,6 +139,7 @@ class AutoApplyData {
     this.snoozedUntil,
     this.lastRunAt,
     this.recent = const [],
+    this.week = const [],
   });
 
   /// Every kind of job it applies to, as shown.
@@ -151,7 +156,11 @@ class AutoApplyData {
         cvRoutes: [
           for (final r in _maps(j['cv_routes']))
             if (_str(r['cv']).isNotEmpty)
-              (titles: _strings(r['titles']), cv: _str(r['cv'])),
+              (
+                titles: _strings(r['titles']),
+                cv: _str(r['cv']),
+                resumeId: _int(r['resume_id']),
+              ),
         ],
         titles: _strings(j['titles']),
         categories: [
@@ -169,6 +178,36 @@ class AutoApplyData {
         snoozedUntil: _date(j['snoozed_until']),
         lastRunAt: _date(j['last_run_at']),
         recent: _maps(j['recent']).map(AutoApplyDecision.fromJson).toList(),
+        week: _maps(j['week']).map(AutoApplyDay.fromJson).toList(),
+      );
+}
+
+/// What autopilot sent on one day (web: AutoApplyDay).
+class AutoApplyDay {
+  /// The local day, "2026-12-07".
+  final String date;
+
+  /// "Mon".
+  final String weekday;
+  final int count;
+
+  /// What was sent (may be fewer than [count]); `status` is empty here.
+  final List<AutoApplyDecision> jobs;
+
+  const AutoApplyDay({
+    required this.date,
+    required this.weekday,
+    required this.count,
+    this.jobs = const [],
+  });
+
+  DateTime? get day => DateTime.tryParse(date);
+
+  factory AutoApplyDay.fromJson(Map<String, dynamic> j) => AutoApplyDay(
+        date: _str(j['date']),
+        weekday: _str(j['weekday']),
+        count: _int(j['count']) ?? 0,
+        jobs: _maps(j['jobs']).map(AutoApplyDecision.fromJson).toList(),
       );
 }
 

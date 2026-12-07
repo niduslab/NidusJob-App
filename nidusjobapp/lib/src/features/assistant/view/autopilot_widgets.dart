@@ -960,6 +960,243 @@ Future<void> showFocusSheet(
   );
 }
 
+/// One "these jobs → this CV" rule being edited.
+class _CvRule {
+  final int key;
+  final List<String> titles;
+  int? resumeId;
+  final input = TextEditingController();
+  _CvRule(this.key, this.titles, this.resumeId);
+}
+
+/// Which CV autopilot sends: a CV for each kind of job (job titles → CV,
+/// first match wins) and one for every other job (web: CvRulesEditor).
+/// [onSave] gets the proposal change: `cv_routes` plus `use_primary_cv` or
+/// `resume_id`.
+Future<void> showCvRulesSheet(
+  BuildContext context, {
+  required AutoApplyData preview,
+  required AutopilotOptions options,
+  required Future<String?> Function(Map<String, dynamic> change) onSave,
+}) {
+  const maxRules = 5; // same as the server (assistant/job_focus.py)
+  const maxTitles = 20;
+  final cvs = options.cvs;
+  var nextKey = 0;
+  final rules = [
+    for (final r in preview.cvRoutes)
+      _CvRule(
+        nextKey++,
+        [...r.titles],
+        r.resumeId ?? cvs.where((c) => c.name == r.cv).firstOrNull?.id,
+      ),
+  ];
+  // Null = always the primary CV.
+  int? other = preview.cvFollowsPrimary
+      ? null
+      : cvs.where((c) => c.name == preview.cv).firstOrNull?.id;
+  bool incomplete() =>
+      rules.any((r) => r.titles.isEmpty || r.resumeId == null);
+
+  void add(_CvRule rule, String raw, void Function(VoidCallback) set) {
+    final t = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty || rule.titles.length >= maxTitles) return;
+    if (rule.titles.any((x) => x.toLowerCase() == t.toLowerCase())) return;
+    set(() => rule.titles.add(t.length > 80 ? t.substring(0, 80) : t));
+    rule.input.clear();
+  }
+
+  Widget cvPicker({
+    required String label,
+    required int? value,
+    required bool allowPrimary,
+    required ValueChanged<int?> onChanged,
+  }) =>
+      DropdownButtonFormField<int>(
+        initialValue: value ?? (allowPrimary ? -1 : null),
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: const Icon(Icons.description_outlined, size: 18),
+        ),
+        hint: const Text('Choose a CV…'),
+        items: [
+          if (allowPrimary)
+            const DropdownMenuItem(
+                value: -1, child: Text('Always my primary CV')),
+          for (final cv in cvs)
+            DropdownMenuItem(
+              value: cv.id,
+              child: Text('${cv.name}${cv.primary ? ' (primary)' : ''}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (v) => onChanged(v == -1 ? null : v),
+      );
+
+  return _openSheet(
+    context,
+    _EditorSheet(
+      title: 'Which CV to send',
+      canSave: () => !incomplete(),
+      save: () => onSave({
+        'cv_routes': [
+          for (final r in rules) {'titles': r.titles, 'resume_id': r.resumeId},
+        ],
+        if (other == null) 'use_primary_cv': true else 'resume_id': other,
+      }),
+      body: (set) {
+        final picks = <String>{
+          for (final t in [...preview.titles, ...options.suggestedTitles])
+            if (!rules.any((r) =>
+                r.titles.any((x) => x.toLowerCase() == t.toLowerCase())))
+              t,
+        }.take(6).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('A CV for each kind of job',
+                style: AppText.label.copyWith(
+                    color: AppColors.title, fontWeight: FontWeight.w600)),
+            Text(
+              "Jobs matching a rule's titles get that CV (matched by "
+              'meaning). The first rule that fits wins.',
+              style: AppText.caption.copyWith(color: AppColors.muted),
+            ),
+            for (final (i, r) in rules.indexed)
+              Container(
+                key: ValueKey(r.key),
+                margin: const EdgeInsets.only(top: AppSpacing.s8),
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.s12, AppSpacing.s4, AppSpacing.s4, AppSpacing.s12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.mdAll,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('RULE ${i + 1} · FOR THESE JOBS',
+                              style: AppText.micro.copyWith(
+                                  color: AppColors.muted,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.6)),
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                              foregroundColor: AppColors.errorText),
+                          onPressed: () => set(() => rules.remove(r)),
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 16),
+                          label: const Text('Remove'),
+                        ),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.s8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (r.titles.isNotEmpty)
+                            Wrap(
+                              spacing: AppSpacing.s4,
+                              runSpacing: AppSpacing.s4,
+                              children: [
+                                for (final t in r.titles)
+                                  AppTagChip(
+                                      label: t,
+                                      onRemove: () =>
+                                          set(() => r.titles.remove(t))),
+                              ],
+                            ),
+                          TextField(
+                            controller: r.input,
+                            enabled: r.titles.length < maxTitles,
+                            textInputAction: TextInputAction.done,
+                            textCapitalization: TextCapitalization.sentences,
+                            onSubmitted: (v) => add(r, v, set),
+                            decoration: InputDecoration(
+                              hintText: r.titles.isEmpty
+                                  ? 'Job title, e.g. Data analyst'
+                                  : 'Add another title',
+                              suffixIcon: IconButton(
+                                tooltip: 'Add',
+                                icon: const Icon(Icons.add_rounded),
+                                onPressed: () => add(r, r.input.text, set),
+                              ),
+                            ),
+                          ),
+                          if (picks.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.s8),
+                            Wrap(
+                              spacing: AppSpacing.s8,
+                              runSpacing: AppSpacing.s8,
+                              children: [
+                                for (final q in picks)
+                                  FilterPill(
+                                    label: q,
+                                    icon: Icons.add_rounded,
+                                    selected: false,
+                                    onTap: () => add(r, q, set),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.s12),
+                          cvPicker(
+                            label: 'Send this CV',
+                            value: r.resumeId,
+                            allowPrimary: false,
+                            onChanged: (v) => set(() => r.resumeId = v),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: AppSpacing.s8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: rules.length >= maxRules
+                    ? null
+                    : () => set(() => rules.add(_CvRule(nextKey++, [], null))),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(rules.length >= maxRules
+                    ? '$maxRules rules is the most'
+                    : rules.isEmpty
+                        ? 'Add a rule'
+                        : 'Add another rule'),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s12),
+            Text(rules.isEmpty ? 'CV for every job' : 'Any other job',
+                style: AppText.label.copyWith(
+                    color: AppColors.title, fontWeight: FontWeight.w600)),
+            const SizedBox(height: AppSpacing.s8),
+            cvPicker(
+              label: 'Send this CV',
+              value: other,
+              allowPrimary: true,
+              onChanged: (v) => set(() => other = v),
+            ),
+            if (incomplete()) ...[
+              const SizedBox(height: AppSpacing.s8),
+              Text('Each rule needs at least one job title and a CV.',
+                  style: AppText.caption.copyWith(color: AppColors.warningText)),
+            ],
+          ],
+        );
+      },
+    ),
+  );
+}
+
 /// Day group label for activity lists: "Today", "Yesterday", "12 Nov".
 String dayGroupLabel(DateTime d) {
   final now = DateTime.now();

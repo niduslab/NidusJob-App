@@ -99,6 +99,10 @@ class DashboardInsightsModel {
   final bool isVerified;
   final String verificationStatus;
 
+  /// The plan shows who viewed the profile (web: `visibility.profile_views`).
+  /// True when the server doesn't say.
+  final bool profileViewsVisible;
+
   const DashboardInsightsModel({
     required this.pipelineTotal,
     required this.stages,
@@ -111,6 +115,7 @@ class DashboardInsightsModel {
     this.primaryResume,
     required this.isVerified,
     required this.verificationStatus,
+    this.profileViewsVisible = true,
   });
 
   factory DashboardInsightsModel.fromJson(Map<String, dynamic> json) {
@@ -119,7 +124,9 @@ class DashboardInsightsModel {
     final resume = _map(json['resume']);
     final primary = resume['primary'];
     final verification = _map(json['verification']);
+    final visibility = _map(json['visibility']);
     return DashboardInsightsModel(
+      profileViewsVisible: visibility['profile_views'] != false,
       pipelineTotal: _int(pipeline['total']),
       stages: PipelineStages.fromJson(_map(pipeline['stages'])),
       responded: _int(pipeline['responded']),

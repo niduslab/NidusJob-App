@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/features/assistant/provider/autopilot_provid
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_cards.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
+import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_week.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_widgets.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
@@ -71,6 +72,10 @@ class _AutopilotViewState extends ConsumerState<AutopilotView> {
                   AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, AppSpacing.s32),
               children: [
                 AppCard(child: AutopilotSummary(state: value, live: true)),
+                if (value.week.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.s16),
+                  AppCard(child: AutopilotWeek(week: value.week)),
+                ],
                 if (held != null && held.items.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.s24),
                   Text('Waiting for your answers', style: AppText.title),
