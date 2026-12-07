@@ -10,7 +10,7 @@
          the app from landscape-only devices. Portrait is not needed. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>
     <application
-        android:label="NidusJob Work"
+        android:label="NidusJob"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
