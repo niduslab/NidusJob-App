@@ -19,6 +19,7 @@ import 'package:talker_riverpod_logger/talker_riverpod_logger.dart';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:nidusjob_mobile/firebase_options.dart';
@@ -70,6 +71,25 @@ void main() async {
     firebaseAvailable = true;
   } catch (e) {
     if (kDebugMode) debugPrint('[FCM] Firebase init failed: $e');
+  }
+
+  // ── Crash reports (Crashlytics) ───────────────────────────────────────
+  // Every crash on a user's phone is reported, however few users there
+  // are (Play's vitals stay empty until there are hundreds a day). Debug
+  // builds send nothing, so the dashboard only shows real users.
+  if (firebaseAvailable) {
+    final crashlytics = FirebaseCrashlytics.instance;
+    await crashlytics.setCrashlyticsCollectionEnabled(!kDebugMode);
+    // Errors inside Flutter (build, layout, paint, gestures).
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      crashlytics.recordFlutterFatalError(details);
+    };
+    // Everything else that nobody caught (async code, plugins).
+    PlatformDispatcher.instance.onError = (error, stack) {
+      crashlytics.recordError(error, stack, fatal: true);
+      return true;
+    };
   }
   // ─────────────────────────────────────────────────────────────────────
 
