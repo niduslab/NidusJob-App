@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -23,6 +24,7 @@ import 'package:nidusjob_mobile/src/features/jobs/view/job_card.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/pdf_viewer_screen.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/services/rating/rating_prompt.dart';
 import 'package:share_plus/share_plus.dart';
 
 enum _ResumeChoice { skip, ai, saved, upload }
@@ -467,6 +469,8 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
           await appRepo.submitScreeningAnswers(applicationId, answers);
           // Don't block success if answer submission fails — application exists.
         }
+        // A good moment: maybe ask for a Play rating (after the sheet closes).
+        unawaited(RatingPrompt.recordWin());
         if (mounted) Navigator.pop(context, true);
       },
     );

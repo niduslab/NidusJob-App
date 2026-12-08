@@ -17,6 +17,7 @@ import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/voice_input.dart';
+import 'package:nidusjob_mobile/src/services/rating/rating_prompt.dart';
 
 /// Practise interview questions with Nijo: one question at a time, type or
 /// speak the answer, Nijo rates it (0–10) and says how to make it stronger
@@ -204,6 +205,14 @@ class _MockInterviewViewState extends ConsumerState<MockInterviewView> {
       }
     });
     if (!last) _speakQuestionSoon();
+    // A strong interview (7+/10 on average) is a good moment to ask for a
+    // Play rating.
+    final rated = _scores.whereType<int>().toList();
+    if (last &&
+        rated.isNotEmpty &&
+        rated.reduce((a, b) => a + b) / rated.length >= 7) {
+      unawaited(RatingPrompt.recordWin());
+    }
   }
 
   /// "Try this one again": same question, fresh answer; the old score goes.

@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/app.dart';
 import 'package:nidusjob_mobile/src/const/endpoints.dart';
 import 'package:nidusjob_mobile/src/network/auth_interceptor.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/services/rating/rating_prompt.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
 import 'package:nidusjob_mobile/src/utils/talker_notification.dart';
@@ -16,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
 import 'package:talker_riverpod_logger/talker_riverpod_logger.dart';
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -153,6 +155,9 @@ void main() async {
       ),
     );
   }
+
+  // Remembers the first open (the rating prompt waits a couple of days).
+  unawaited(RatingPrompt.markFirstOpen());
 
   runApp(
     UncontrolledProviderScope(
