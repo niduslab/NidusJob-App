@@ -24,8 +24,7 @@ enum GatewayOutcome {
   error,
 }
 
-/// Opens the SSLCOMMERZ hosted payment page, the same `gateway_url` the web
-/// checkout sends the browser to (nidus-job-frontend Checkout.tsx:
+/// Opens the SSLCOMMERZ hosted payment page, the same `gateway_url` the web /// checkout sends the browser to (nidus-job-frontend Checkout.tsx:
 /// `window.location.href = response.gateway_url`). The store password stays
 /// on the backend; the app holds no payment secrets.
 ///
