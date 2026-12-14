@@ -16,7 +16,9 @@ class TalkerNotification {
   static GlobalKey<NavigatorState>? _navigatorKey;
 
   static Future<void> initialize(GlobalKey<NavigatorState> navigatorKey) async {
-    if (!kDebugMode) return;
+    // Android only: iOS has no ongoing notifications, and showing one before
+    // notification permission is granted throws and blocks app startup.
+    if (!kDebugMode || defaultTargetPlatform != TargetPlatform.android) return;
     _navigatorKey = navigatorKey;
 
     await _plugin.initialize(

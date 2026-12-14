@@ -175,6 +175,11 @@ abstract class BackendPaginatedNotifier<T>
     extends Notifier<BackendPaginatedState<T>> {
   int _page = 1;
 
+  /// Bumped whenever the list is reset (search, filter, refresh). A page
+  /// that arrives for an older generation is dropped, so a slow earlier
+  /// request can't overwrite the results of a newer one.
+  int _generation = 0;
+
   /// Fetch a single page from the backend. Throw on error.
   Future<({List<T> items, bool hasMore})> fetchPage({
     required int page,
@@ -195,6 +200,7 @@ abstract class BackendPaginatedNotifier<T>
 
   Future<void> setSearch(String query) async {
     _page = 1;
+    _generation++;
     state = state.copyWith(
       search: query,
       isLoading: true,
@@ -207,6 +213,7 @@ abstract class BackendPaginatedNotifier<T>
 
   Future<void> setFilter(String? filter) async {
     _page = 1;
+    _generation++;
     state = state.copyWith(
       filter: filter,
       isLoading: true,
@@ -219,6 +226,7 @@ abstract class BackendPaginatedNotifier<T>
 
   Future<void> refresh() async {
     _page = 1;
+    _generation++;
     state = state.copyWith(
       search: '',
       isLoading: true,
@@ -247,12 +255,14 @@ abstract class BackendPaginatedNotifier<T>
     // throws "Bad state: Tried to read the state of an uninitialized provider"
     // when _load() is called synchronously from build().
     await Future<void>.value();
+    final generation = _generation;
     try {
       final search = state.search.isEmpty ? null : state.search;
       final filter =
           (state.filter == null || state.filter!.isEmpty) ? null : state.filter;
       final result =
           await fetchPage(page: _page, search: search, filter: filter);
+      if (generation != _generation) return;
       state = state.copyWith(
         items: append ? [...state.items, ...result.items] : result.items,
         isLoading: false,
@@ -261,6 +271,7 @@ abstract class BackendPaginatedNotifier<T>
         error: null,
       );
     } catch (e) {
+      if (generation != _generation) return;
       state = state.copyWith(
         isLoading: false,
         isLoadingMore: false,

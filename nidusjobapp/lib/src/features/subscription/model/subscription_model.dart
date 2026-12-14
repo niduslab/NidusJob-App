@@ -332,7 +332,8 @@ class PerJobPlan {
 }
 
 // ── Payment Session (POST initiate / credits / per-job) ───────────────────────
-// SSLCOMMERZ session data returned by the backend for the native SDK (Path A).
+// Payment session returned by the backend; the app opens gateway_url
+// (SSLCOMMERZ hosted page), same as the web checkout.
 // When [requiresPayment] is false (free plan / scheduled downgrade / 100% coupon)
 // the backend already activated server-side — the SDK must NOT be launched.
 class PaymentSessionModel {
@@ -371,7 +372,10 @@ class PaymentSessionModel {
         storeId: json['store_id'] as String? ?? '',
         sandbox: json['sandbox'] as bool? ?? true,
         gatewayUrl: json['gateway_url'] as String? ?? '',
-        tranId: json['tran_id'] as String? ?? '',
+        // The web reads `transaction_id`; older responses used `tran_id`.
+        tranId: json['tran_id'] as String? ??
+            json['transaction_id'] as String? ??
+            '',
         amount: double.tryParse(json['amount']?.toString() ?? '') ?? 0.0,
         currency: json['currency'] as String? ?? 'BDT',
         productCategory: json['product_category'] as String? ?? '',

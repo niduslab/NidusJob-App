@@ -26,10 +26,20 @@ class CompanyModel {
   });
 
   factory CompanyModel.fromJson(Map<String, dynamic> json) {
+    // Some endpoints (e.g. saved companies) may send user_id instead of
+    // company_id, or no slug. Same fallbacks as the web
+    // (SavedCompaniesCard.tsx: company_slug || company_id || user_id).
+    final id = (json['company_id'] as num?)?.toInt() ??
+        (json['user_id'] as num?)?.toInt() ??
+        (json['id'] as num?)?.toInt() ??
+        0;
+    final slug = json['company_slug'] as String?;
     return CompanyModel(
-      id: json['company_id'] as int,
-      slug: json['company_slug'] as String,
-      name: json['company_name'] as String? ?? '',
+      id: id,
+      slug: (slug != null && slug.isNotEmpty) ? slug : id.toString(),
+      name: json['company_name'] as String? ??
+          json['display_name'] as String? ??
+          '',
       industry: json['industry'] as String?,
       logoUrl: json['company_logo'] as String?,
       size: json['company_size'] as String?,

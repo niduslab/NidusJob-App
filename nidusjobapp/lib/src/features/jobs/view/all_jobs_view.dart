@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/saved_jobs/view/saved_jobs_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -104,6 +105,15 @@ class _AllJobsViewState extends ConsumerState<AllJobsView>
       extendBody: true,
       appBar: SearchAppHeader(
         title: 'All Jobs',
+        actions: [
+          IconButton(
+            tooltip: 'Saved jobs',
+            icon: const Icon(Icons.bookmark_border_rounded,
+                color: AppColors.title),
+            onPressed: () => context.push(SavedJobsView.routePath),
+          ),
+          const SizedBox(width: 4),
+        ],
         hintText: 'Search jobs, companies…',
         controller: _searchController,
         onChanged: (v) {

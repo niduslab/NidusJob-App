@@ -80,14 +80,10 @@ class SubscriptionRepository {
     }
   }
 
-  // Backend IPN URL for the SSLCOMMERZ SDK. baseUrl already ends in /api/v1.
-  String get ipnUrl =>
-      '${_dio.options.baseUrl}${SubscriptionEndpoints.sslcommerzIpn}';
-
-  // POST /payment/subscription/initiate/ → SSLCOMMERZ session (Path A).
+  // POST /payment/subscription/initiate/ → payment session (gateway_url for the hosted page).
   // Pass [discountId] (a DiscountCoupon.id, not the code) to charge the
   // coupon-discounted amount. If the result price is 0 the response comes back
-  // with requires_payment == false and the SDK must be skipped.
+  // with requires_payment == false and no payment page is opened.
   FutureEither<PaymentSessionModel> initiatePayment(
     int planId, {
     int? discountId,
@@ -98,10 +94,6 @@ class SubscriptionRepository {
         data: {
           'plan_id': planId,
           'discount_id': ?discountId,
-          // Path A: the SDK creates the session on-device. Tell the backend NOT
-          // to call createSession (a second session with the same tran_id is
-          // rejected). Backend returns params only.
-          'create_session': false,
         },
       );
       return right(
@@ -113,7 +105,7 @@ class SubscriptionRepository {
     }
   }
 
-  // POST /payment/subscription/credits/purchase/ → SSLCOMMERZ session.
+  // POST /payment/subscription/credits/purchase/ → payment session (gateway_url).
   // [discountId] is a DiscountCoupon.id (from applyCoupon), not the code.
   FutureEither<PaymentSessionModel> purchaseCredits(
     int packageId, {
@@ -122,11 +114,11 @@ class SubscriptionRepository {
     try {
       final resp = await _dio.post(
         SubscriptionEndpoints.purchaseCredits,
-        // create_session:false → Path A (SDK builds the session on-device).
+        // Same body as the web; the backend creates the SSLCOMMERZ session
+        // and returns its gateway_url.
         data: {
           'package_id': packageId,
           'discount_id': ?discountId,
-          'create_session': false,
         },
       );
       return right(
@@ -259,13 +251,13 @@ class SubscriptionRepository {
     }
   }
 
-  // POST /payment/subscription/per-job/purchase/ → SSLCOMMERZ session.
+  // POST /payment/subscription/per-job/purchase/ → payment session (gateway_url).
   FutureEither<PaymentSessionModel> purchasePerJobPlan(int planId) async {
     try {
       final resp = await _dio.post(
         SubscriptionEndpoints.perJobPurchase,
-        // create_session:false → Path A (SDK builds the session on-device).
-        data: {'plan_id': planId, 'create_session': false},
+        // The backend creates the SSLCOMMERZ session and returns gateway_url.
+        data: {'plan_id': planId},
       );
       return right(
           PaymentSessionModel.fromJson(resp.data as Map<String, dynamic>));

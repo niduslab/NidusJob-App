@@ -5,10 +5,6 @@
     <!-- Nijo voice typing and spoken mock-interview answers (speech_to_text).
          Asked for only when the user taps the mic. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <!-- The SSLCommerz card-scan screen (io.card.payment.CardIOActivity) is
-         locked to portrait, so Play would require a portrait screen and hide
-         the app from landscape-only devices. Portrait is not needed. -->
-    <uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>
     <application
         android:label="NidusJob"
         android:name="${applicationName}"

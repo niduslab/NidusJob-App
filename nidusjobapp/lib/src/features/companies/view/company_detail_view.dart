@@ -46,6 +46,11 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
   late int _followersCount;
   late TabController _tabCtrl;
 
+  /// The company's real id. Pages opened from a job may pass id 0 (some job
+  /// sources have no company_id), so prefer the id from the detail response,
+  /// which always has it — the web also uses the detail's company_id.
+  int get _companyId => _profile?.id ?? widget.company.id;
+
   @override
   void initState() {
     super.initState();
@@ -89,7 +94,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
       onSubmit: (reason, description) async {
         final result = await JobRepository(dio: ref.read(dioProvider))
             .reportEmployer(
-          employerId: widget.company.id,
+          employerId: _companyId,
           reason: reason,
           description: description,
         );
@@ -105,7 +110,7 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
   Future<void> _toggleSave() async {
     setState(() => _isSaved = !_isSaved);
     final repo = CompanyRepository(dio: ref.read(dioProvider));
-    final result = await repo.toggleSaveCompany(widget.company.id);
+    final result = await repo.toggleSaveCompany(_companyId);
     if (!mounted) return;
     result.fold(
       (f) {
@@ -362,7 +367,15 @@ class _CompanyDetailViewState extends ConsumerState<CompanyDetailView>
               followersCount: _followersCount,
               onFollow: _toggleFollow,
             ),
-            _JobsTab(companyId: widget.company.id),
+            // Wait for the real id rather than asking for company 0's jobs;
+            // the key reloads the list when the id arrives.
+            _companyId == 0 && _loadingDetail
+                ? const JobListSkeleton(
+                    count: 3,
+                    padding: EdgeInsets.fromLTRB(
+                        AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 0),
+                  )
+                : _JobsTab(key: ValueKey(_companyId), companyId: _companyId),
             _ContactTab(profile: _profile, loading: _loadingDetail),
           ],
         ),
@@ -745,7 +758,7 @@ class _AboutTab extends StatelessWidget {
 class _JobsTab extends ConsumerStatefulWidget {
   final int companyId;
 
-  const _JobsTab({required this.companyId});
+  const _JobsTab({super.key, required this.companyId});
 
   @override
   ConsumerState<_JobsTab> createState() => _JobsTabState();
