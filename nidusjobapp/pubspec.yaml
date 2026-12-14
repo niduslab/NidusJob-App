@@ -23,7 +23,6 @@ dependencies:
   fpdart:
   url_launcher: ^6.3.0
   package_info_plus:
-  flutter_sslcommerz: ^3.0.2
   cookie_jar: ^4.0.8
   dio_cookie_manager: ^3.1.1
   path_provider: ^2.1.5
@@ -77,6 +76,10 @@ flutter_launcher_icons:
     generate: false
 
 flutter:
+  # iOS: use CocoaPods instead of Swift Package Manager. firebase_core's SPM
+  # manifest breaks when the project path contains a space ("Al Amin").
+  config:
+    enable-swift-package-manager: false
   uses-material-design: true
   assets:
     - assets/images/

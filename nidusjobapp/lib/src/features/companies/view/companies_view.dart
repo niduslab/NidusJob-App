@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/features/companies/view/saved_companies_view.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
 import 'package:nidusjob_mobile/src/const/app_text.dart';
 import 'package:nidusjob_mobile/src/const/app_tokens.dart';
@@ -103,6 +104,15 @@ class _CompaniesViewState extends ConsumerState<CompaniesView> {
       backgroundColor: AppColors.canvas,
       appBar: SearchAppHeader(
         title: 'Hiring companies',
+        actions: [
+          IconButton(
+            tooltip: 'Saved companies',
+            icon: const Icon(Icons.bookmark_border_rounded,
+                color: AppColors.title),
+            onPressed: () => context.push(SavedCompaniesView.routePath),
+          ),
+          const SizedBox(width: 4),
+        ],
         hintText: 'Search companies…',
         controller: _searchCtrl,
         onChanged: _setSearch,

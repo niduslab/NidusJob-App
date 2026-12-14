@@ -42,13 +42,6 @@ android {
         versionName = flutter.versionName
     }
 
-    packagingOptions {
-        // SSLCommerz SDK bundles card.io camera card-scan natives; checkout doesn't use
-        // that flow (redirect/webview only), so drop them (~7.5MB per ABI).
-        jniLibs.excludes.add("**/libopencv_*.so")
-        jniLibs.excludes.add("**/libcardio*.so")
-    }
-
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String?

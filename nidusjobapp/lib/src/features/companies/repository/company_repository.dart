@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:nidusjob_mobile/src/features/companies/model/company_model.dart';
 import 'package:nidusjob_mobile/src/model/failure.dart';
 import 'package:nidusjob_mobile/src/network/types.dart';
+import 'package:nidusjob_mobile/src/utils/api_error.dart';
 import 'package:nidusjob_mobile/src/utils/local_errors.dart';
 
 import 'endpoints.dart';
@@ -98,13 +99,20 @@ class CompanyRepository {
         CompanyEndpoints.savedCompanies,
         queryParameters: {'page_size': 100},
       );
-      final body = resp.data as Map<String, dynamic>;
-      final raw = (body['data'] as List<dynamic>?) ??
-          (body['results'] as List<dynamic>?) ?? [];
+      // Like the web's getSavedCompanies: { data: [...] } or a plain list.
+      final body = resp.data;
+      final List<dynamic> raw = body is List
+          ? body
+          : body is Map<String, dynamic>
+              ? ((body['data'] ?? body['results']) as List<dynamic>? ?? [])
+              : [];
       final data = raw
-          .map((e) => CompanyModel.fromJson(e as Map<String, dynamic>))
+          .whereType<Map<String, dynamic>>()
+          .map(CompanyModel.fromJson)
           .toList();
       return right(data);
+    } on DioException catch (e, st) {
+      return left(Failure(message: ApiError.message(e), stackTrace: st));
     } catch (e, st) {
       return left(Failure(message: LocalErrors.unexpected, stackTrace: st));
     }

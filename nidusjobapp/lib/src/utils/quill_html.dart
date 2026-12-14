@@ -16,12 +16,16 @@ class QuillHtml {
   /// parsed, since parsing plain text as HTML would mangle it.
   static Document documentFromSaved(String? value) {
     final text = value ?? '';
-    if (text.isEmpty) return Document();
+    // Covers empty HTML such as "<p></p>" (what the web editor saves for a
+    // blank field): it converts to an empty Delta, which Document.fromDelta
+    // rejects, and the fallback below would then show the raw tags.
+    if (isBlank(text)) return Document();
     if (!_looksLikeHtml(text)) {
       return Document()..insert(0, text);
     }
     try {
       final delta = HtmlToDelta().convert(text);
+      if (delta.isEmpty) return Document();
       return Document.fromDelta(delta);
     } catch (_) {
       // Malformed HTML shouldn't crash the editor — fall back to showing
@@ -34,6 +38,17 @@ class QuillHtml {
   static String htmlFromDocument(Document document) {
     final ops = document.toDelta().toJson();
     return QuillDeltaToHtmlConverter(ops).convert();
+  }
+
+  /// True when [value] has no visible text: null, empty, whitespace, or
+  /// HTML with only tags/&nbsp; (e.g. "<p></p>", "<p><br></p>").
+  static bool isBlank(String? value) {
+    if (value == null) return true;
+    final visible = value
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&nbsp;', ' ')
+        .trim();
+    return visible.isEmpty;
   }
 
   static bool _looksLikeHtml(String text) =>

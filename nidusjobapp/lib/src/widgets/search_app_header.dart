@@ -10,6 +10,9 @@ class SearchAppHeader extends StatelessWidget implements PreferredSizeWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
+  /// Buttons shown at the right of the title row (e.g. a "Saved" shortcut).
+  final List<Widget>? actions;
+
   const SearchAppHeader({
     super.key,
     required this.title,
@@ -17,6 +20,7 @@ class SearchAppHeader extends StatelessWidget implements PreferredSizeWidget {
     required this.controller,
     required this.onChanged,
     required this.onClear,
+    this.actions,
   });
 
   @override
@@ -41,6 +45,7 @@ class SearchAppHeader extends StatelessWidget implements PreferredSizeWidget {
         title,
         style: AppText.title,
       ),
+      actions: actions,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(52),
         child: Padding(

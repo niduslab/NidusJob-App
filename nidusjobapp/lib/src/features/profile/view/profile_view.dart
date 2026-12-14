@@ -389,12 +389,14 @@ class _AboutSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Empty HTML like "<p></p>" counts as no bio, so "Add bio" is shown.
+    final hasSummary = !QuillHtml.isBlank(summary);
     return _ExpandableCard(
       title: 'About',
       addLabel: 'Add bio',
-      count: summary != null && summary!.isNotEmpty ? 1 : 0,
+      count: hasSummary ? 1 : 0,
       onAdd: () => _showAboutPage(context, existing: summary),
-      children: summary != null && summary!.isNotEmpty
+      children: hasSummary
           ? [
               _ItemRow(
                 icon: Icons.person_outline_rounded,
