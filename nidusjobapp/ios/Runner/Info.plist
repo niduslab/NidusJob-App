@@ -45,6 +45,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nijo listens when you tap the mic so you can speak instead of typing.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>NidusJob accesses your photos so you can choose a profile picture or attach an image or document, such as your resume.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Your speech is turned into text so you can talk to Nijo.</string>
 	<key>UIApplicationSceneManifest</key>
