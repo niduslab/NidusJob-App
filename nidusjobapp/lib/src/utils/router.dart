@@ -52,6 +52,7 @@ import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/chat_thread_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/blocked_users_view.dart';
 import 'package:nidusjob_mobile/src/features/messaging/view/messages_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notifications_list_view.dart';
 import 'package:nidusjob_mobile/src/features/offers/view/offer_view.dart';
@@ -228,6 +229,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: ReturnRefundPolicyView.routePath,
         builder: (ctx, _) => const ReturnRefundPolicyView(),
+      ),
+      GoRoute(
+        path: BlockedUsersView.routePath,
+        builder: (ctx, _) => const BlockedUsersView(),
       ),
       GoRoute(
         path: ChangePasswordView.routePath,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
+import 'package:nidusjob_mobile/src/features/messaging/model/blocked_user_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/model/conversation_model.dart';
 import 'package:nidusjob_mobile/src/features/messaging/repository/messaging_repository.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
@@ -33,6 +34,8 @@ class ChatUnreadNotifier extends Notifier<int> {
       }
     });
   }
+
+  void refresh() => _load();
 
   void clearThread(int threadUnread) {
     state = (state - threadUnread).clamp(0, 99999);
@@ -156,3 +159,57 @@ class ConversationsNotifier
 
 final conversationsProvider = NotifierProvider<ConversationsNotifier,
     AsyncValue<List<ConversationModel>>>(ConversationsNotifier.new);
+
+// ── Blocked users ─────────────────────────────────────────────────────────────
+
+/// Blocked-user list plus block / unblock actions. The server sends no event
+/// when a block changes, so each action reloads the conversation list and
+/// the unread count.
+class BlockedUsersNotifier
+    extends Notifier<AsyncValue<List<BlockedUserModel>>> {
+  @override
+  AsyncValue<List<BlockedUserModel>> build() {
+    refresh();
+    return const AsyncValue.loading();
+  }
+
+  MessagingRepository get _repo =>
+      MessagingRepository(dio: ref.read(dioProvider));
+
+  Future<void> refresh() async {
+    final result = await _repo.getBlockedUsers();
+    state = result.fold(
+      (f) => AsyncValue.error(f.message, StackTrace.empty),
+      AsyncValue.data,
+    );
+  }
+
+  void _reloadChat() {
+    ref.read(conversationsProvider.notifier).refresh();
+    ref.read(chatUnreadProvider.notifier).refresh();
+  }
+
+  /// Returns null on success, or an error message.
+  Future<String?> block(int userId) async {
+    final result = await _repo.blockUser(userId);
+    return result.fold((f) => f.message, (_) {
+      _reloadChat();
+      refresh();
+      return null;
+    });
+  }
+
+  /// Returns null on success, or an error message.
+  Future<String?> unblock(int userId) async {
+    final result = await _repo.unblockUser(userId);
+    return result.fold((f) => f.message, (_) {
+      state.whenData((list) => state = AsyncValue.data(
+          list.where((u) => u.userId != userId).toList()));
+      _reloadChat();
+      return null;
+    });
+  }
+}
+
+final blockedUsersProvider = NotifierProvider<BlockedUsersNotifier,
+    AsyncValue<List<BlockedUserModel>>>(BlockedUsersNotifier.new);

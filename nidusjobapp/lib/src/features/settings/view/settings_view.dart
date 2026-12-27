@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -14,6 +15,7 @@ import 'package:nidusjob_mobile/src/features/legal/view/terms_view.dart';
 import 'package:nidusjob_mobile/src/features/referrals/view/refer_earn_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/account_action_view.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/change_password_view.dart';
+import 'package:nidusjob_mobile/src/features/messaging/view/blocked_users_view.dart';
 import 'package:nidusjob_mobile/src/features/notifications/view/notification_settings_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
@@ -181,6 +183,19 @@ class SettingsView extends ConsumerWidget {
                 label: 'Help & support',
                 badge: ref.watch(supportUnreadProvider),
                 onTap: () => context.push(SupportView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.block_rounded,
+                label: 'Blocked users',
+                onTap: () => context.push(BlockedUsersView.routePath),
+              ),
+              _SettingsTile(
+                icon: Icons.flag_outlined,
+                label: 'Report abuse: info@nidusjob.com',
+                onTap: () => launchUrl(Uri(
+                    scheme: 'mailto',
+                    path: 'info@nidusjob.com',
+                    query: 'subject=NidusJob abuse report')),
               ),
             ]),
             const SizedBox(height: AppSpacing.s24),

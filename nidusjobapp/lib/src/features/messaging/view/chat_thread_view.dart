@@ -21,6 +21,7 @@ import 'package:nidusjob_mobile/src/features/subscription/provider/subscription_
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
 import 'package:nidusjob_mobile/src/services/websocket/ws_service.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
+import 'package:nidusjob_mobile/src/widgets/report_sheet.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
 import 'package:nidusjob_mobile/src/widgets/locked_feature_banner.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -47,6 +48,14 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
   bool _isTyping = false;
   bool _canSend = true;
   bool _isSendingFile = false;
+
+  /// Set by the server's chat_error (USER_BLOCKED / MESSAGING_UNAVAILABLE) or
+  /// by blocking from this screen. Null = chat is open.
+  String? _lockMessage;
+
+  /// True only when *I* blocked them, so Unblock is offered. Never offered
+  /// for MESSAGING_UNAVAILABLE: the app must not reveal who blocked whom.
+  bool _lockCanUnblock = false;
 
   ChatMessageModel? _replyingTo;
   ChatMessageModel? _editingMessage;
@@ -293,6 +302,19 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     if (!mounted) return;
     final error = event['error'] as String? ?? 'An error occurred.';
     final code = event['code'] as String?;
+    if (code == 'USER_BLOCKED' || code == 'MESSAGING_UNAVAILABLE') {
+      setState(() {
+        _lockMessage = error;
+        _lockCanUnblock = code == 'USER_BLOCKED';
+        _messages.removeWhere((m) => m.isPending);
+      });
+      return;
+    }
+    if (code == 'ACCOUNT_RESTRICTED') {
+      context.showErrorSnackBar(error);
+      ref.read(authProvider.notifier).logout();
+      return;
+    }
     if (code == 'FEATURE_DISABLED') {
       setState(() {
         _canSend = false;
@@ -305,11 +327,73 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
     context.showErrorSnackBar(error);
   }
 
+  // ── Block / report (App Store guideline 1.2) ───────────────────────────
+
+  Future<void> _blockUser() async {
+    final name = widget.conversation.userFullName;
+    final ok = await confirmDestructive(
+      context,
+      title: 'Block $name?',
+      message: "You won't see this chat or get messages from $name, and you "
+          "can't message them. They are not told. You can unblock them in "
+          'Settings > Blocked users.',
+      action: 'Block',
+    );
+    if (!ok || !mounted) return;
+    final err =
+        await ref.read(blockedUsersProvider.notifier).block(_otherUserId);
+    if (!mounted) return;
+    if (err != null) {
+      context.showErrorSnackBar(err);
+      return;
+    }
+    context.showSuccessSnackBar('$name is blocked.');
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _unblockUser() async {
+    final err =
+        await ref.read(blockedUsersProvider.notifier).unblock(_otherUserId);
+    if (!mounted) return;
+    if (err != null) {
+      context.showErrorSnackBar(err);
+      return;
+    }
+    setState(() {
+      _lockMessage = null;
+      _lockCanUnblock = false;
+    });
+    context.showSuccessSnackBar('Unblocked.');
+  }
+
+  /// Report the person, or one message they sent ([messageId]).
+  Future<void> _reportUser({int? messageId}) async {
+    final sent = await ReportSheet.show(
+      context,
+      title: messageId == null ? 'Report user' : 'Report message',
+      onSubmit: (reason, description) async {
+        final result = await MessagingRepository(dio: ref.read(dioProvider))
+            .reportUser(
+          userId: _otherUserId,
+          messageId: messageId,
+          reason: reason,
+          description: description,
+        );
+        return result.fold((f) => f.message, (_) => null);
+      },
+    );
+    if (sent && mounted) {
+      context.showSuccessSnackBar(
+          'Report sent. Our team will review it shortly.');
+    }
+  }
+
   // ── Send text ──────────────────────────────────────────────────────────
 
   /// Server lock (chat_error) or plan gate (feature_usage.direct_message).
   bool get _sendAllowed =>
       _canSend &&
+      _lockMessage == null &&
       planAccess(ref.read(subscriptionProvider).asData?.value,
               PlanFeature.directMessage)
           .allowed;
@@ -549,6 +633,16 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
                 });
               },
             ),
+            if (!isMine && !msg.isPending)
+              _ContextOption(
+                icon: Icons.flag_outlined,
+                label: 'Report message',
+                isDestructive: true,
+                onTap: () {
+                  Navigator.pop(context);
+                  _reportUser(messageId: msg.id);
+                },
+              ),
             if (isMine)
               _ContextOption(
                 icon: Icons.delete_forever_rounded,
@@ -614,7 +708,7 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
         ref.watch(Provider((ref) => ref.watch(wsServiceProvider).isConnected));
     final access = planAccess(ref.watch(subscriptionProvider).asData?.value,
         PlanFeature.directMessage);
-    final canSend = _canSend && access.allowed;
+    final canSend = _canSend && access.allowed && _lockMessage == null;
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -622,6 +716,8 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
         conversation: widget.conversation,
         isConnected: isConnected,
         isTyping: _isTyping,
+        onReport: _reportUser,
+        onBlock: _blockUser,
       ),
       body: Column(
         children: [
@@ -652,7 +748,12 @@ class _ChatThreadViewState extends ConsumerState<ChatThreadView>
                         onLongPress: _showContextMenu,
                       ),
           ),
-          if (!canSend)
+          if (_lockMessage != null)
+            _BlockedBanner(
+              message: _lockMessage!,
+              onUnblock: _lockCanUnblock ? _unblockUser : null,
+            )
+          else if (!canSend)
             LockedFeatureBanner(
               title: access.allowed ? 'Messaging unavailable' : access.title,
               message: switch (access.reason) {
@@ -706,10 +807,14 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final ConversationModel conversation;
   final bool isConnected;
   final bool isTyping;
+  final VoidCallback onReport;
+  final VoidCallback onBlock;
   const _ChatAppBar({
     required this.conversation,
     required this.isConnected,
     required this.isTyping,
+    required this.onReport,
+    required this.onBlock,
   });
 
   @override
@@ -729,6 +834,17 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         titleSpacing: 0,
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert_rounded, color: AppColors.title),
+            onSelected: (v) => v == 'report' ? onReport() : onBlock(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: Text('Report user')),
+              PopupMenuItem(value: 'block', child: Text('Block user')),
+            ],
+          ),
+        ],
         title: Row(
           children: [
             ChatAvatar(initials: conversation.initials, size: 36),
@@ -827,6 +943,38 @@ class ChatAvatar extends StatelessWidget {
           style: (size >= 44 ? AppText.subtitle : AppText.label).copyWith(
             color: AppColors.brand950,
             fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+}
+
+// ── Blocked banner ────────────────────────────────────────────────────────────
+
+class _BlockedBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback? onUnblock;
+  const _BlockedBanner({required this.message, this.onUnblock});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.s16),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(message,
+                  style: AppText.label.copyWith(color: AppColors.body)),
+              if (onUnblock != null) ...[
+                const SizedBox(height: AppSpacing.s8),
+                OutlinedButton(onPressed: onUnblock, child: const Text('Unblock')),
+              ],
+            ],
           ),
         ),
       );
