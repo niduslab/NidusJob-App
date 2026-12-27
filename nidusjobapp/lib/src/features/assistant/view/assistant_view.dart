@@ -30,6 +30,7 @@ import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/features/auth/provider/auth_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
@@ -1919,7 +1920,7 @@ class _Composer extends StatelessWidget {
                                     ? AppColors.errorText
                                     : AppColors.muted)),
                       ),
-                      if (outOfMessages)
+                      if (outOfMessages && paymentsEnabled)
                         TextButton(
                           onPressed: () => context.push(PlansView.routePath),
                           style: TextButton.styleFrom(
@@ -2256,7 +2257,9 @@ class _UpgradeBody extends StatelessWidget {
           access.message.isNotEmpty
               ? access.message
               : canUpgrade
-                  ? 'Your job search helper, included in paid plans.'
+                  ? (paymentsEnabled
+                      ? 'Your job search helper, included in paid plans.'
+                      : 'Your job search helper.')
                   : "Nijo isn't available right now. Please check back later.",
           textAlign: TextAlign.center,
           style: AppText.body.copyWith(color: AppColors.body),
@@ -2283,10 +2286,11 @@ class _UpgradeBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.s24),
-          FilledButton(
-            onPressed: () => context.push(PlansView.routePath),
-            child: const Text('See plans'),
-          ),
+          if (paymentsEnabled)
+            FilledButton(
+              onPressed: () => context.push(PlansView.routePath),
+              child: const Text('See plans'),
+            ),
         ],
       ],
     );

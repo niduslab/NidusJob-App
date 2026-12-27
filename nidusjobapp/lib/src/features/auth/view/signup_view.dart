@@ -363,14 +363,16 @@ class _SignupViewState extends ConsumerState<SignupView> {
                 onPressed: _agreed && _passwordValid ? _register : null,
               ),
               const SizedBox(height: AppSpacing.s16),
-              const AuthOrDivider(label: 'Or sign up faster with'),
-              const SizedBox(height: AppSpacing.s16),
-              AuthSocialButtons(
-                googleLoading: _googleLoading,
-                linkedInLoading: _linkedInLoading,
-                onGoogle: _loginWithGoogle,
-                onLinkedIn: _loginWithLinkedIn,
-              ),
+              if (showSocialLogin) ...[
+                const AuthOrDivider(label: 'Or sign up faster with'),
+                const SizedBox(height: AppSpacing.s16),
+                AuthSocialButtons(
+                  googleLoading: _googleLoading,
+                  linkedInLoading: _linkedInLoading,
+                  onGoogle: _loginWithGoogle,
+                  onLinkedIn: _loginWithLinkedIn,
+                ),
+              ],
               const SizedBox(height: AppSpacing.s8),
               AuthFooterLink(
                 question: 'Already have an account?',

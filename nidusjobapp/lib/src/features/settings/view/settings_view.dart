@@ -20,6 +20,7 @@ import 'package:nidusjob_mobile/src/features/notifications/view/notification_set
 import 'package:nidusjob_mobile/src/features/subscription/view/subscription_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/billing_history_view.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:nidusjob_mobile/src/features/support/provider/support_provider.dart';
 import 'package:nidusjob_mobile/src/features/support/view/support_view.dart';
 import 'package:nidusjob_mobile/src/features/verification/view/verification_view.dart';
@@ -43,11 +44,11 @@ class SettingsView extends ConsumerWidget {
     final imageUrl = profile?.profileImage;
 
     Widget initialLetter() => Center(
-          child: Text(
-            initial,
-            style: AppText.title.copyWith(color: AppColors.brand950),
-          ),
-        );
+      child: Text(
+        initial,
+        style: AppText.title.copyWith(color: AppColors.brand950),
+      ),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -59,7 +60,11 @@ class SettingsView extends ConsumerWidget {
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s16, AppSpacing.s16, AppSpacing.s16, 120),
+          AppSpacing.s16,
+          AppSpacing.s16,
+          AppSpacing.s16,
+          120,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -119,128 +124,152 @@ class SettingsView extends ConsumerWidget {
                     ),
                   ),
                   // Card opens Profile — same affordance as the rows below.
-                  const Icon(Icons.chevron_right_rounded,
-                      size: 20, color: AppColors.muted),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: AppColors.muted,
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Profile'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.verified_outlined,
-                label: 'Profile verification',
-                onTap: () => context.push(VerificationView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.card_giftcard_rounded,
-                label: 'Refer & Earn',
-                onTap: () => context.push(ReferEarnView.routePath),
-              ),
-            ]),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.verified_outlined,
+                  label: 'Profile verification',
+                  onTap: () => context.push(VerificationView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.card_giftcard_rounded,
+                  label: 'Refer & Earn',
+                  onTap: () => context.push(ReferEarnView.routePath),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Preferences'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.notifications_outlined,
-                label: 'Notification settings',
-                onTap: () => context.push(NotificationSettingsView.routePath),
-              ),
-            ]),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.notifications_outlined,
+                  label: 'Notification settings',
+                  onTap: () => context.push(NotificationSettingsView.routePath),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Security'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.lock_outline_rounded,
-                label: 'Change password',
-                onTap: () => context.push(ChangePasswordView.routePath),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.lock_outline_rounded,
+                  label: 'Change password',
+                  onTap: () => context.push(ChangePasswordView.routePath),
+                ),
+              ],
+            ),
+            if (paymentsEnabled) ...[
+              const SizedBox(height: AppSpacing.s24),
+              const _SectionLabel('Subscription'),
+              _Group(
+                children: [
+                  _SettingsTile(
+                    icon: Icons.star_outline_rounded,
+                    label: 'Plans & upgrade',
+                    onTap: () => context.push(PlansView.routePath),
+                  ),
+                  _SettingsTile(
+                    icon: Icons.workspace_premium_outlined,
+                    label: 'My subscription',
+                    onTap: () => context.push(SubscriptionView.routePath),
+                  ),
+                  _SettingsTile(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Billing history',
+                    onTap: () => context.push(BillingHistoryView.routePath),
+                  ),
+                ],
               ),
-            ]),
-            const SizedBox(height: AppSpacing.s24),
-            const _SectionLabel('Subscription'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.star_outline_rounded,
-                label: 'Plans & upgrade',
-                onTap: () => context.push(PlansView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.workspace_premium_outlined,
-                label: 'My subscription',
-                onTap: () => context.push(SubscriptionView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.receipt_long_outlined,
-                label: 'Billing history',
-                onTap: () => context.push(BillingHistoryView.routePath),
-              ),
-            ]),
+            ],
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Support'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.support_agent_rounded,
-                label: 'Help & support',
-                badge: ref.watch(supportUnreadProvider),
-                onTap: () => context.push(SupportView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.block_rounded,
-                label: 'Blocked users',
-                onTap: () => context.push(BlockedUsersView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.flag_outlined,
-                label: 'Report abuse: info@nidusjob.com',
-                onTap: () => launchUrl(Uri(
-                    scheme: 'mailto',
-                    path: 'info@nidusjob.com',
-                    query: 'subject=NidusJob abuse report')),
-              ),
-            ]),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.support_agent_rounded,
+                  label: 'Help & support',
+                  badge: ref.watch(supportUnreadProvider),
+                  onTap: () => context.push(SupportView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.block_rounded,
+                  label: 'Blocked users',
+                  onTap: () => context.push(BlockedUsersView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.flag_outlined,
+                  label: 'Report abuse: info@nidusjob.com',
+                  onTap: () => launchUrl(
+                    Uri(
+                      scheme: 'mailto',
+                      path: 'info@nidusjob.com',
+                      query: 'subject=NidusJob abuse report',
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Legal'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.description_outlined,
-                label: 'Terms of service',
-                onTap: () => context.push(TermsView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.privacy_tip_outlined,
-                label: 'Privacy policy',
-                onTap: () => context.push(PrivacyPolicyView.routePath),
-              ),
-              _SettingsTile(
-                icon: Icons.assignment_return_outlined,
-                label: 'Return & refund policy',
-                onTap: () => context.push(ReturnRefundPolicyView.routePath),
-              ),
-            ]),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.description_outlined,
+                  label: 'Terms of service',
+                  onTap: () => context.push(TermsView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.privacy_tip_outlined,
+                  label: 'Privacy policy',
+                  onTap: () => context.push(PrivacyPolicyView.routePath),
+                ),
+                _SettingsTile(
+                  icon: Icons.assignment_return_outlined,
+                  label: 'Return & refund policy',
+                  onTap: () => context.push(ReturnRefundPolicyView.routePath),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.s24),
             const _SectionLabel('Account'),
-            _Group(children: [
-              _SettingsTile(
-                icon: Icons.logout_rounded,
-                label: 'Sign out',
-                destructive: true,
-                onTap: () => _confirmLogout(context, ref),
-              ),
-              // Take a break (reversible) or leave — same as the web.
-              _SettingsTile(
-                icon: Icons.bedtime_outlined,
-                label: 'Deactivate account',
-                onTap: () => context.push(
-                    AccountActionView.location(AccountAction.deactivate)),
-              ),
-              _SettingsTile(
-                icon: Icons.delete_forever_outlined,
-                label: 'Delete account',
-                destructive: true,
-                onTap: () => context.push(
-                    AccountActionView.location(AccountAction.delete)),
-              ),
-            ]),
+            _Group(
+              children: [
+                _SettingsTile(
+                  icon: Icons.logout_rounded,
+                  label: 'Sign out',
+                  destructive: true,
+                  onTap: () => _confirmLogout(context, ref),
+                ),
+                // Take a break (reversible) or leave — same as the web.
+                _SettingsTile(
+                  icon: Icons.bedtime_outlined,
+                  label: 'Deactivate account',
+                  onTap: () => context.push(
+                    AccountActionView.location(AccountAction.deactivate),
+                  ),
+                ),
+                _SettingsTile(
+                  icon: Icons.delete_forever_outlined,
+                  label: 'Delete account',
+                  destructive: true,
+                  onTap: () => context.push(
+                    AccountActionView.location(AccountAction.delete),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -282,7 +311,10 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.s4, bottom: AppSpacing.s8),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.s4,
+        bottom: AppSpacing.s8,
+      ),
       child: Text(
         text.toUpperCase(),
         style: AppText.micro.copyWith(letterSpacing: 0.6),
@@ -338,8 +370,11 @@ class _SettingsTile extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: destructive
-          ? AppIconTile(icon,
-              color: AppColors.errorText, background: AppColors.errorSoft)
+          ? AppIconTile(
+              icon,
+              color: AppColors.errorText,
+              background: AppColors.errorSoft,
+            )
           : AppIconTile(icon),
       title: Text(
         label,
@@ -361,12 +396,17 @@ class _SettingsTile extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.s8),
                 ],
-                const Icon(Icons.chevron_right_rounded,
-                    size: 20, color: AppColors.muted),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.muted,
+                ),
               ],
             ),
       contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.s16, vertical: 2),
+        horizontal: AppSpacing.s16,
+        vertical: 2,
+      ),
     );
   }
 }

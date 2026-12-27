@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -114,7 +115,8 @@ class _FeedViewState extends ConsumerState<FeedView>
         final celebrated = await maybeCelebrateJourney(context, ref,
             onSeeJourney: _scrollToJourney);
         if (celebrated || !mounted) return;
-        final offerShown = await maybeShowOfferPopup(context, ref);
+        final offerShown =
+            paymentsEnabled && await maybeShowOfferPopup(context, ref);
         if (!offerShown && mounted) maybeShowReferEarnPromo(context, ref);
       });
     });
@@ -278,7 +280,7 @@ class _FeedViewState extends ConsumerState<FeedView>
                       // ── Interview invitations waiting for a reply ──
                       const PendingInvitationsBanner(),
                       // ── Live promo offer (admin-managed) ──
-                      const OfferBanner(),
+                      if (paymentsEnabled) const OfferBanner(),
                       // ── Interview day / tomorrow (web dashboard) ──
                       InterviewDayCard(
                         padding:

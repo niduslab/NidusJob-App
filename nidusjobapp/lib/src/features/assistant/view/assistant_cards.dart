@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -600,8 +601,9 @@ class _ApplyResultCard extends ConsumerWidget {
                         style: AppText.caption.copyWith(color: AppColors.warningText)),
                   ),
                   switch (card.stopped) {
-                    'quota' =>
+                    'quota' when paymentsEnabled =>
                       _TextLink('See plans', onTap: () => go('/pricing/job-seeker')),
+                    'quota' => const SizedBox.shrink(),
                     'profile' => _TextLink('Complete profile',
                         onTap: () => go('/jobseeker/my-profile')),
                     'no_cv' => _TextLink('Upload a CV',

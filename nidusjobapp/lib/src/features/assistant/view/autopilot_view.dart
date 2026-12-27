@@ -13,6 +13,7 @@ import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_week.dart'
 import 'package:nidusjob_mobile/src/features/assistant/view/autopilot_widgets.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/nijo_widgets.dart';
 import 'package:nidusjob_mobile/src/features/subscription/view/plans_view.dart';
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:nidusjob_mobile/src/widgets/app_blocks.dart';
 import 'package:nidusjob_mobile/src/widgets/app_header.dart';
 import 'package:nidusjob_mobile/src/widgets/app_states.dart';
@@ -162,11 +163,13 @@ class _Unavailable extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppErrorState(message: message, onRetry: onRetry),
-          const SizedBox(height: AppSpacing.s8),
-          OutlinedButton(
-            onPressed: () => context.push(PlansView.routePath),
-            child: const Text('See plans'),
-          ),
+          if (paymentsEnabled) ...[
+            const SizedBox(height: AppSpacing.s8),
+            OutlinedButton(
+              onPressed: () => context.push(PlansView.routePath),
+              child: const Text('See plans'),
+            ),
+          ],
         ],
       ),
     );

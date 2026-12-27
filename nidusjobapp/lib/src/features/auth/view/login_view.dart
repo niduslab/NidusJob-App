@@ -259,15 +259,17 @@ class _LoginViewState extends ConsumerState<LoginView> {
                       ),
                       const SizedBox(height: AppSpacing.s24),
 
-                      const AuthOrDivider(label: 'or continue with social'),
-                      const SizedBox(height: AppSpacing.s16),
-                      AuthSocialButtons(
-                        googleLoading: _googleLoading,
-                        linkedInLoading: _linkedInLoading,
-                        onGoogle: _loginWithGoogle,
-                        onLinkedIn: _loginWithLinkedIn,
-                      ),
-                      const SizedBox(height: AppSpacing.s16),
+                      if (showSocialLogin) ...[
+                        const AuthOrDivider(label: 'or continue with social'),
+                        const SizedBox(height: AppSpacing.s16),
+                        AuthSocialButtons(
+                          googleLoading: _googleLoading,
+                          linkedInLoading: _linkedInLoading,
+                          onGoogle: _loginWithGoogle,
+                          onLinkedIn: _loginWithLinkedIn,
+                        ),
+                        const SizedBox(height: AppSpacing.s16),
+                      ],
                       AuthFooterLink(
                         question: 'New to NidusJob?',
                         action: 'Create account',

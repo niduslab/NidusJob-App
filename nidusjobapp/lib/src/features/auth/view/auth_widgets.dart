@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -523,6 +525,10 @@ class AuthOrDivider extends StatelessWidget {
     );
   }
 }
+
+/// Google and LinkedIn login are hidden on iOS until Sign in with Apple
+/// exists (App Store guideline 4.8). Android and the web keep them.
+bool get showSocialLogin => defaultTargetPlatform != TargetPlatform.iOS;
 
 /// Google + LinkedIn sign-in, as outlined buttons with the brands' marks.
 class AuthSocialButtons extends StatelessWidget {

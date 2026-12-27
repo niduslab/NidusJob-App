@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:nidusjob_mobile/src/features/settings/view/account_action_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_activity_view.dart';
 import 'package:nidusjob_mobile/src/features/assistant/view/assistant_view.dart';
@@ -486,10 +487,19 @@ class _RouterNotifier extends ChangeNotifier {
     ReturnRefundPolicyView.routePath,
   };
 
+  static final _paymentPath =
+      RegExp(r'^/(settings/(plans|subscription|billing|checkout)|offer/)');
+
   String? redirect(BuildContext context, GoRouterState state) {
     final authState = _ref.read(authProvider);
     if (authState.isLoading) return null;
     if (_publicRoutes.contains(state.uri.path)) return null;
+
+    // iOS has no paid plans or checkout (see platform_gate.dart); deep links
+    // and push taps to those screens land on Home.
+    if (!paymentsEnabled && _paymentPath.hasMatch(state.uri.path)) {
+      return FeedView.routePath;
+    }
 
     final isLoggedIn = authState.whenOrNull(data: (u) => u) != null;
     final onAuthPage = _authRoutes.contains(state.uri.path);

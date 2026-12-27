@@ -8,6 +8,7 @@ import 'package:nidusjob_mobile/src/features/assistant/model/assistant_format.da
 import 'package:nidusjob_mobile/src/features/jobs/repository/job_repository.dart';
 import 'package:nidusjob_mobile/src/features/jobs/view/job_detail_view.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:nidusjob_mobile/src/utils/snack_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -44,6 +45,14 @@ Future<void> openAssistantLink(
   String? url, {
   int? jobId,
 }) async {
+  // iOS: never open pricing / checkout pages from Nijo's cards or replies.
+  if (!paymentsEnabled &&
+      url != null &&
+      RegExp(r'/(pricing|plans|checkout|billing|subscription|offer)\b',
+              caseSensitive: false)
+          .hasMatch(url)) {
+    return;
+  }
   final target = resolveAssistantLink(url, jobId: jobId);
   switch (target) {
     case null:
