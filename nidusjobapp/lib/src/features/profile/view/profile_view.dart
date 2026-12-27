@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -2625,7 +2626,8 @@ class _UpgradeBannerSection extends ConsumerWidget {
     final isFreeOrExpired = currentSub == null ||
         currentSub.plan.finalPrice == 0 ||
         !currentSub.isActive;
-    if (!isFreeOrExpired) return const SizedBox.shrink();
+    // iOS has no paid plans (see platform_gate.dart).
+    if (!isFreeOrExpired || !paymentsEnabled) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.s12),

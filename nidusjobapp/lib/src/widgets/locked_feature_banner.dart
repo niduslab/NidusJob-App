@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nidusjob_mobile/src/const/app_colors.dart';
@@ -50,10 +51,11 @@ class LockedFeatureBanner extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(
-            onPressed: () => context.push(PlansView.routePath),
-            child: const Text('Upgrade'),
-          ),
+          if (paymentsEnabled)
+            TextButton(
+              onPressed: () => context.push(PlansView.routePath),
+              child: const Text('Upgrade'),
+            ),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -207,13 +208,14 @@ class _AppliedJobsViewState extends ConsumerState<AppliedJobsView>
             style: TextButton.styleFrom(foregroundColor: AppColors.title),
             child: const Text('Not now'),
           ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              context.push(PlansView.routePath);
-            },
-            child: const Text('Upgrade plan'),
-          ),
+          if (paymentsEnabled)
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.push(PlansView.routePath);
+              },
+              child: const Text('Upgrade plan'),
+            ),
         ],
       ),
     );
@@ -1431,7 +1433,9 @@ class _SmartGuideSheetState extends ConsumerState<_SmartGuideSheet> {
           const SizedBox(height: AppSpacing.s24),
           SizedBox(
             width: double.infinity,
-            child: isCredits
+            child: isCredits && !paymentsEnabled
+                ? const SizedBox.shrink()
+                : isCredits
                 ? FilledButton.icon(
                     onPressed: () {
                       Navigator.pop(context);

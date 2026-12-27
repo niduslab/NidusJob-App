@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -476,13 +477,16 @@ class _PipelineCard extends StatelessWidget {
                       ),
                       Expanded(
                         child: r.value == null
-                            ? const Row(
+                            ? Row(
                                 children: [
-                                  Icon(Icons.lock_outline_rounded,
+                                  const Icon(Icons.lock_outline_rounded,
                                       size: 14, color: AppColors.muted),
-                                  SizedBox(width: AppSpacing.s4),
+                                  const SizedBox(width: AppSpacing.s4),
                                   Flexible(
-                                    child: Text('Upgrade to see',
+                                    child: Text(
+                                        paymentsEnabled
+                                            ? 'Upgrade to see'
+                                            : 'Not available',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: AppText.caption),

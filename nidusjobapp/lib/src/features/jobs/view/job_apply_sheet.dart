@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1047,7 +1048,9 @@ class _AiResumeExpandedContent extends StatelessWidget {
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
             const SizedBox(height: AppSpacing.s12),
-            errorCode == 'INSUFFICIENT_CREDITS'
+            errorCode == 'INSUFFICIENT_CREDITS' && !paymentsEnabled
+                ? const SizedBox.shrink()
+                : errorCode == 'INSUFFICIENT_CREDITS'
                 ? _AiGenerateButton(
                     label: 'Upgrade plan',
                     icon: Icons.workspace_premium_outlined,
@@ -1463,7 +1466,9 @@ class _AiCoverStateContent extends StatelessWidget {
           children: [
             _AiErrorRow(message: aiError ?? 'Generation failed.'),
             const SizedBox(height: AppSpacing.s12),
-            errorCode == 'INSUFFICIENT_CREDITS'
+            errorCode == 'INSUFFICIENT_CREDITS' && !paymentsEnabled
+                ? const SizedBox.shrink()
+                : errorCode == 'INSUFFICIENT_CREDITS'
                 ? _AiGenerateButton(
                     label: 'Upgrade plan',
                     icon: Icons.workspace_premium_outlined,

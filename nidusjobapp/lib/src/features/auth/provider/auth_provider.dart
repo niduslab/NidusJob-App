@@ -73,6 +73,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
           );
         }
         await _persist(user);
+        // Fresh session: drop anything cached for the previous account or
+        // from a fetch that ran before sign-in.
+        invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
         return (error: null, code: null, reactivationToken: null);
@@ -170,6 +173,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
           return LocalErrors.employerNotSupported;
         }
         await _persist(user);
+        // Fresh session: drop anything cached for the previous account or
+        // from a fetch that ran before sign-in.
+        invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
         return null;
@@ -202,6 +208,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
           return LocalErrors.employerNotSupported;
         }
         await _persist(user);
+        // Fresh session: drop anything cached for the previous account or
+        // from a fetch that ran before sign-in.
+        invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
         return null;
@@ -289,6 +298,9 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
       (f) => f.message,
       (user) async {
         await _persist(user);
+        // Fresh session: drop anything cached for the previous account or
+        // from a fetch that ran before sign-in.
+        invalidateAllUserProviders(ref);
         state = AsyncData(user);
         return null;
       },

@@ -6,6 +6,7 @@ import 'package:nidusjob_mobile/src/features/dashboard/provider/dashboard_provid
 import 'package:nidusjob_mobile/src/features/external_jobs/provider/external_jobs_provider.dart';
 import 'package:nidusjob_mobile/src/features/interview_invitations/provider/interview_invitations_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/all_jobs_provider.dart';
+import 'package:nidusjob_mobile/src/features/messaging/provider/messaging_provider.dart';
 import 'package:nidusjob_mobile/src/features/jobs/provider/job_provider.dart';
 import 'package:nidusjob_mobile/src/features/notifications/provider/notification_preferences_provider.dart';
 import 'package:nidusjob_mobile/src/features/profile/provider/profile_provider.dart';
@@ -40,6 +41,10 @@ void invalidateAllUserProviders(Ref ref) {
   ref.invalidate(savedJobsProvider);
   ref.invalidate(applicationsProvider);
   ref.invalidate(interviewInvitationsProvider);
+  // Chat: conversations, unread count, blocked users
+  ref.invalidate(conversationsProvider);
+  ref.invalidate(chatUnreadProvider);
+  ref.invalidate(blockedUsersProvider);
   // Companies
   ref.invalidate(companiesProvider);
   ref.invalidate(followingCompaniesProvider);
