@@ -34,9 +34,21 @@
 				<string>com.googleusercontent.apps.97087565057-o4sqah0bdotcg7j2s6km83fc05gjsnl7</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fb1681630140177256</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FacebookAppID</key>
+	<string>1681630140177256</string>
+	<key>FacebookClientToken</key>
+	<string>bbcf034fd1879ae456a70bc5e8051cf2</string>
+	<key>FacebookDisplayName</key>
+	<string>NidusJob</string>
 	<key>GIDClientID</key>
 	<string>97087565057-o4sqah0bdotcg7j2s6km83fc05gjsnl7.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key>
@@ -45,6 +57,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nijo listens when you tap the mic so you can speak instead of typing.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>NidusJob uses this to measure which ads lead to app installs and sign-ups. Your data is not sold.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NidusJob accesses your photos so you can choose a profile picture or attach an image or document, such as your resume.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

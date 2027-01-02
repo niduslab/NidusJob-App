@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:nidusjob_mobile/src/services/analytics/meta_events.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/account_options.dart';
 import 'package:nidusjob_mobile/src/features/auth/model/user_model.dart';
@@ -78,6 +80,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
+        unawaited(MetaEvents.login());
         return (error: null, code: null, reactivationToken: null);
       },
     );
@@ -178,6 +181,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
+        unawaited(MetaEvents.login(method: 'google'));
         return null;
       },
     );
@@ -213,6 +217,7 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
         invalidateAllUserProviders(ref);
         state = AsyncData(user);
         FcmService.reRegisterToken(ref.read(dioProvider));
+        unawaited(MetaEvents.login(method: 'linkedin'));
         return null;
       },
     );
@@ -252,7 +257,10 @@ class AuthNotifier extends AsyncNotifier<UserModel?> {
     );
     return result.fold(
       (f) => (error: f.message, data: null),
-      (data) => (error: null, data: data),
+      (data) {
+        if (purpose == 'registration') unawaited(MetaEvents.signUpCompleted());
+        return (error: null, data: data);
+      },
     );
   }
 

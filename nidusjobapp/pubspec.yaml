@@ -54,6 +54,8 @@ dependencies:
   flutter_tts: ^4.2.5
   firebase_crashlytics: ^4.3.10
   in_app_review: ^2.0.12
+  facebook_app_events: ^0.35.2
+  app_tracking_transparency: ^2.0.7
 
 dev_dependencies:
   flutter_test:

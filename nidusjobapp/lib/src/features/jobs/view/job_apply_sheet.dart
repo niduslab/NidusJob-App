@@ -1,3 +1,4 @@
+import 'package:nidusjob_mobile/src/services/analytics/meta_events.dart';
 import 'package:nidusjob_mobile/src/utils/platform_gate.dart';
 import 'dart:async';
 import 'dart:io';
@@ -472,6 +473,7 @@ class _JobApplySheetState extends ConsumerState<JobApplySheet> {
         }
         // A good moment: maybe ask for a Play rating (after the sheet closes).
         unawaited(RatingPrompt.recordWin());
+        unawaited(MetaEvents.jobApplied(widget.job.id));
         if (mounted) Navigator.pop(context, true);
       },
     );

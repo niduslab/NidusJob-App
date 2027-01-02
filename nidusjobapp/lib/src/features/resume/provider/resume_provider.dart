@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:nidusjob_mobile/src/services/analytics/meta_events.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nidusjob_mobile/src/features/resume/model/resume_model.dart';
 import 'package:nidusjob_mobile/src/features/resume/repository/resume_repository.dart';
@@ -42,6 +44,7 @@ class ResumeNotifier extends AsyncNotifier<List<ResumeModel>> {
     final err = result.fold((f) => f.message, (_) => null);
     if (err != null) return err;
     await _refetch();
+    unawaited(MetaEvents.profileCompleted());
     return null;
   }
 

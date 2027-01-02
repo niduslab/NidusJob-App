@@ -9,6 +9,7 @@ import 'package:nidusjob_mobile/src/app.dart';
 import 'package:nidusjob_mobile/src/const/endpoints.dart';
 import 'package:nidusjob_mobile/src/network/auth_interceptor.dart';
 import 'package:nidusjob_mobile/src/network/dio_provider.dart';
+import 'package:nidusjob_mobile/src/services/analytics/meta_events.dart';
 import 'package:nidusjob_mobile/src/services/rating/rating_prompt.dart';
 import 'package:nidusjob_mobile/src/utils/router.dart';
 import 'package:nidusjob_mobile/src/utils/talker.dart';
@@ -158,6 +159,9 @@ void main() async {
 
   // Remembers the first open (the rating prompt waits a couple of days).
   unawaited(RatingPrompt.markFirstOpen());
+
+  // Ad measurement (Meta). Asks iOS for tracking permission; never blocks start-up.
+  unawaited(MetaEvents.init());
 
   runApp(
     UncontrolledProviderScope(
